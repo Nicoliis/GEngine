@@ -1,5 +1,6 @@
 <!-- STATS: the character's numbers. A stat document chooses how it looks with
-     "display: bar", "display: number" or "display: hidden". Bars need a "max". -->
+     "display: bar", "display: number" or "display: hidden". Bars need a "max".
+     "index" sets the order, lowest first; stats without one come last. -->
 <style>
   dl { margin: 0; display: grid; gap: .7rem; }
   .stat { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; }
@@ -28,8 +29,9 @@
         const value = run.stat(key), max = run.limit(key, "max"), min = run.limit(key, "min") ?? 0;
         const display = norm(run.rawField(key, "display") ?? (max === null ? "number" : "bar"));
         const share = max === null || max <= min ? 0 : ((value - min) / (max - min)) * 100;
-        return { key, value, max, display, share };
-      }).filter((stat) => stat.display !== "hidden");
+        const index = Number(run.rawField(key, "index") ?? Number.MAX_SAFE_INTEGER);
+        return { key, value, max, display, share, index };
+      }).filter((stat) => stat.display !== "hidden").sort((a, b) => a.index - b.index);
       return stats.length > 0 && { run, stats };
     },
   });

@@ -1,6 +1,16 @@
 # Writing a game for EngineHTML
 
-Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `example-game/` is a small complete game to copy from, and `example-game.zip` is the same game ready to load.
+Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `example-game/` is a small complete game to copy from, and `example-game.zip` is the same game ready to load. `troubadour-game/` (and `troubadour-game.zip`) is a second one, a road journey where you manage your own needs and choose a caravan at each city.
+
+## The editor
+
+With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game with forms instead of editing headers by hand. It works on the same files.
+
+- The list on the left is your folders and files, organised however you like. A file that is only a list of lines opens as a list. What the game does with a document (page, place, item…) is a choice inside it, not the folder it is in.
+- **Open a folder** in Chrome or Edge and **Save** (Ctrl+S) writes back into it. Other browsers, and games opened from a ZIP, download a ZIP instead.
+- A header is rewritten only when you change one of its values; rewriting drops its `#` comments.
+- Renaming a document does not change the documents that mention it. The problems list shows them.
+- **Play test** keeps its own saves.
 
 ## 1. Documents
 
@@ -78,7 +88,7 @@ The prose of `game.md` is the title screen.
 Any document can have `name`. Without it, the file name is used.
 
 **`type: stat`** is a number of the character. It must join the run, so give it a `step`.
-`start`, `min` (0 unless you say otherwise, or `none`), `max`, `display: bar | number | hidden`, `on-empty` (effects when it reaches its minimum).
+`start`, `min` (0 unless you say otherwise, or `none`), `max`, `display: bar | number | hidden`, `on-empty` (effects when it reaches its minimum), `index` (display order, lowest first; stats without one are listed after the rest).
 
 **`type: location`**
 - `adjacent: a, b` connects both ways. `exits: a` connects one way.

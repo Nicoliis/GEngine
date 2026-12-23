@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EngineHTML editor</title>
+  <link rel="stylesheet" href="editor.css">
+</head>
+<body>
+  <noscript>The editor needs JavaScript.</noscript>
+
+  <div id="welcome">
+    <p class="hero">🖋️</p>
+    <h1>Your story starts here</h1>
+    <p>Open the folder of a game, or start a new one.</p>
+    <p><button type="button" class="main" id="open-first">Open a folder</button> <button type="button" id="new-first">New game</button></p>
+  </div>
+
+  <div id="work" hidden>
+    <header>
+      <button type="button" id="open">Open folder</button>
+      <button type="button" id="open-zip">Open ZIP</button>
+      <button type="button" id="new-game">New game</button>
+      <button type="button" class="main" id="save">Save</button>
+      <span class="grow"></span>
+      <button type="button" id="play">Play from the start</button>
+      <button type="button" id="play-here">Play from this document</button>
+    </header>
+
+    <nav>
+      <input id="filter" type="search" placeholder="Find a document">
+      <div id="list"></div>
+      <button type="button" class="main" id="create">+ New document</button>
+    </nav>
+
+    <main>
+      <div class="bar">
+        <strong id="path"></strong>
+        <span class="grow"></span>
+        <button type="button" id="source">Show file text</button>
+        <button type="button" id="rename">Rename</button>
+        <button type="button" id="remove">Delete</button>
+      </div>
+      <div id="form"></div>
+    </main>
+
+    <aside>
+      <h2 id="count"></h2>
+      <ul id="problems"></ul>
+    </aside>
+  </div>
+
+  <p id="message" role="status"></p>
+
+  <dialog id="new">
+    <form id="new-form">
+      <h2>Something new</h2>
+      <label>What is it called?<input id="new-name" autocomplete="off" placeholder="The old mill"></label>
+      <label>Which folder? <small>Pick one, type a new one, or leave empty.</small><input id="new-folder" list="folders" autocomplete="off" spellcheck="false" placeholder="songs"></label>
+      <label class="check"><input type="checkbox" id="new-own"> Give it a folder of its own, to hold more pages</label>
+      <p>How will the game use it?</p>
+      <div id="new-kinds"></div>
+      <p class="bad" id="new-error" role="alert"></p>
+      <div class="pair"><span class="grow"></span><button type="button" id="new-cancel">Cancel</button><button type="submit" class="main">Create</button></div>
+    </form>
+  </dialog>
+  <datalist id="folders"></datalist>
+
+  <dialog id="test">
+    <div class="bar"><strong>Play test</strong><small>Your saved runs are not touched. Starting from a document skips what comes before it, such as choosing a character.</small><span class="grow"></span><button type="button" id="close-test">Close</button></div>
+    <div id="test-frame"></div>
+  </dialog>
+
+  <input type="file" id="pick-zip" accept=".zip" hidden>
+  <input type="file" id="pick-folder" webkitdirectory hidden>
+  <datalist id="stat-names"></datalist>
+
+  <!-- The engine reads and checks the documents here exactly as it does when playing. -->
+  <script src="../engine/core.js"></script>
+  <script src="../engine/metadata.js"></script>
+  <script src="../engine/files.js"></script>
+  <script src="../engine/library.js"></script>
+  <script src="../engine/expression.js"></script>
+  <script src="../engine/commands.js"></script>
+  <script src="../engine/effects.js"></script>
+  <script src="../engine/run.js"></script>
+  <script src="../engine/check.js"></script>
+  <script>
+    globalThis.Editor = {};
+    Engine.label = (name) => name;
+  </script>
+  <script src="write.js"></script>
+  <script src="zip.js"></script>
+  <script src="forms.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
