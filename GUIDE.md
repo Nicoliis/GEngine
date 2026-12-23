@@ -1,0 +1,191 @@
+# Writing a game for EngineHTML
+
+Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `example-game/` is a small complete game to copy from, and `example-game.zip` is the same game ready to load.
+
+## 1. Documents
+
+A game is a folder of `.md` (or `.txt`) files. Each file has metadata between two `---` lines, and prose below:
+
+```
+---
+name: Warden
+mark: /drawuniquefrom(symbols)
+---
+You kept a gate for someone. The brand **{{mark}}** on your palm opened it.
+```
+
+- Folder names are up to you. The engine does not require any.
+- A document's name is its file name without the extension. Refer to it by name (`warden`), by path (`classes/warden`), or relative to the current file (`./causeway`, `../marsh/causeway`).
+- A subfolder with an `index.md` counts as **one** document, named after the folder. This is how you make a self-contained section.
+- You can add any key you like and use it later as `{{document.key}}`.
+- Capital letters, spaces, dashes and underscores do not matter in keys: `WorldName` and `world-name` are the same.
+- Indent with spaces. A comment is `# ` with a space after it. Put quotes around a value that starts with `{{`, `"`, `[` or `{`, or a list item that has `: ` in it. For long text use `|`:
+
+```
+say: |
+  First paragraph.
+
+  Second paragraph.
+```
+
+## 2. How a game is built
+
+**`game.md` starts the chain.** Every value is either literal or a command:
+
+```
+WorldName: hello world                      it is that text
+WorldName: /drawuniquefrom(world-names)     it is drawn when the run is built
+```
+
+| Command | Gives |
+|---|---|
+| `/drawuniquefrom(bag)` | One thing from the bag, never repeated in the same run |
+| `/drawfrom(bag)` | One thing, which goes back in the bag |
+| `/all(bag)` | Everything in the bag, as a list |
+| `/doc(name)` | One specific document |
+| `/roll(2d6 + 1)` or `/calc(...)` | The result of a calculation |
+
+- A **bag** is a folder (its documents) or a file (its lines, or only the lines starting with `- ` if there are any).
+- Draw several with a number: `/drawuniquefrom(sections, 2)`. Filter by tag: `/drawfrom(encounters, tag=night)`, which uses `tags: night, water` in the documents.
+- Commands can depend on earlier values: `/drawfrom({{biome}}-names)`.
+
+**Which documents join a run:**
+
+1. `game.md` is built first, at step 0, along with everything it names.
+2. Then every document with `step: 1`, then `step: 2`, and so on. A document with a step always joins, at that step.
+3. A document **without** a step joins only when something pulls it: a command, an adjacent location, an effect. Leave `step` out for anything that waits in a bag.
+
+`available: unlocked(drowned)` keeps a document out of the bags and steps until the condition is true.
+
+Use **Author view** while playing to see each step, who pulled each document and what each command gave. It also has the seed: the same seed, files and permanent unlocks build the same run.
+
+## 3. game.md
+
+| Key | Use |
+|---|---|
+| `title` | Name of the game. Saves are stored under it, so keep it unique and do not change it |
+| `start` | The scene or location where play opens (required) |
+| `actions` | Actions offered in every location |
+| `on-turn` | Effects after every decision |
+| `labels` | Replaces interface words: `begin`, `continue`, `new-run`, `leave`, `stats`, `inventory`, `empty-inventory`, `tools`, `consumables`, `use`, `back`, `journal`, `chronicle`, `exits`, `visited`, `inaccessible`, `unlocked`, `the-end`, `story`, `more`, `empty-journal`, `empty-chronicle` |
+| `theme` | Colours: `ground`, `ink`, `faint`, `line`, `accent`, `warn`, and `scheme: dark` or `light` |
+
+The prose of `game.md` is the title screen.
+
+## 4. Types of document
+
+Any document can have `name`. Without it, the file name is used.
+
+**`type: stat`** is a number of the character. It must join the run, so give it a `step`.
+`start`, `min` (0 unless you say otherwise, or `none`), `max`, `display: bar | number | hidden`, `on-empty` (effects when it reaches its minimum).
+
+**`type: location`**
+- `adjacent: a, b` connects both ways. `exits: a` connects one way.
+- `access: condition` makes it inaccessible while false, and `blocked` is the reason shown. `hidden: condition` hides it completely while true.
+- `actions`, `on-enter`, `on-first-enter`, `on-turn`.
+
+**`type: scene`** covers the location until it ends: an encounter, a dialogue, a menu.
+- `actions`, `on-enter` and `on-first-enter`, as in a location. End it with the effect `return: true` or `go:`.
+- `choices: /all(classes)` offers documents to choose from. Each one runs its own `on-choose`, then the scene runs its `on-choose`.
+- `as: class` remembers the choice, so you can write `{{class.name}}` or `class == warden`.
+- A document offered as a choice can have `choose-if` and `blocked`.
+
+**`type: item`**
+`kind: tool | consumable` (consumables are spent when used), `on-use`, `use-if`, `use-label`, `on-gain`, `passive: { might: 1 }` while carried.
+
+**`type: lore`** is something to read. The effect `learn` puts it in the journal.
+
+**Sections:** a document with `entrance: ./first-room` can be used wherever a location is expected, and leads to that room. So `adjacent: /drawuniquefrom(sections, 2)` attaches two random sections to a location.
+
+## 5. Actions and effects
+
+```
+actions:
+  - label: Force the gate
+    if: might >= 2
+    blocked: You are not strong enough.
+    once: true
+    do:
+      - if: 1d20 + might >= 12
+        then:
+          - say: It gives.
+          - open: courtyard
+        else:
+          - say: It does not, and your shoulder does.
+          - stats: { blood: -1d4 }
+```
+
+When `if` is false, the action is hidden, or shown disabled if it has `blocked`. `free: true` makes it not count as a turn.
+
+| Effect | Does |
+|---|---|
+| `say: text` | Tells the player something |
+| `stats: { blood: -2 }` | Adds or subtracts |
+| `set: { blood: 10 }` | Replaces |
+| `gain: lantern` or `gain: { coin: 3 }` | Gives items. `lose` takes them |
+| `learn: lore` | Adds lore to the journal |
+| `go: place` | Moves to a location or opens a scene |
+| `return: true` | Leaves the scene |
+| `open: place`, `close: place` | Overrides `access` |
+| `connect: [a, b]` | Makes two locations adjacent |
+| `flag: name`, `unflag: name` | Remembers something for this run |
+| `let: { rumour: /drawfrom(rumours) }` | Keeps a value to use as `{{rumour}}` |
+| `unlock: name` | Remembers something **forever**, across runs |
+| `end: text` or `end: { title: ..., text: ... }` | Ends the run |
+| `if` / `then` / `else` | Chooses |
+
+Commands inside effects happen when the effect happens, not when the run is built.
+
+What one decision causes (`say`, changes to stats and items, lore, unlocks) is shown in a pop-up before the player reads on. A decision that causes none of these shows no pop-up.
+
+## 6. Conditions and text
+
+Conditions use `and`, `or`, `not`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `+ - * / %`, stat names, and:
+
+`has(item)`, `has(coin, 3)`, `count(coin)`, `flag(x)`, `visited(place)`, `at(place)`, `knows(lore)`, `drawn(document)` (is it in this run?), `unlocked(x)`, `turn()`, `runs()`, `min()`, `max()`, `abs()`, `floor()`, `ceil()`, `round()`.
+
+Dice (`1d6`) work in effects. They do not work in text or in an action's own `if`, because those are read again every time the screen is drawn. Put spaces around a minus sign: `might - wits`.
+
+In prose:
+
+- `{{WorldName}}`, `{{blood}}`, `{{warden.mark}}`
+- `{{if has(lantern)}}...{{else}}...{{end}}`
+- `*italic*`, `**bold**`, `# heading`, `- list`, `> quote`, `---`
+- `[[the-toll]]` or `[[the-toll|the old debt]]` is a link that opens that document. Opening lore this way also adds it to the journal.
+
+A word is looked up in this order: the current document, values kept with `let` or `as`, stats, `game.md`, and then any document with that name.
+
+## 7. Changing the engine
+
+- **A visual element** is one file in `elements/`: `inventory.html`, `stats.html`, `exits.html`... Colours and base type are in `theme.html`, and the page layout is in `app.html`. The page itself never scrolls: a region that may overflow is a `<div data-scroll>` inside a `.scroller`, which shows the player there is more. Reload the page to see a change.
+- **A new visual element:** create `elements/my-thing.html`, add `"my-thing"` to the list in `index.html`, and place `<div data-element="my-thing"></div>` in `app.html`.
+
+An element has up to three blocks, all optional. Their opening and closing tags go at the start of a line:
+
+```html
+<style>
+  & { margin-bottom: 1rem; }        "&" is the element itself
+  h2 { color: var(--accent); }      only affects h2 inside this element
+</style>
+
+<template>
+  <h2>${label("journal")}</h2>
+  <ul>${names.map((name) => html`<li>${name}</li>`)}</ul>
+</template>
+
+<script>
+  element({
+    data({ session: { run } }) {
+      const names = run.state.known.map((key) => run.nameOf(key));
+      return names.length > 0 && { names };
+    },
+    events: { "click li": (event, target) => console.log(target.textContent) },
+  });
+</script>
+```
+
+- `<template>` is HTML where `${...}` is JavaScript. It sees what `data` returns, plus `session`, `label` and `problems`. What you insert is escaped; write nested HTML as ``html`...` ``. A backtick or a backslash in the template is read as JavaScript.
+- `data` returning `false` hides the element. Without `data`, the template is always shown.
+- `events` are `"type selector"`, and `update(Engine)` runs before every redraw.
+- `<style global>` applies to the whole page.
+- **A new command** is a function in `engine/commands.js`. **A new effect** is a function in `engine/effects.js`.

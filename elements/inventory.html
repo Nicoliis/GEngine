@@ -1,0 +1,42 @@
+<!-- INVENTORY: what the player carries, split in tools and consumables. -->
+<style>
+  h3 { font: 600 .8125rem var(--label); color: var(--faint); margin: .75rem 0 .35rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+  li { padding: .45rem .65rem; background: var(--raised); border-radius: 8px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+  .name { flex: 1; }
+  .count { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .row .small { background: var(--panel); }
+  .none { color: var(--faint); font-size: .875rem; }
+</style>
+
+<template>
+  <h2 class="label">${label("inventory")}</h2>
+  ${groups.length ? groups.map(({ kind, items }) => html`
+    <h3>${label(kind)}</h3>
+    <ul>${items.map(([key, count]) => html`
+      <li class="row">
+        <button type="button" class="link name" data-read="${key}">${run.nameOf(key)}</button>
+        ${count > 1 && html`<span class="count">× ${count}</span>`}
+        ${run.canUse(key) && html`<button type="button" class="small" data-use="${key}">${run.toText(run.rawField(key, "use-label") ?? label("use"))}</button>`}
+      </li>`)}
+    </ul>`)
+  : html`<p class="none">${label("empty-inventory")}</p>`}
+</template>
+
+<script>
+  element({
+    data({ session: { run }, norm }) {
+      if (!run.state.location && !Object.keys(run.state.items).length) return false;
+      const kindOf = (key) => (norm(run.rawField(key, "kind") ?? "tool") === "consumable" ? "consumables" : "tools");
+      const owned = Object.entries(run.state.items).filter(([key]) => run.library.docs.has(key));
+      const groups = ["tools", "consumables"]
+        .map((kind) => ({ kind, items: owned.filter(([key]) => kindOf(key) === kind) }))
+        .filter((group) => group.items.length);
+      return { run, groups };
+    },
+    events: {
+      "click [data-use]": (event, target) => Engine.do.use(target.dataset.use),
+    },
+  });
+</script>

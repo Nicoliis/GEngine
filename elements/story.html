@@ -1,0 +1,18 @@
+<!-- STORY: the text of the location or scene the player is in. -->
+<style>
+  h1 { font-size: 1.75rem; }
+  .prose { font-size: 1.0625rem; }
+</style>
+
+<template>
+  ${here ? html`
+    <h1 tabindex="-1" data-focus>${run.nameOf(here)}</h1>
+    <div class="prose">${UI.prose(run.bodyOf(here))}</div>`
+  : html`<h1 tabindex="-1" data-focus>This game has nowhere to start</h1>`}
+</template>
+
+<script>
+  element({
+    data: ({ session: { run } }) => ({ run, here: run.here() }),
+  });
+</script>

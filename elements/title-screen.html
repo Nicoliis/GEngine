@@ -1,0 +1,31 @@
+<!-- TITLE SCREEN: the game's title and the text of game.md, before playing. -->
+<style>
+  & { display: flex; padding: 1rem; }
+  .card { width: 100%; max-width: 40rem; margin: auto; padding: 2rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 40px #0002; }
+  h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.05; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.5rem; }
+  .changed { color: var(--warn); }
+</style>
+
+<template>
+  <div class="card">
+  <h1 tabindex="-1" data-focus>${session.library.title}</h1>
+  ${UI.prose(session.run.bodyOf(Engine.START_FILE))}
+  ${session.changed && html`<p class="changed">The game's files changed since this run was saved. Continuing usually works, but a new run is safer.</p>`}
+  <div class="buttons">
+    <button type="button" class="main" data-do="begin">${label(session.saved ? "continue" : "begin")}</button>
+    ${session.saved && html`<button type="button" data-do="new">${label("new-run")}</button>`}
+    <button type="button" data-do="close">${label("leave")}</button>
+  </div>
+  </div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click [data-do=begin]": () => Engine.do.begin(),
+      "click [data-do=new]": () => Engine.do.newRun(),
+      "click [data-do=close]": () => Engine.do.closeGame(),
+    },
+  });
+</script>

@@ -1,0 +1,70 @@
+<!-- THEME: colours, type and the base look of text and buttons. Games override the colours
+     with "theme:" in game.md, using the names in TOKENS (ground, ink, faint, line, accent, warn). -->
+<style global>
+  :root {
+    color-scheme: light dark;
+    --ground: light-dark(#e9ecf1, #0e1116);
+    --ink:    light-dark(#171c26, #e4e8ef);
+    --faint:  light-dark(#5a6475, #929cad);
+    --line:   light-dark(#d5dae3, #2a313d);
+    --accent: light-dark(#4650c8, #96a0ff);
+    --warn:   light-dark(#b23a2b, #ff8f7a);
+    /* Surfaces follow ground and ink, so a game's own colours carry through */
+    --panel:  light-dark(color-mix(in srgb, var(--ground) 25%, white), color-mix(in srgb, var(--ground) 93%, var(--ink)));
+    --raised: color-mix(in srgb, var(--panel) 93%, var(--ink));
+    --tint:   color-mix(in srgb, var(--accent) 12%, var(--panel));
+    --radius: 12px;
+    --prose: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --label: var(--prose);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { background: var(--ground); color: var(--ink); }
+  body { margin: 0; font: 1rem/1.6 var(--prose); overflow-wrap: break-word; }
+  h1, h2, h3, h4, h5 { font-weight: 650; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .5em; text-wrap: balance; }
+  p, ul, blockquote { margin: 0 0 .85em; }
+  ul { padding-left: 1.2em; }
+  blockquote { padding-left: 1em; border-left: 3px solid var(--line); color: var(--faint); }
+  hr { border: 0; margin: 1.2em 0; text-align: center; color: var(--faint); }
+  hr::before { content: "· · ·"; }
+
+  button, input { font: inherit; color: inherit; }
+  button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: .45em .9em; cursor: pointer; text-align: left; transition: background-color .12s, border-color .12s; }
+  button:hover:not(:disabled) { border-color: var(--accent); background: var(--tint); }
+  button:disabled { cursor: default; color: var(--faint); background: none; border-style: dashed; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [data-focus]:focus { outline: none; }
+  button.main { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+  button.main:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+  button.link { display: inline; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+  button.link:hover:not(:disabled) { background: none; }
+  button.small { font-size: .8125rem; line-height: 1.4; padding: .3em .7em; }
+
+  /* Title of a panel or a list of options */
+  .label { font: 700 .72rem/1.3 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); margin: 0 0 .6rem; }
+
+  /* A numbered option: used by choices, actions and exits. The number is the key to press. */
+  .option { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; width: 100%; padding: .55em .7em; line-height: 1.4; }
+  .option .number { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); font-size: .75rem; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .option:hover:not(:disabled) .number { border-color: var(--accent); color: var(--accent); }
+  .option .reason { display: block; font-size: .875rem; color: var(--faint); }
+</style>
+
+<script>
+  const TOKENS = ["ground", "ink", "faint", "line", "accent", "warn"];
+
+  element({
+    update({ session }) {
+      const own = Engine.pick(session.library?.game.meta, "theme") ?? {};
+      const root = document.documentElement.style;
+      for (const token of TOKENS) {
+        const value = String(Engine.pick(own, token) ?? "");
+        if (value && CSS.supports("color", value)) root.setProperty(`--${token}`, value);
+        else root.removeProperty(`--${token}`);
+      }
+      const scheme = Engine.pick(own, "scheme");
+      root.colorScheme = scheme === "dark" || scheme === "light" ? scheme : "";
+      document.title = session.library?.title ?? "EngineHTML";
+    },
+  });
+</script>

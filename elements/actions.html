@@ -1,0 +1,12 @@
+<!-- ACTIONS: what can be done in this location or scene. -->
+<style>
+  & { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .5rem; }
+</style>
+
+<template>
+  ${session.run.options().filter((option) => option.kind === "action").map((option) => html`
+    <button type="button" class="option" data-take="${option.n}" ${!option.enabled && "disabled"}>
+      <span class="number">${option.n}</span>
+      <span>${option.label}${option.reason && html`<span class="reason">${option.reason}</span>`}</span>
+    </button>`)}
+</template>

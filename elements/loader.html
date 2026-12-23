@@ -1,0 +1,64 @@
+<!-- LOADER: first screen. Open a ZIP or a folder, or go back to a game opened before. -->
+<style>
+  & { display: flex; padding: 1rem; }
+  .card { width: 100%; max-width: 40rem; margin: auto; padding: 2rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 40px #0002; }
+  h1 { font-size: 2rem; }
+  .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 1.5rem; margin: 1.25rem 0; }
+  .drop.over { border-color: var(--accent); background: var(--tint); }
+  .drop p { margin: .9rem 0 0; color: var(--faint); }
+  .buttons { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .error { color: var(--warn); }
+  ul { list-style: none; padding: 0; margin: 0; }
+  li { display: flex; gap: .5rem; align-items: center; padding: .25rem 0; }
+  li .open { flex: 1; }
+</style>
+
+<template>
+  <div class="card">
+  <h1 tabindex="-1" data-focus>Open a game</h1>
+  <p>A game is a folder of documents, or a ZIP of that folder. It starts from the file <strong>game.md</strong>.</p>
+  <div class="drop">
+    <div class="buttons">
+      <button type="button" class="main" data-pick="zip">Choose a ZIP</button>
+      <button type="button" data-pick="folder">Choose a folder</button>
+    </div>
+    <p>You can also drop either one here.</p>
+    <input type="file" accept=".zip" data-input="zip" aria-label="ZIP file" hidden>
+    <input type="file" webkitdirectory data-input="folder" aria-label="Game folder" hidden>
+  </div>
+  ${session.error && html`<p class="error" role="alert">${session.error}</p>`}
+  ${!Engine.store.works && html`<p class="error">This browser is not letting the page save. Runs will be lost when you close it.</p>`}
+  ${session.recent.length > 0 && html`
+    <h2 class="label">Opened before</h2>
+    <ul>${session.recent.map((title) => html`
+      <li>
+        <button type="button" class="open" data-recent="${title}">${title}</button>
+        <button type="button" class="small" data-forget="${title}" aria-label="Delete ${title} and its saves">Delete</button>
+      </li>`)}
+    </ul>`}
+  </div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click [data-pick]": (event, target) => target.closest(".drop").querySelector(`[data-input="${target.dataset.pick}"]`).click(),
+      "change [data-input]": (event, input) => {
+        const files = [...input.files];
+        input.value = "";
+        if (!files.length) return;
+        if (input.dataset.input === "zip") Engine.do.openZip(files[0]); else Engine.do.openFolder(files);
+      },
+      "click [data-recent]": (event, target) => Engine.do.openRecent(target.dataset.recent),
+      "click [data-forget]": (event, target) => {
+        if (confirm(`Delete "${target.dataset.forget}", its saved run and its permanent unlocks from this browser?`)) Engine.do.forget(target.dataset.forget);
+      },
+      "dragover .drop": (event, target) => { event.preventDefault(); target.classList.add("over"); },
+      "dragleave .drop": (event, target) => target.classList.remove("over"),
+      "drop .drop": (event, target) => { event.preventDefault(); target.classList.remove("over"); Engine.do.openDrop(event.dataTransfer); },
+    },
+  });
+
+  /* Missing the box must not make the browser leave the page. */
+  for (const type of ["dragover", "drop"]) addEventListener(type, (event) => event.preventDefault());
+</script>

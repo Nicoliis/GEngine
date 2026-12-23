@@ -1,0 +1,26 @@
+<!-- CHOICES: the documents a scene offers to choose from (classes, gifts, paths...). -->
+<style>
+  & { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .75rem; margin-top: 1.25rem; }
+  .option { align-content: start; padding: .9rem; font-size: .9375rem; }
+  .name { display: block; font-size: 1.125rem; font-weight: 650; margin-bottom: .3rem; }
+  .text > :last-child { margin-bottom: 0; }
+</style>
+
+<template>
+  ${run.options().filter((option) => option.kind === "choice").map((option) => html`
+    <button type="button" class="option" data-take="${option.n}" ${!option.enabled && "disabled"}>
+      <span class="number">${option.n}</span>
+      <span>
+        <span class="name">${option.label}</span>
+        <span class="text">${option.reason
+          ? html`<span class="reason">${option.reason}</span>`
+          : UI.raw(String(UI.prose(run.bodyOf(option.key))).replace(/<\/?button[^>]*>/g, ""))}</span>
+      </span>
+    </button>`)}
+</template>
+
+<script>
+  element({
+    data: ({ session: { run } }) => ({ run }),
+  });
+</script>

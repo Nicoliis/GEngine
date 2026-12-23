@@ -1,0 +1,21 @@
+<!-- PROBLEMS: mistakes found in the game's documents, for whoever is writing the game. -->
+<style>
+  & { padding: .5rem 1rem; font-size: .875rem; background: var(--panel); border-top: 1px solid var(--warn); }
+  summary { cursor: pointer; color: var(--warn); font-weight: 600; }
+  ul { list-style: none; padding: 0; margin: .5rem 0 0; }
+  li { padding: .4rem 0; border-top: 1px solid var(--line); }
+  .where { display: block; font-weight: 600; }
+</style>
+
+<template>
+  <details open>
+    <summary>${problems.list.length === 1 ? "1 problem" : `${problems.list.length} problems`} in the game's documents</summary>
+    <ul>${problems.list.map(({ message, where }) => html`<li>${where && html`<span class="where">${where}</span>`}${message}</li>`)}</ul>
+  </details>
+</template>
+
+<script>
+  element({
+    data: ({ problems }) => problems.list.length > 0 && {},
+  });
+</script>

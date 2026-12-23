@@ -1,0 +1,21 @@
+<!-- JOURNAL: lore the player has found in this run. -->
+<style>
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: .25rem 0; }
+  .none { color: var(--faint); font-size: .875rem; margin: 0; }
+</style>
+
+<template>
+  <h2 class="label">${label("journal")}</h2>
+  ${known.length ? html`<ul>${known.map((key) => html`<li><button type="button" class="link" data-read="${key}">${run.nameOf(key)}</button></li>`)}</ul>`
+  : html`<p class="none">${label("empty-journal")}</p>`}
+</template>
+
+<script>
+  element({
+    data({ session: { run } }) {
+      const known = run.state.known.filter((key) => run.library.docs.has(key));
+      return { run, known };
+    },
+  });
+</script>

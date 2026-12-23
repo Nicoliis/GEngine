@@ -1,0 +1,26 @@
+<!-- EXITS: adjacent locations, accessible or not. -->
+<style>
+  .label { margin-bottom: .4rem; }
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: .5rem; }
+  .visited { font-size: .75rem; color: var(--faint); margin-left: .5rem; }
+</style>
+
+<template>
+  <h2 class="label">${label("exits")}</h2>
+  <div class="list">${exits.map((option) => html`
+    <button type="button" class="option" data-take="${option.n}" ${!option.enabled && "disabled"}>
+      <span class="number">${option.n}</span>
+      <span>${option.label}${option.visited && html`<span class="visited">${label("visited")}</span>`}
+        ${option.reason && html`<span class="reason">${option.reason}</span>`}</span>
+    </button>`)}
+  </div>
+</template>
+
+<script>
+  element({
+    data({ session: { run } }) {
+      const exits = run.options().filter((option) => option.kind === "exit");
+      return exits.length > 0 && { exits };
+    },
+  });
+</script>

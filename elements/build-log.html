@@ -1,0 +1,53 @@
+<!-- BUILD LOG: how this run was built, step by step, and what each command gave. Opens with "Author view". -->
+<style>
+  /* A drawer over the game, so the page itself never grows */
+  & {
+    position: fixed; inset: auto 0 0 0; height: 60dvh; overflow: auto; z-index: 2; padding: 1rem clamp(1rem, 4vw, 2rem);
+    background: var(--panel); border-top: 2px solid var(--accent); box-shadow: 0 -10px 40px #0005;
+    font: .875rem/1.5 var(--label);
+  }
+  form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: 1.5rem; }
+  input { background: none; border: 1px solid var(--line); border-radius: 3px; padding: .25em .6em; width: 10rem; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: .4rem 1rem .4rem 0; border-top: 1px solid var(--line); }
+  td:first-child { white-space: nowrap; }
+  th { color: var(--faint); font-weight: 600; }
+  .unused { margin-top: 1.5rem; color: var(--faint); }
+</style>
+
+<template>
+  <h2>How this run was built</h2>
+  <form>
+    <label for="seed">Seed</label>
+    <input id="seed" name="seed" value="${session.run.state.seed}" autocomplete="off" spellcheck="false">
+    <button type="submit" class="small">Start a run with this seed</button>
+  </form>
+  <div class="scroll"><table>
+    <thead><tr><th>Step</th><th>Document</th><th>Pulled by</th><th>Values from commands</th></tr></thead>
+    <tbody>${session.run.state.trace.map(({ key, by, step }) => html`
+      <tr>
+        <td>${step ?? "in play"}</td>
+        <td>${session.library.docs.get(key)?.path ?? key}</td>
+        <td>${by === null ? (step === null ? "" : key === Engine.START_FILE ? "start" : "its step") : session.library.docs.get(by)?.path ?? by}</td>
+        <td>${values(key)}</td>
+      </tr>`)}
+    </tbody>
+  </table></div>
+  ${unused.length > 0 && html`<p class="unused">Not used so far in this run, or read as plain lists: ${unused.join(", ")}</p>`}
+</template>
+
+<script>
+  element({
+    data({ session: { run, library } }) {
+      const { built } = run.state;
+      const values = (key) => Object.entries(built[key] ?? {}).map(([name, value]) => html`
+        <div>${name}: ${typeof Engine.pick(library.docs.get(key)?.meta, name) === "string" && html`${library.docs.get(key).meta[name]} → `}<strong>${run.toText(value)}</strong></div>`);
+      const unused = [...library.docs.values()].filter((doc) => !built[doc.key]).map((doc) => doc.path);
+      return { values, unused };
+    },
+    events: {
+      "submit form": (event, form) => { event.preventDefault(); Engine.do.newRun(form.elements.seed.value.trim()); },
+    },
+  });
+</script>

@@ -1,0 +1,17 @@
+<!-- READER: one document (lore, an item) opened to read. Takes the place of the story. -->
+<style>
+  h1 { font-size: 1.75rem; }
+  .prose { font-size: 1.0625rem; margin-bottom: 1.5rem; }
+</style>
+
+<template>
+  <h1 tabindex="-1" data-focus>${session.run.nameOf(session.reading)}</h1>
+  <div class="prose">${UI.prose(session.run.bodyOf(session.reading))}</div>
+  <button type="button" data-do="back">${label("back")}</button>
+</template>
+
+<script>
+  element({
+    events: { "click [data-do=back]": () => Engine.do.stopReading() },
+  });
+</script>

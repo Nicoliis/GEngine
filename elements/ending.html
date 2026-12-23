@@ -1,0 +1,17 @@
+<!-- ENDING: shown under the story when the run is over. -->
+<style>
+  & { margin-top: 1.5rem; padding: 1.25rem; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--tint); }
+  h2 { font-size: 1.5rem; }
+</style>
+
+<template>
+  <h2>${session.run.state.ended.title}</h2>
+  <div class="prose">${UI.prose(session.run.state.ended.text)}</div>
+  <button type="button" class="main" data-do="again">${label("new-run")}</button>
+</template>
+
+<script>
+  element({
+    events: { "click [data-do=again]": () => Engine.do.newRun() },
+  });
+</script>

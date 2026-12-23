@@ -1,0 +1,25 @@
+<!-- MASTHEAD: strip at the top while playing. -->
+<style>
+  & { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem 1rem; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .title { flex: 1 1 8rem; font-weight: 700; }
+  [aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
+</style>
+
+<template>
+  <span class="title">${session.library.title}</span>
+  <button type="button" class="small" data-do="author" aria-pressed="${session.author ? "true" : "false"}">Author view</button>
+  <button type="button" class="small" data-do="new">${label("new-run")}</button>
+  <button type="button" class="small" data-do="close">${label("leave")}</button>
+</template>
+
+<script>
+  element({
+    events: {
+      "click [data-do=author]": () => Engine.do.toggleAuthor(),
+      "click [data-do=new]": () => {
+        if (Engine.session.run.state.ended || confirm("Abandon this run and start another?")) Engine.do.newRun();
+      },
+      "click [data-do=close]": () => Engine.do.closeGame(),
+    },
+  });
+</script>

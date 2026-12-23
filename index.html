@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EngineHTML</title>
+</head>
+<body>
+  <div data-element="app"></div>
+  <noscript>This engine needs JavaScript.</noscript>
+
+  <!-- Engine: rules, no visuals. The order matters. -->
+  <script src="engine/core.js"></script>
+  <script src="engine/metadata.js"></script>
+  <script src="engine/files.js"></script>
+  <script src="engine/library.js"></script>
+  <script src="engine/expression.js"></script>
+  <script src="engine/commands.js"></script>
+  <script src="engine/effects.js"></script>
+  <script src="engine/run.js"></script>
+  <script src="engine/check.js"></script>
+  <script src="engine/store.js"></script>
+  <script src="engine/markup.js"></script>
+  <script src="engine/ui.js"></script>
+  <script src="engine/session.js"></script>
+
+  <!-- Visual elements: elements/<name>.html, one for each name below. -->
+  <script>
+    if (location.protocol === "file:")
+      document.querySelector('[data-element="app"]').textContent = "This page needs a local server: close it and run start.bat.";
+    else UI.load([
+      "theme", "app", "loader", "title-screen", "masthead", "story", "outcome", "choices", "actions",
+      "exits", "stats", "inventory", "journal", "reader", "chronicle", "ending", "problems", "build-log",
+    ]).then(Engine.start);
+  </script>
+</body>
+</html>
