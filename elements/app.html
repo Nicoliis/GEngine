@@ -13,9 +13,18 @@
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   main { grid-area: main; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .left { grid-area: left; }
-  .right { grid-area: right; display: flex; flex-direction: column; gap: .75rem; min-height: 0; }
-  .right > .journal { flex: 0 1 auto; max-height: 45%; }
-  .right > .chronicle { flex: 1 1 0; }
+  .right { grid-area: right; }
+  .left, .right { display: flex; flex-direction: column; gap: .75rem; min-height: 0; }
+
+  /* A side card: its title, then a region that scrolls */
+  .card { display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
+  .card > .scroller { flex: 1 1 auto; }
+  .card [data-scroll] { padding-top: 0; }
+  .stats { max-height: 55%; }
+  .journal { max-height: 45%; }
+  .inventory, .chronicle { flex: 1 1 0; }
+  .fold { flex: none; display: flex; align-items: center; gap: .5rem; width: 100%; padding: .75rem 1.1rem .6rem; background: none; border: 0; border-radius: 0; font: 700 .72rem/1.3 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); pointer-events: none; }
+  .fold:focus-visible { outline-offset: -3px; }
 
   /* A region that scrolls on its own, and says so when there is more */
   .scroller { position: relative; display: flex; flex-direction: column; min-height: 0; }
@@ -38,12 +47,30 @@
 
   .tabs { display: none; }
 
-  /* Big screens: a centred window instead of a stretched page, and the actions right under the text,
-     as close together as on a phone. */
+  /* On big screens, clicking a card's title shrinks the card to that title */
   @media (min-width: 48.01rem) {
-    .table { max-width: 74rem; max-height: 46rem; margin-block: auto; }
-    .reading { flex: 0 1 auto; min-height: min(15rem, 45%); }
-    .dock { flex: 0 0 auto; }
+    .fold { pointer-events: auto; }
+    .fold::after { content: "▾"; margin-left: auto; font-size: 1rem; }
+    .fold:hover:not(:disabled) { color: var(--accent); }
+    .fold[data-news]::before { content: attr(data-news); order: 1; padding: 0 .45rem; border-radius: 99px; letter-spacing: 0; background: var(--warn); color: var(--panel); }
+
+    :root[data-folded~="stats"] & .stats,
+    :root[data-folded~="inventory"] & .inventory,
+    :root[data-folded~="journal"] & .journal,
+    :root[data-folded~="chronicle"] & .chronicle {
+      flex: none;
+      > .scroller { display: none; }
+      > .fold { padding-bottom: .75rem; }
+      > .fold::after { content: "▸"; }
+    }
+    /* The card still open may use the whole column */
+    :root[data-folded~="inventory"] & .stats, :root[data-folded~="chronicle"] & .journal { max-height: none; }
+  }
+
+  /* Two columns: the side cards are stacked, so shrinking frees height */
+  @media (min-width: 48.01rem) and (max-width: 72rem) {
+    :root[data-folded~="stats"][data-folded~="inventory"] & .table { grid-template-rows: auto minmax(0, 1fr); }
+    :root[data-folded~="journal"][data-folded~="chronicle"] & .table { grid-template-rows: minmax(0, 1fr) auto; }
   }
 
   @media (max-width: 72rem) {
@@ -72,13 +99,10 @@
   : html`
     <div data-element="masthead"></div>
     <div class="table">
-      <section class="panel scroller left">
-        <div data-scroll>
-          <div data-element="stats"></div>
-          <div data-element="inventory"></div>
-        </div>
-        ${cue}
-      </section>
+      <div class="left">
+        ${card("stats", "stats")}
+        ${card("inventory", "inventory")}
+      </div>
       <main class="panel">
         <div class="scroller reading">
           <div data-scroll>
@@ -99,14 +123,8 @@
           </div>`}
       </main>
       <div class="right">
-        <section class="panel scroller journal">
-          <div data-scroll><div data-element="journal"></div></div>
-          ${cue}
-        </section>
-        <section class="panel scroller chronicle">
-          <div data-scroll><div data-element="chronicle"></div></div>
-          ${cue}
-        </section>
+        ${card("journal", "journal")}
+        ${card("chronicle", "chronicle")}
       </div>
     </div>
     <nav class="tabs">
@@ -132,6 +150,21 @@
     markNews();
   };
 
+  /* Side panels folded away on big screens, remembered in this browser */
+  const folded = new Set();
+  try { for (const panel of JSON.parse(localStorage.getItem("engine-folded")) ?? []) folded.add(panel); } catch { /* start with all open */ }
+  const showFolds = () => {
+    document.documentElement.dataset.folded = [...folded].join(" ");
+    for (const button of document.querySelectorAll("[data-fold]")) button.setAttribute("aria-expanded", !folded.has(button.dataset.fold));
+  };
+  const toggleFold = (panel) => {
+    if (!folded.delete(panel)) folded.add(panel);
+    try { localStorage.setItem("engine-folded", JSON.stringify([...folded])); } catch { /* not remembered */ }
+    showFolds();
+    markScrollers();
+    markNews();
+  };
+
   /* What was tapped shows up in the story, so go there */
   const toStory = () => {
     if (tab !== "story") cameFrom = tab;
@@ -148,17 +181,18 @@
     const { run, screen } = Engine.session;
     if (screen !== "play") return;
     const { stats, items, known } = run.state;
-    const hero = () => ({ ...stats, ...items });
-    if (seen.run !== run) seen = { run, hero: hero(), known: known.length };
-    if (tab === "hero") seen.hero = hero();
-    if (tab === "log") seen.known = known.length;
-    const now = hero();
-    const news = {
-      hero: Object.keys({ ...now, ...seen.hero }).filter((key) => now[key] !== seen.hero[key]).length,
-      log: known.length - seen.known,
-    };
-    for (const button of document.querySelectorAll("[data-tab-to]")) {
-      const count = news[button.dataset.tabTo];
+    if (seen.run !== run) seen = { run, stats: { ...stats }, inventory: { ...items }, journal: known.length };
+    const narrow = matchMedia("(max-width: 48rem)").matches;
+    const inView = (card, onTab) => (narrow ? tab === onTab : !folded.has(card));
+    if (inView("stats", "hero")) seen.stats = { ...stats };
+    if (inView("inventory", "hero")) seen.inventory = { ...items };
+    if (inView("journal", "log")) seen.journal = known.length;
+    const changed = (now, before) => Object.keys({ ...now, ...before }).filter((key) => now[key] !== before[key]).length;
+    const news = { stats: changed(stats, seen.stats), inventory: changed(items, seen.inventory), journal: known.length - seen.journal };
+    news.hero = news.stats + news.inventory;
+    news.log = news.journal;
+    for (const button of document.querySelectorAll("[data-tab-to], [data-fold]")) {
+      const count = news[button.dataset.tabTo ?? button.dataset.fold];
       if (count) button.dataset.news = count; else delete button.dataset.news;
     }
   };
@@ -185,20 +219,30 @@
       /* New text to read starts from the top */
       const text = target.closest?.('[data-element="story"], [data-element="outcome"], [data-element="ending"]');
       if (text) text.closest("[data-scroll]")?.scrollTo(0, 0);
-      if (target.matches?.('[data-element="app"]')) showTab(tab);
+      if (target.matches?.('[data-element="app"]')) { showFolds(); showTab(tab); }
     }
     later();
   }).observe(document.querySelector('[data-element="app"]'), { childList: true, subtree: true });
 
   element({
-    data: () => ({ inline: UI.inlineResults(), cue: html`
-      <button type="button" class="cue up" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▴</button>
-      <button type="button" class="cue down" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▾</button>` }),
+    data() {
+      const cue = html`
+        <button type="button" class="cue up" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▴</button>
+        <button type="button" class="cue down" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▾</button>`;
+      /* A side card: the element of that name under its title */
+      const card = (name, title) => html`
+        <section class="panel card ${name}">
+          <button type="button" class="fold" data-fold="${name}">${Engine.label(title)}</button>
+          <div class="scroller"><div data-scroll><div data-element="${name}"></div></div>${cue}</div>
+        </section>`;
+      return { inline: UI.inlineResults(), cue, card };
+    },
     events: {
       "click .cue": (event, target) => {
         const box = target.parentElement.querySelector("[data-scroll]");
         box.scrollBy({ top: box.clientHeight * (target.matches(".up") ? -.8 : .8), behavior: "smooth" });
       },
+      "click [data-fold]": (event, target) => toggleFold(target.dataset.fold),
       "click [data-tab-to]": (event, target) => { cameFrom = null; showTab(target.dataset.tabTo); },
       "click [data-take]": (event, target) => Engine.do.take(Number(target.dataset.take)),
       "click [data-read]": (event, target) => { toStory(); Engine.do.read(target.dataset.read); },

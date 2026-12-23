@@ -1,7 +1,6 @@
 <!-- STATS: the character's numbers. A stat document chooses how it looks with
      "display: bar", "display: number" or "display: hidden". Bars need a "max". -->
 <style>
-  & { margin-bottom: 1.5rem; }
   dl { margin: 0; display: grid; gap: .7rem; }
   .stat { display: grid; grid-template-columns: 1fr auto; column-gap: 1rem; }
   dt { cursor: help; }
@@ -13,7 +12,6 @@
 </style>
 
 <template>
-  <h2 class="label">${label("stats")}</h2>
   <dl>${stats.map(({ key, value, max, display, share }) => html`
     <div class="stat ${display === "bar" && share <= 30 && "low"}">
       <dt title="${run.bodyOf(key)}">${run.nameOf(key)}</dt>

@@ -6,7 +6,6 @@
 </style>
 
 <template>
-  <h2 class="label">${label("journal")}</h2>
   ${known.length ? html`<ul>${known.map((key) => html`<li><button type="button" class="link" data-read="${key}">${run.nameOf(key)}</button></li>`)}</ul>`
   : html`<p class="none">${label("empty-journal")}</p>`}
 </template>
