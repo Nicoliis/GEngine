@@ -17,6 +17,10 @@
     --prose: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --label: var(--prose);
   }
+  /* Everything is sized in rem, so this enlarges the whole interface on large monitors */
+  @media (min-width: 72rem) and (min-height: 40rem) {
+    html { font-size: clamp(100%, min(1vw, 1.9vh), 130%); }
+  }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html { background: var(--ground); color: var(--ink); }

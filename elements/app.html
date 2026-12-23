@@ -8,7 +8,7 @@
   .table {
     flex: 1; min-height: 0; display: grid; gap: .75rem; padding: .75rem;
     width: 100%; max-width: 100rem; margin: 0 auto;
-    grid-template: "left main right" minmax(0, 1fr) / 17rem minmax(0, 1fr) 19rem;
+    grid-template: "left main right" minmax(0, 1fr) / 15rem minmax(0, 1fr) 17rem;
   }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
   main { grid-area: main; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -26,7 +26,8 @@
   .scroller.more-above::before, .scroller.more-below::after { opacity: 1; }
   .cue { display: none; position: absolute; z-index: 1; bottom: .4rem; left: 50%; translate: -50% 0; padding: .15em .8em; border-radius: 99px; font: 600 .75rem/1.5 var(--label); white-space: nowrap; background: var(--accent); border-color: var(--accent); color: var(--panel); box-shadow: 0 2px 10px #0004; }
   .cue:hover:not(:disabled) { background: var(--accent); }
-  .more-below > .cue { display: block; }
+  .cue.up { top: .4rem; bottom: auto; }
+  .more-below > .cue.down, .more-above > .cue.up { display: block; }
 
   .reading { flex: 1 1 0; }
   .reading [data-scroll] { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
@@ -37,6 +38,14 @@
 
   .tabs { display: none; }
 
+  /* Big screens: a centred window instead of a stretched page, and the actions right under the text,
+     as close together as on a phone. */
+  @media (min-width: 48.01rem) {
+    .table { max-width: 74rem; max-height: 46rem; margin-block: auto; }
+    .reading { flex: 0 1 auto; min-height: min(15rem, 45%); }
+    .dock { flex: 0 0 auto; }
+  }
+
   @media (max-width: 72rem) {
     .table { grid-template: "left main" minmax(0, 1fr) "right main" minmax(0, 1fr) / 16rem minmax(0, 1fr); }
   }
@@ -46,7 +55,10 @@
     :root[data-tab="hero"] & { main { display: none; } .left { display: flex; grid-area: main; } }
     :root[data-tab="log"] & { main { display: none; } .right { display: flex; grid-area: main; } }
     .tabs { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding: 0 .5rem .5rem; }
-    .tabs button { text-align: center; }
+    .tabs button { position: relative; text-align: center; }
+    .tabs button[data-news] { border-color: var(--warn); font-weight: 700; animation: news .5s ease-in-out 3; }
+    .tabs button[data-news]::after { content: attr(data-news); position: absolute; top: -.6rem; right: -.25rem; min-width: 1.5rem; padding: 0 .35rem; border-radius: 99px; border: 2px solid var(--ground); font: 700 .8125rem/1.35rem var(--label); background: var(--warn); color: var(--panel); }
+    @keyframes news { 50% { translate: 0 -.3rem; } }
     .tabs button[aria-pressed="true"] { background: var(--tint); border-color: var(--accent); font-weight: 600; }
     .dock { max-height: 50%; }
   }
@@ -71,6 +83,7 @@
         <div class="scroller reading">
           <div data-scroll>
             ${session.reading ? html`<div data-element="reader"></div>` : html`
+              ${inline && html`<div data-element="outcome"></div>`}
               <div data-element="story"></div>
               ${session.run.state.ended ? html`<div data-element="ending"></div>` : html`<div data-element="choices"></div>`}`}
           </div>
@@ -101,7 +114,7 @@
       <button type="button" data-tab-to="hero">${label("stats")}</button>
       <button type="button" data-tab-to="log">${label("journal")}</button>
     </nav>
-    ${!session.reading && html`<div data-element="outcome"></div>`}
+    ${!session.reading && !inline && html`<div data-element="outcome"></div>`}
     <div data-element="problems"></div>
     ${session.author && html`<div data-element="build-log"></div>`}`}
 </template>
@@ -109,11 +122,45 @@
 <script>
   /* Which of the three panels a narrow screen shows */
   let tab = "story";
+  let cameFrom = null; /* the tab to return to after reading */
   const showTab = (name) => {
     tab = name;
     document.documentElement.dataset.tab = name;
     for (const button of document.querySelectorAll("[data-tab-to]")) button.setAttribute("aria-pressed", button.dataset.tabTo === name);
     markScrollers();
+    markNews();
+    markNews();
+  };
+
+  /* What was tapped shows up in the story, so go there */
+  const toStory = () => {
+    if (tab !== "story") cameFrom = tab;
+    showTab("story");
+  };
+  const goBack = () => {
+    if (cameFrom) showTab(cameFrom);
+    cameFrom = null;
+  };
+
+  /* Counts what changed in a panel since it was last in view, for its tab button */
+  let seen = {};
+  const markNews = () => {
+    const { run, screen } = Engine.session;
+    if (screen !== "play") return;
+    const { stats, items, known } = run.state;
+    const hero = () => ({ ...stats, ...items });
+    if (seen.run !== run) seen = { run, hero: hero(), known: known.length };
+    if (tab === "hero") seen.hero = hero();
+    if (tab === "log") seen.known = known.length;
+    const now = hero();
+    const news = {
+      hero: Object.keys({ ...now, ...seen.hero }).filter((key) => now[key] !== seen.hero[key]).length,
+      log: known.length - seen.known,
+    };
+    for (const button of document.querySelectorAll("[data-tab-to]")) {
+      const count = news[button.dataset.tabTo];
+      if (count) button.dataset.news = count; else delete button.dataset.news;
+    }
   };
 
   /* Marks the regions that have more above or below what is in view */
@@ -128,7 +175,7 @@
   const later = () => {
     if (queued) return;
     queued = true;
-    requestAnimationFrame(() => { queued = false; markScrollers(); });
+    requestAnimationFrame(() => { queued = false; markScrollers(); markNews(); });
   };
   addEventListener("resize", later);
   document.addEventListener("scroll", later, true);
@@ -136,7 +183,7 @@
   new MutationObserver((changes) => {
     for (const { target } of changes) {
       /* New text to read starts from the top */
-      const text = target.closest?.('[data-element="story"], [data-element="ending"]');
+      const text = target.closest?.('[data-element="story"], [data-element="outcome"], [data-element="ending"]');
       if (text) text.closest("[data-scroll]")?.scrollTo(0, 0);
       if (target.matches?.('[data-element="app"]')) showTab(tab);
     }
@@ -144,15 +191,20 @@
   }).observe(document.querySelector('[data-element="app"]'), { childList: true, subtree: true });
 
   element({
-    data: () => ({ cue: html`<button type="button" class="cue" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▾</button>` }),
+    data: () => ({ inline: UI.inlineResults(), cue: html`
+      <button type="button" class="cue up" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▴</button>
+      <button type="button" class="cue down" tabindex="-1" aria-hidden="true">${Engine.label("more")} ▾</button>` }),
     events: {
       "click .cue": (event, target) => {
         const box = target.parentElement.querySelector("[data-scroll]");
-        box.scrollBy({ top: box.clientHeight * .8, behavior: "smooth" });
+        box.scrollBy({ top: box.clientHeight * (target.matches(".up") ? -.8 : .8), behavior: "smooth" });
       },
-      "click [data-tab-to]": (event, target) => showTab(target.dataset.tabTo),
+      "click [data-tab-to]": (event, target) => { cameFrom = null; showTab(target.dataset.tabTo); },
       "click [data-take]": (event, target) => Engine.do.take(Number(target.dataset.take)),
-      "click [data-read]": (event, target) => Engine.do.read(target.dataset.read),
+      "click [data-read]": (event, target) => { toStory(); Engine.do.read(target.dataset.read); },
+      "click [data-do=back]": goBack,
+      /* A pop-up appears over any tab; inline results only show in the story */
+      "click [data-use]": () => { if (UI.inlineResults()) toStory(); },
     },
   });
 
@@ -160,7 +212,7 @@
     const { session } = Engine;
     if (event.ctrlKey || event.metaKey || event.altKey || event.repeat || event.target.closest?.("input")) return;
     if (session.screen !== "play" || document.querySelector("dialog[open]")) return;
-    if (event.key === "Escape" && session.reading) Engine.do.stopReading();
+    if (event.key === "Escape" && session.reading) { Engine.do.stopReading(); goBack(); }
     if (!session.reading && /^[1-9]$/.test(event.key)) Engine.do.take(Number(event.key));
   });
 </script>

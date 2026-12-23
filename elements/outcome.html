@@ -1,10 +1,14 @@
-<!-- OUTCOME: a pop-up with what the last decision caused, so it does not compete with the next scene.
-     Once dismissed, it moves to the chronicle. -->
+<!-- OUTCOME: what the last decision caused. game.md chooses how it shows:
+     "results: popup" (the default) holds it apart from the next scene until dismissed,
+     "results: inline" puts it above the scene's text. After that it moves to the chronicle. -->
 <style>
   dialog { width: min(30rem, calc(100vw - 2rem)); max-height: min(32rem, calc(100dvh - 2rem)); padding: 0; overflow: hidden; color: var(--ink); background: var(--panel); border: 1px solid var(--accent); border-radius: var(--radius); box-shadow: 0 20px 60px #0008; }
   dialog[open] { display: flex; flex-direction: column; animation: arrive .25s ease-out; }
   dialog::backdrop { background: #0009; }
   .body { flex: 1 1 auto; }
+  .inline { margin-bottom: 1.25rem; padding: .75rem 1rem; background: var(--tint); border-left: 3px solid var(--accent); border-radius: 8px; animation: arrive .35s ease-out; }
+  .inline > :last-child, .inline p:last-child { margin-bottom: 0; }
+  .inline .change { background: var(--panel); font-size: .8125rem; }
   h2 { font-size: .9375rem; color: var(--faint); }
   .changes { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .25rem; }
   .change { padding: .25em .9em; border: 1px solid var(--accent); border-radius: 99px; font-weight: 650; color: var(--accent); background: var(--tint); }
@@ -14,25 +18,31 @@
 </style>
 
 <template>
-  <dialog aria-label="${entry.title || label("continue")}">
-    <div class="scroller body">
-      <div data-scroll>
-        ${entry.title && html`<h2>${entry.title}</h2>`}
-        ${entry.lines.filter((line) => line.kind === "say").map((line) => UI.prose(line.text))}
-        <div class="changes">${entry.lines.filter((line) => line.kind !== "say").map((line) =>
-          html`<span class="change ${line.change < 0 && "loss"}">${UI.changeText(line)}</span>`)}</div>
+  ${inline ? html`<div class="inline">${contents}</div>` : html`
+    <dialog aria-label="${entry.title || label("continue")}">
+      <div class="scroller body">
+        <div data-scroll>
+          ${entry.title && html`<h2>${entry.title}</h2>`}
+          ${contents}
+        </div>
+        <button type="button" class="cue up" tabindex="-1" aria-hidden="true">${label("more")} ▴</button>
+        <button type="button" class="cue down" tabindex="-1" aria-hidden="true">${label("more")} ▾</button>
       </div>
-      <button type="button" class="cue" tabindex="-1" aria-hidden="true">${label("more")} ▾</button>
-    </div>
-    <div class="foot"><button type="button" class="main" data-do="dismiss" autofocus>${label("continue")}</button></div>
-  </dialog>
+      <div class="foot"><button type="button" class="main" data-do="dismiss" autofocus>${label("continue")}</button></div>
+    </dialog>`}
 </template>
 
 <script>
   element({
     data({ session: { run } }) {
       const entry = run.state.log.at(-1);
-      return Boolean(entry?.lines.length) && !entry.seen && { entry };
+      const inline = UI.inlineResults();
+      if (!entry?.lines.length || (entry.seen && !inline)) return false;
+      const contents = html`
+        ${entry.lines.filter((line) => line.kind === "say").map((line) => UI.prose(line.text))}
+        <div class="changes">${entry.lines.filter((line) => line.kind !== "say").map((line) =>
+          html`<span class="change ${line.change < 0 && "loss"}">${UI.changeText(line)}</span>`)}</div>`;
+      return { entry, inline, contents };
     },
     events: {
       "click [data-do=dismiss]": () => Engine.do.dismiss(),
@@ -49,6 +59,9 @@
   /* A dialog has to be opened from code to block the page behind it */
   new MutationObserver(() => document.querySelector('[data-element="outcome"] dialog:not([open])')?.showModal())
     .observe(document.querySelector('[data-element="app"]'), { childList: true, subtree: true });
+
+  /* Also used by app.html, to know where to place this element */
+  UI.inlineResults = () => Engine.norm(Engine.pick(Engine.session.library?.game.meta, "results") ?? "") === "inline";
 
   /* "Blood −2", "Lantern +1", "Journal: The toll". Also used by the chronicle. */
   UI.changeText = ({ kind, name, change }) => {

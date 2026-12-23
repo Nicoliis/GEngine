@@ -68,6 +68,7 @@ Use **Author view** while playing to see each step, who pulled each document and
 | `actions` | Actions offered in every location |
 | `on-turn` | Effects after every decision |
 | `labels` | Replaces interface words: `begin`, `continue`, `new-run`, `leave`, `stats`, `inventory`, `empty-inventory`, `tools`, `consumables`, `use`, `back`, `journal`, `chronicle`, `exits`, `visited`, `inaccessible`, `unlocked`, `the-end`, `story`, `more`, `empty-journal`, `empty-chronicle` |
+| `results` | How the results of a decision are shown: `popup` (default) or `inline`, above the next text |
 | `theme` | Colours: `ground`, `ink`, `faint`, `line`, `accent`, `warn`, and `scheme: dark` or `light` |
 
 The prose of `game.md` is the title screen.
@@ -136,7 +137,7 @@ When `if` is false, the action is hidden, or shown disabled if it has `blocked`.
 
 Commands inside effects happen when the effect happens, not when the run is built.
 
-What one decision causes (`say`, changes to stats and items, lore, unlocks) is shown in a pop-up before the player reads on. A decision that causes none of these shows no pop-up.
+What one decision causes (`say`, changes to stats and items, lore, unlocks) is shown in a pop-up before the player reads on, or above the next text with `results: inline` in `game.md`. A decision that causes none of these shows nothing.
 
 ## 6. Conditions and text
 
