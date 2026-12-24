@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Capture the checker baseline</title>
+</head>
+<body>
+  <!-- Records what Engine.check reports on the fixtures, to save as tests/baseline/check.json.
+       Run it only with the checker you want to compare against (it was first run before check.js
+       was rebuilt on Engine.walk). -->
+  <p><button type="button" id="download" disabled>Download check.json</button></p>
+  <pre id="out">Running…</pre>
+
+  <script src="../../engine/core.js"></script>
+  <script src="../../engine/metadata.js"></script>
+  <script src="../../engine/files.js"></script>
+  <script src="../../engine/library.js"></script>
+  <script src="../../engine/expression.js"></script>
+  <script src="../../engine/commands.js"></script>
+  <script src="../../engine/effects.js"></script>
+  <script src="../../engine/run.js"></script>
+  <script src="../../engine/check.js"></script>
+  <script src="../fixtures.js"></script>
+  <script>
+    (async () => {
+      /* What the library reports while reading, then what the checker adds. */
+      const report = (files) => { Engine.check(Fixtures.library(files)); return [...Engine.problems.list]; };
+      const result = { game: report(await Fixtures.game()), broken: report(await Fixtures.broken()) };
+      const text = JSON.stringify(result, null, 2) + "\n";
+      document.getElementById("out").textContent = text;
+      const button = document.getElementById("download");
+      button.disabled = false;
+      button.onclick = () => Object.assign(document.createElement("a"), {
+        href: URL.createObjectURL(new Blob([text], { type: "application/json" })), download: "check.json",
+      }).click();
+    })();
+  </script>
+</body>
+</html>

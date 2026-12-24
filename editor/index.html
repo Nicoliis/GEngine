@@ -22,6 +22,15 @@
       <button type="button" id="open-zip">Open ZIP</button>
       <button type="button" id="new-game">New game</button>
       <button type="button" class="main" id="save">Save</button>
+      <select id="seek" aria-label="Look through everything of one kind">
+        <option value="">🔎 Seek…</option>
+        <option value="flag">Flags</option>
+        <option value="stat">Stats</option>
+        <option value="item">Items</option>
+        <option value="lore">Lore</option>
+        <option value="place">Places and scenes</option>
+        <option value="unlock">Permanent unlocks</option>
+      </select>
       <span class="grow"></span>
       <button type="button" id="play">Play from the start</button>
       <button type="button" id="play-here">Play from this document</button>
@@ -37,11 +46,11 @@
       <div class="bar">
         <strong id="path"></strong>
         <span class="grow"></span>
-        <button type="button" id="source">Show file text</button>
         <button type="button" id="rename">Rename</button>
         <button type="button" id="remove">Delete</button>
       </div>
-      <div id="form"></div>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Views of this document"></div>
+      <div id="form" role="tabpanel"></div>
     </main>
 
     <aside>
@@ -81,6 +90,8 @@
   <script src="../engine/files.js"></script>
   <script src="../engine/library.js"></script>
   <script src="../engine/expression.js"></script>
+  <script src="../engine/schema.js"></script>
+  <script src="../engine/walk.js"></script>
   <script src="../engine/commands.js"></script>
   <script src="../engine/effects.js"></script>
   <script src="../engine/run.js"></script>
@@ -90,8 +101,18 @@
     Engine.label = (name) => name;
   </script>
   <script src="write.js"></script>
+  <script src="schema.js"></script>
+  <script src="refs.js"></script>
+  <script src="words.js"></script>
+  <script src="seekers.js"></script>
   <script src="zip.js"></script>
-  <script src="forms.js"></script>
+  <script src="controls.js"></script>
+  <script src="views.js"></script>
+  <script src="views/text.js"></script>
+  <script src="views/list.js"></script>
+  <script src="views/header.js"></script>
+  <script src="views/actions.js"></script>
+  <script src="views/map.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

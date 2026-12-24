@@ -1,0 +1,180 @@
+/* The engine's reader and expressions: what every other part relies on. */
+group("Engine: header reader");
+
+const meta = (header) => Engine.parseDocument(`---\n${header}\n---\nbody`).meta;
+const fails = (fn, pattern) => {
+  try { fn(); } catch (error) { assert(pattern.test(error.message), `wrong message: ${error.message}`); return; }
+  throw new Error("expected an error");
+};
+
+test("maps, lists, inline lists and maps", () => {
+  equal(meta("a: 1\nb:\n  c: two\nd:\n  - x\n  - y: 3"), { a: 1, b: { c: "two" }, d: ["x", { y: 3 }] });
+  equal(meta("a: [x, y, 2]\nb: { coin: -1, nerve: 2 }"), { a: ["x", "y", 2], b: { coin: -1, nerve: 2 } });
+});
+
+test("quoted text, true and false, long text", () => {
+  equal(meta('a: "{{x}}"\nb: \'it\'\'s\'\nc: true\nd: false'), { a: "{{x}}", b: "it's", c: true, d: false });
+  equal(meta("a: |\n  one\n\n  two\nb: >\n  joined\n  line"), { a: "one\n\ntwo", b: "joined line" });
+});
+
+test("comments are removed, colours are kept", () => {
+  equal(meta("# a note\na: 1 # trailing\nb: #aabbcc"), { a: 1, b: "#aabbcc" });
+});
+
+test("tabs and repeated keys are refused with the line number", () => {
+  fails(() => meta("a:\n\t- x"), /^Line 3: use spaces, not tabs/);
+  fails(() => meta("a: 1\na: 2"), /^Line 3: "a" appears twice/);
+});
+
+test("a document without a header is all prose", () => {
+  equal(Engine.parseDocument("just text"), { meta: {}, body: "just text" });
+});
+
+group("Engine: expressions");
+
+const scope = (values = {}, pure = false) => ({
+  lookup: ([name]) => { if (!(name in values)) throw new Engine.AuthorError(`Nothing is called "${name}"`); return values[name]; },
+  call: (name, args) => `${name}(${args.join("|")})`,
+  same: (a, b) => a === b,
+  dice: () => { if (pure) throw new Engine.AuthorError("no dice here"); return 4; },
+});
+const value = (text, values, pure) => Engine.evaluate(text, scope(values, pure));
+
+test("arithmetic precedence and comparison", () => {
+  equal(value("1 + 2 * 3"), 7);
+  equal(value("(1 + 2) * 3"), 9);
+  equal(value("might - wits >= 1", { might: 3, wits: 1 }), true);
+  equal(value("7 % 3"), 1);
+});
+
+test("dividing by zero gives 0", () => {
+  equal(value("5 / 0"), 0);
+  equal(value("5 % 0"), 0);
+});
+
+test("not, and, or", () => {
+  equal(value("not a and b", { a: false, b: true }), true);
+  equal(value("a or b", { a: false, b: 0 }), 0);
+});
+
+test("name functions keep their arguments as written", () => {
+  equal(value("has(old-lantern, 2)"), "has(old-lantern|2)");
+  equal(value("flag(leg-2a)"), "flag(leg-2a)");
+});
+
+test("dice roll in effects and are refused where the screen is redrawn", () => {
+  equal(value("1d6 + 1"), 5);
+  fails(() => value("1d6", {}, true), /no dice here/);
+});
+
+test("unreadable expressions are author mistakes", () => {
+  fails(() => Engine.parseExpression("coin >="), /incomplete/);
+  fails(() => Engine.parseExpression("(a"), /Missing "\)"/);
+});
+
+group("Engine: names");
+
+test("names ignore case, spaces, dashes and underscores", () => {
+  equal(Engine.norm("World Name"), Engine.norm("world-name"));
+  equal(Engine.norm("Leg-2a"), Engine.norm("leg_2A"));
+});
+
+group("Engine: schema matches what a run does");
+
+const runOf = (files) => {
+  const run = Engine.Run.create(Fixtures.library(files), { runs: 0, unlocks: {} }, "schema");
+  run.begin();
+  return run;
+};
+
+test("stat defaults: start 0, min 0, no max", async () => {
+  equal(Engine.schema.describe("stat", "start").default, 0);
+  equal(Engine.schema.describe("stat", "min").default, 0);
+  equal(Engine.schema.describe("stat", "max").default, "none");
+  const run = runOf([
+    { path: "game.md", text: "---\nstart: here\n---\n" },
+    { path: "here.md", text: "---\ntype: location\n---\n" },
+    { path: "bare.md", text: "---\ntype: stat\nstep: 1\n---\n" },
+  ]);
+  equal(run.state.stats.bare, 0, "start");
+  equal(run.limit("bare", "min"), 0, "min");
+  equal(run.limit("bare", "max"), null, "max");
+});
+
+test("an item without a kind is a tool: using it does not spend it", async () => {
+  equal(Engine.schema.describe("item", "kind").default, "tool");
+  const run = runOf([
+    { path: "game.md", text: "---\nstart: here\n---\n" },
+    { path: "here.md", text: "---\ntype: location\non-enter:\n  - gain: stone\n---\n" },
+    { path: "stone.md", text: "---\ntype: item\non-use:\n  - say: thud\n---\n" },
+  ]);
+  assert(run.use("stone"), "could not use it");
+  equal(run.state.items.stone, 1);
+});
+
+test("game-example: coin has no max and shows as a number; food has a max and shows as a bar", async () => {
+  const run = runOf(await Fixtures.game());
+  equal(run.limit("stats/coin", "max"), null);
+  equal(run.limit("stats/food", "max"), 10);
+  equal(Engine.schema.describe("stat", "display").default, "bar if it has a max, else number");
+});
+
+test("start is the opening document in game.md and a number in a stat", () => {
+  equal(Engine.schema.role("", "start"), "names");
+  equal(Engine.schema.role("stat", "start"), "number");
+  equal(Engine.schema.role("location", "on-first-enter"), "effects");
+  equal(Engine.schema.role("item", "use_if"), "condition");
+});
+
+group("Engine: walker");
+
+const walked = async (path, files) => {
+  const library = Fixtures.library(files ?? await Fixtures.game());
+  const doc = [...library.docs.values()].find((item) => item.path === path);
+  const events = [];
+  const record = (kind) => (event) => events.push({ kind, ...event });
+  Engine.walk(doc, Object.fromEntries(["condition", "effect", "name", "command", "proseCode", "proseLink", "error"].map((kind) => [kind, record(kind)])));
+  return events;
+};
+
+test("the inner step of a two-level branch knows its trail and its action", async () => {
+  const events = await walked("woods/clearing.md");
+  const learn = events.filter((e) => e.kind === "effect" && e.verb === "learn");
+  equal(learn.map((e) => e.trail), [
+    ["actions", 0, "do", 0, "then", 0, "then", 1, "learn"],
+    ["actions", 0, "do", 0, "then", 0, "else", 1, "learn"],
+  ]);
+  equal(learn[0].action, { index: 0, label: "Read the old marker" });
+  equal(events.filter((e) => e.kind === "condition").map((e) => e.text), ["flag(lamp-lit)", "nerve >= 2", "has(bread)", "knows(old-song)"]);
+});
+
+test("names, commands and prose", async () => {
+  const village = await walked("places/village.md");
+  equal(village.filter((e) => e.kind === "name").map((e) => [e.text, e.link]), [["places/market", "both"], ["places/road", "both"]]);
+  equal(village.filter((e) => e.kind === "command").map((e) => e.text), ["/drawfrom(greetings)"]);
+  equal(village.filter((e) => e.kind === "proseCode").map((e) => e.text), ["greeting"]);
+  equal(village.filter((e) => e.kind === "proseLink").map((e) => e.text), ["the-gate"]);
+  const hollow = await walked("woods/hollow.md");
+  equal(hollow.filter((e) => e.kind === "proseCode").map((e) => e.text), ["flag(lamp-lit)"]);
+});
+
+test("a mistake arrives as an error and the walk goes on", async () => {
+  const events = await walked("cases/bad-condition.md", await Fixtures.broken());
+  equal(events.map((e) => [e.kind, e.message]), [["error", "\"coin >=\" is incomplete"]]);
+});
+
+group("Editor: schema");
+
+test("every fixed key the editor shows is a key the engine understands for that type", () => {
+  for (const type of Engine.schema.types()) {
+    const known = Engine.schema.keys(type).map(({ key }) => Engine.norm(key));
+    for (const key of Editor.schema.fixed(type)) assert(known.includes(Engine.norm(key)), `${type || "page"}: ${key}`);
+  }
+});
+
+test("a stat's fixed fields come first and carry the engine's defaults", () => {
+  const fields = Editor.schema.fields("stat");
+  equal(fields.slice(0, 4).map((f) => [f.key, f.group]), [["start", "fixed"], ["min", "fixed"], ["max", "fixed"], ["display", "fixed"]]);
+  equal(fields.find((f) => f.key === "max").default, "none");
+  equal(Editor.schema.field("stat", "start").label, "Starts at");
+});

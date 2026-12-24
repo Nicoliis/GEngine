@@ -1,16 +1,31 @@
 # Writing a game for EngineHTML
 
-Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `example-game/` is a small complete game to copy from, and `example-game.zip` is the same game ready to load. `troubadour-game/` (and `troubadour-game.zip`) is a second one, a road journey where you manage your own needs and choose a caravan at each city.
+Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `game-example/` is a small complete game to copy from: *The Lamplighter's Errand*, an errand to relight a lamp beyond an old gate, written to use every feature in this guide at least once.
 
 ## The editor
 
 With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game with forms instead of editing headers by hand. It works on the same files.
 
-- The list on the left is your folders and files, organised however you like. A file that is only a list of lines opens as a list. What the game does with a document (page, place, item…) is a choice inside it, not the folder it is in.
+- The list on the left is your folders and files, organised however you like. What the game does with a document (page, place, item…) is a choice inside it, not the folder it is in.
 - **Open a folder** in Chrome or Edge and **Save** (Ctrl+S) writes back into it. Other browsers, and games opened from a ZIP, download a ZIP instead.
-- A header is rewritten only when you change one of its values; rewriting drops its `#` comments.
 - Renaming a document does not change the documents that mention it. The problems list shows them.
 - **Play test** keeps its own saves.
+
+**Views.** Each document opens in tabs, each showing one side of it. Only the tabs that make sense for the document appear, and an edit in one shows in all of them.
+
+| Tab | Shows |
+|---|---|
+| **Header** | The name, what it is, the prose, then its attributes: what this kind of document is made of (always shown, with the value the engine uses when you leave it empty), what it may also have (under **Add more**), your own fields, and fields kept from a kind it was before |
+| **Actions** | What the player can do here and every list of steps (each time the player enters, when used, when chosen…). Each step and condition is also written in plain words, such as *Take away 1d4 from Food* |
+| **Map** | The places this document links to. Click a place to walk to it; the row of places at the top steps back. A bag, such as *one drawn from events*, opens into each place it may draw |
+| **List** | A file that is only lines to draw from, one line at a time |
+| **Text** | The whole file as written. While its header cannot be read, the other tabs wait and your text is kept exactly as typed |
+
+**Seekers.** **Choose…** next to a flag, stat, item, lore entry or place opens a seeker: every one of that kind in the game, and, before you pick, every place that sets, clears, changes, gives or checks it. Click one of those places to go there. The flag-seeker also takes a new name, and marks flags that are checked but never set (or set but never checked). The stat-seeker shows the stat's own text and limits, and asks whether the step adds or sets, and how much. **🔎 Seek…** in the toolbar opens any seeker just to look around.
+
+**Problems** open the document at the spot they are about. A header is rewritten only when you change one of its values; rewriting drops its `#` comments, so the editor asks once before it does.
+
+**Checking the engine and the editor.** With `start.bat` running, `http://127.0.0.1:8000/tests/` runs every test against `game-example/`; `powershell -File tests\headless.ps1` runs the same tests without a window.
 
 ## 1. Documents
 
@@ -199,4 +214,4 @@ An element has up to three blocks, all optional. Their opening and closing tags 
 - `data` returning `false` hides the element. Without `data`, the template is always shown.
 - `events` are `"type selector"`, and `update(Engine)` runs before every redraw.
 - `<style global>` applies to the whole page.
-- **A new command** is a function in `engine/commands.js`. **A new effect** is a function in `engine/effects.js`.
+- **A new command** is a function in `engine/commands.js`. **A new effect** is a function in `engine/effects.js`. If the new effect names documents, add it to `DOCUMENT_EFFECTS` in `engine/schema.js`, and a new key with a special meaning to `ROLES` there, so the checker and the editor follow it too.

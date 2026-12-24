@@ -1,0 +1,29 @@
+{
+  "game": [],
+  "broken": [
+    {
+      "message": "Line 4: use spaces, not tabs, to indent",
+      "where": "cases/tabbed.md"
+    },
+    {
+      "message": "\"coin >=\" is incomplete",
+      "where": "cases/bad-condition.md"
+    },
+    {
+      "message": "There is no folder or file called \"no-such-bag\" to draw from.",
+      "where": "cases/missing-bag.md"
+    },
+    {
+      "message": "There is no document called \"nowhere\".",
+      "where": "cases/missing-doc.md"
+    },
+    {
+      "message": "Unknown command in \"/shuffle(cards)\". Commands: drawuniquefrom, drawfrom, all, doc, roll, calc.",
+      "where": "cases/unknown-command.md"
+    },
+    {
+      "message": "Unknown effect \"teleport\". Effects: say, stats, set, gain, lose, learn, flag, unflag, let, unlock, go, return, open, close, connect, end, if / then / else.",
+      "where": "cases/unknown-effect.md"
+    }
+  ]
+}

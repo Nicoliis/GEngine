@@ -1,0 +1,5 @@
+- Up early, are we?
+- Mind the fox on the road.
+- Bring the light back with you.
+- The baker has bread, if you have coin.
+- Off to the gate, then?

@@ -1,0 +1,37 @@
+{
+  "documents": 23,
+  "entities": {
+    "flag": ["lamp-lit", "met-peddler"],
+    "stat": ["stats/coin", "stats/food", "stats/nerve"],
+    "item": ["items/bread", "items/lantern", "items/pass"],
+    "lore": ["lore/old-song", "lore/the-gate"],
+    "place": ["events/fox", "events/peddler", "events/storm", "places/gate", "places/market", "places/road", "places/village", "scenes/arrival", "woods", "woods/clearing", "woods/hollow"],
+    "unlock": ["lamplighter"],
+    "bag": ["events", "lists/greetings", "origins"]
+  },
+  "uses": {
+    "flag:lamp-lit": { "sets": 1, "clears": 1, "checks": 2 },
+    "flag:met-peddler": { "sets": 1, "checks": 1 },
+    "stat:stats/food": { "adds": 3, "checks": 1, "defines": 1 },
+    "stat:stats/coin": { "adds": 2, "checks": 2, "defines": 1 },
+    "stat:stats/nerve": { "adds": 1, "checks": 1, "passive": 1, "defines": 1 },
+    "item:items/bread": { "gives": 2, "takes": 1, "checks": 2, "defines": 1 },
+    "lore:lore/the-gate": { "teaches": 2, "checks": 1, "links": 1, "defines": 1 },
+    "unlock:lamplighter": { "unlocks": 1, "checks": 1 }
+  },
+  "reachable": ["events/fox", "events/peddler", "events/storm", "places/gate", "places/market", "places/road", "places/village", "scenes/arrival", "woods", "woods/clearing", "woods/hollow"],
+  "links": {
+    "places/road": [
+      { "from": "places/road", "to": "places/gate", "kind": "oneway" },
+      { "from": "places/road", "to": "bag:events", "kind": "goes", "label": "Travel on" },
+      { "from": "places/road", "to": "bag:events#weather", "kind": "goes", "label": "Watch the sky" },
+      { "from": "places/village", "to": "places/road", "kind": "both" }
+    ],
+    "places/village": [
+      { "from": "places/village", "to": "places/market", "kind": "both" },
+      { "from": "places/village", "to": "places/road", "kind": "both" },
+      { "from": "scenes/arrival", "to": "places/village", "kind": "goes" },
+      { "from": "places/village", "to": "woods/hollow", "kind": "joined", "label": "Light the way home" }
+    ]
+  }
+}

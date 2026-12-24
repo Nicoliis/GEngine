@@ -65,8 +65,9 @@ globalThis.Engine = {};
   /* Problems found in the game's documents. Shown by elements/problems.html */
   Engine.problems = {
     list: [],
-    add(message, where = "") {
-      if (!this.list.some((p) => p.message === message && p.where === where)) this.list.push({ message, where });
+    /* at, optional: { trail } inside the document, so a tool can show the exact spot. */
+    add(message, where = "", at = null) {
+      if (!this.list.some((p) => p.message === message && p.where === where)) this.list.push(at ? { message, where, at } : { message, where });
     },
     clear() { this.list = []; },
   };

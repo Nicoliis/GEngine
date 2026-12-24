@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>EngineHTML tests</title>
+  <style>
+    body { font: 14px/1.5 system-ui, sans-serif; margin: 2rem; color: #222; }
+    #summary { font-size: 1.4rem; font-weight: 700; }
+    .passed #summary { color: #1d7a3a; } .failed #summary { color: #b3261e; }
+    h2 { font-size: 1rem; margin: 1.2rem 0 .3rem; }
+    p { margin: .1rem 0; } .fail { color: #b3261e; white-space: pre-wrap; } .pass { color: #555; }
+  </style>
+</head>
+<body>
+  <p id="summary">Running…</p>
+  <div id="results"></div>
+  <div id="sandbox" hidden></div>
+
+  <!-- The engine, in the same order as index.html -->
+  <script src="../engine/core.js"></script>
+  <script src="../engine/metadata.js"></script>
+  <script src="../engine/files.js"></script>
+  <script src="../engine/library.js"></script>
+  <script src="../engine/expression.js"></script>
+  <script src="../engine/schema.js"></script>
+  <script src="../engine/walk.js"></script>
+  <script src="../engine/commands.js"></script>
+  <script src="../engine/effects.js"></script>
+  <script src="../engine/run.js"></script>
+  <script src="../engine/check.js"></script>
+
+  <!-- The editor's own logic, as editor/index.html loads it -->
+  <script>
+    globalThis.Editor = {};
+    Engine.label = (name) => name;
+  </script>
+  <script src="../editor/write.js"></script>
+  <script src="../editor/schema.js"></script>
+  <script src="../editor/refs.js"></script>
+  <script src="../editor/words.js"></script>
+  <script src="../editor/seekers.js"></script>
+  <script src="../editor/controls.js"></script>
+  <script src="../editor/views.js"></script>
+  <script src="../editor/views/text.js"></script>
+  <script src="../editor/views/list.js"></script>
+  <script src="../editor/views/header.js"></script>
+  <script src="../editor/views/actions.js"></script>
+  <script src="../editor/views/map.js"></script>
+
+  <!-- The runner and the suites -->
+  <script src="runner.js"></script>
+  <script src="fixtures.js"></script>
+  <script src="engine.test.js"></script>
+  <script src="check.test.js"></script>
+  <script src="games.test.js"></script>
+  <script src="roundtrip.test.js"></script>
+  <script src="refs.test.js"></script>
+  <script src="words.test.js"></script>
+  <script src="views.test.js"></script>
+  <script>
+    Promise.all([Fixtures.game(), Fixtures.broken()]).then(() => Tests.run()).catch((error) => {
+      document.getElementById("summary").textContent = `0 passed, 1 failed (fixtures: ${error.message})`;
+      globalThis.TEST_RESULT = { passed: 0, failed: 1, done: true };
+    });
+  </script>
+</body>
+</html>

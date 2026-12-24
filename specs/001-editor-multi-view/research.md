@@ -266,7 +266,7 @@ once, and so that it loads with zero problems and no unpaired flags:
 
 | Folder | Documents | Exercises |
 |---|---|---|
-| (root) | `game.md` | `start`, `on-turn` (food −1), `labels`, `theme` |
+| (root) | `game.md` | `start`, `on-turn` (food −1 every second turn, through `if: turn() % 2 = 0`), `labels`, `theme` |
 | `scenes/` | `arrival` | `choices: /all(origins)`, `as: origin`, `on-choose: go: places/village` |
 | `origins/` | `smith`, `scribe` | choice docs; `on-choose` gains; custom key `home`; `scribe` has `available: unlocked(lamplighter)` |
 | `stats/` | `food`, `coin`, `nerve` | `step: 1`. Food: max 10, `on-empty: end`. Coin: no max, so it shows as a number. Nerve: `display: hidden`. Each has prose (the stat-seeker's "info") |

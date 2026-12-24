@@ -1,11 +1,14 @@
 /* Opening, the list of documents, saving, problems and play test. */
 (() => {
   const { problems, pick } = Engine;
-  const h = Editor.h;
+  const { h } = Editor.Controls;
   const $ = (id) => document.getElementById(id);
 
   /* docs: path -> document being edited. saved: path -> its text on disk. */
-  const state = { docs: new Map(), saved: new Map(), folder: null, current: null, source: false, library: null };
+  const state = {
+    docs: new Map(), saved: new Map(), folder: null, current: null, library: null,
+    view: null, lastViewByType: new Map(), lastTabs: new Map(), focus: null,
+  };
 
   const isDocument = (path) => /\.(md|txt)$/i.test(path) && !path.split("/").some((part) => part.startsWith("."));
   const isGame = (path) => path.toLowerCase() === "game.md";
@@ -154,40 +157,118 @@
       .map(([path]) => h("option", { value: stem(path) })));
   };
 
+  /* What a view receives: see specs/001-editor-multi-view/contracts/views.md */
+  const typeOf = (path, doc) => (isGame(path) ? "game" : Editor.asList(doc) ? "list" : String(pick(doc.meta, "type") ?? "").toLowerCase());
+  const context = () => {
+    const path = state.current;
+    const doc = state.docs.get(path);
+    return {
+      path, type: typeOf(path, doc), isGame: isGame(path), refs: Editor.refs, focus: state.focus,
+      fileName: stem(path.replace(/\/index\.(md|txt)$/i, "")),
+      changed, redraw: draw, open: (target, view, focus) => { state.focus = focus ?? null; open(target, view); },
+      replace: (next) => { state.docs.set(path, next); tabs(); changed(); },
+      seek: (kind, options) => Editor.seek(kind, options),
+    };
+  };
+
+  /* The tabs of the views that apply. A header that cannot be read keeps only Text usable. */
+  const tabs = () => {
+    const doc = state.docs.get(state.current);
+    const ctx = context();
+    const usable = Editor.views.applicable(doc, ctx);
+    if (!doc.error) state.lastTabs.set(state.current, usable.map((view) => view.id));
+    const ids = doc.error ? state.lastTabs.get(state.current) ?? ["text", "header"] : usable.map((view) => view.id);
+    const bar = $("tabs");
+    bar.onkeydown = (event) => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      const enabled = [...bar.querySelectorAll(".tab:not(:disabled)")];
+      const at = enabled.indexOf(document.activeElement);
+      const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: enabled.length - 1 }[event.key];
+      const target = enabled[(next + enabled.length) % enabled.length];
+      if (target) { event.preventDefault(); choose(target.id.slice(4)); }
+    };
+    bar.replaceChildren(...ids.map((id) => {
+      const view = Editor.views.get(id);
+      const enabled = usable.includes(view);
+      return h("button", {
+        type: "button", role: "tab", id: `tab-${id}`, className: "tab",
+        "aria-selected": String(id === state.view), "aria-controls": "form", tabIndex: id === state.view ? 0 : -1,
+        disabled: !enabled, title: enabled ? "" : `Fix the header first: ${doc.error}`,
+        onclick: () => choose(id),
+      }, view.label);
+    }));
+  };
+  const choose = (id) => {
+    state.view = id;
+    state.lastViewByType.set(typeOf(state.current, state.docs.get(state.current)), id);
+    draw();
+    $(`tab-${id}`)?.focus();
+  };
+
+  /* Scroll to the spot a seeker or a problem pointed at, and mark it for a moment. */
+  const reveal = (host) => {
+    const at = state.focus;
+    state.focus = null;
+    if (!at || at.path !== state.current) return;
+    const trail = at.trail ?? [];
+    for (let size = trail.length; size >= 0; size--) {
+      const found = host.querySelector(`[data-trail='${JSON.stringify(trail.slice(0, size)).replace(/'/g, "\\'")}']`);
+      if (!found) continue;
+      for (let up = found; up && up !== host; up = up.parentElement) if (up.tagName === "DETAILS") up.open = true;
+      found.scrollIntoView({ block: "center" });
+      found.classList.add("flash");
+      setTimeout(() => found.classList.remove("flash"), 1600);
+      found.querySelector("input, textarea, select, summary")?.focus({ preventScroll: true });
+      return;
+    }
+  };
+
   const draw = () => {
     const doc = state.docs.get(state.current);
     const host = $("form");
     const at = host.scrollTop;
     $("path").textContent = state.current.split("/").map((part) => part.replace(/\.(md|txt)$/i, "")).join("  ›  ");
-    $("source").textContent = state.source ? "Show form" : "Show file text";
-    $("source").hidden = Boolean(doc.error);
     for (const id of ["rename", "remove"]) $(id).hidden = isGame(state.current);
-    if (state.source || doc.error) {
-      const box = h("textarea", { className: "code whole", spellcheck: false, value: textOf(state.current).replace(/\r\n/g, "\n") });
-      const note = h("p", { className: "bad" }, doc.error);
-      box.addEventListener("input", () => {
-        const next = Editor.readDocument(box.value);
-        note.textContent = next.error;
-        /* While the header cannot be read, the text is kept exactly as typed. */
-        state.docs.set(state.current, { ...next, original: structuredClone(next.meta), crlf: doc.crlf });
-        changed();
-      });
-      host.replaceChildren(note, box);
-    } else host.replaceChildren(Editor.form(doc, isGame(state.current), stem(state.current.replace(/\/index\.(md|txt)$/i, ""))));
+    const ctx = context();
+    const usable = Editor.views.applicable(doc, ctx);
+    const remembered = state.lastViewByType.get(ctx.type);
+    const wanted = [state.view, state.focus?.view, remembered].find((id) => usable.some((view) => view.id === id));
+    /* Unless the author chose otherwise, a document opens on its first focused view, not its raw text. */
+    state.view = doc.error ? "text" : wanted ?? (usable.find((view) => view.id !== "text") ?? usable[0]).id;
+    tabs();
+    host.replaceChildren(Editor.views.get(state.view).render(doc, ctx));
     host.scrollTop = at;
+    reveal(host);
   };
 
-  const open = (path) => {
+  const open = (path, view = null) => {
     state.current = path;
-    state.source = false;
+    state.view = view;
     $("form").scrollTop = 0;
     draw();
     list();
   };
   const refresh = () => { draw(); list(); };
 
+  /* Open the document where something is used, and show that spot. at: { path, trail, view } */
+  Editor.reveal = (at) => {
+    if (!at || !state.docs.has(at.path)) return;
+    state.focus = at;
+    open(at.path, at.view ?? null);
+  };
+
+  /* Rewriting a header drops its # comments: ask once per document before the first rewrite is kept. */
+  const keepComments = () => {
+    const doc = state.docs.get(state.current);
+    if (!doc || doc.commentWarned || !/^\s*#\s/m.test(doc.head ?? "")) return;
+    if (JSON.stringify(doc.meta) === JSON.stringify(doc.original)) return;
+    if (confirm("Changing this header removes its # comments. Continue?")) doc.commentWarned = true;
+    else { doc.meta = structuredClone(doc.original); draw(); }
+  };
+
   let timer;
   const changed = () => {
+    keepComments();
     clearTimeout(timer);
     timer = setTimeout(() => { list(); check(); }, 300);
   };
@@ -339,10 +420,12 @@
       problems.add(error.message);
     }
     state.library = library;
+    if (library) Editor.refs.build(library);
     const found = problems.list;
     $("count").textContent = found.length ? `Problems (${found.length})` : "No problems found";
-    $("problems").replaceChildren(...found.map(({ message, where }) => h("li", {},
-      state.docs.has(where) ? h("button", { type: "button", onclick: () => open(where) }, where) : where, " ", message)));
+    /* Each problem opens its document at the spot it is about, in the view that edits it. */
+    $("problems").replaceChildren(...found.map(({ message, where, at }) => h("li", {},
+      state.docs.has(where) ? h("button", { type: "button", onclick: () => Editor.reveal({ path: where, trail: at?.trail ?? [], view: at ? Editor.refs.viewOf(at.trail) : null }) }, where) : where, " ", message)));
   };
 
   /* ---------- play test ---------- */
@@ -397,8 +480,14 @@
   $("new-cancel").onclick = () => $("new").close();
   $("rename").onclick = rename;
   $("remove").onclick = remove;
-  $("source").onclick = () => { state.source = !state.source; refresh(); };
   $("filter").oninput = list;
+  /* Look through every flag, stat, item... of the game, without choosing one. */
+  $("seek").onchange = async (event) => {
+    const kind = event.target.value;
+    if (!kind) return;
+    await Editor.seek(kind, { pick: false });
+    event.target.value = "";
+  };
   $("play").onclick = () => play(false);
   $("play-here").onclick = () => play(true);
   $("close-test").onclick = () => $("test").close();

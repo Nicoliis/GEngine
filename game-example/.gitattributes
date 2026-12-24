@@ -1,0 +1,4 @@
+# Keep these files byte-exact: the tests compare them byte for byte.
+# Every document uses LF, except lore/old-song.md, which is the CRLF fixture.
+* text eol=lf
+lore/old-song.md -text
