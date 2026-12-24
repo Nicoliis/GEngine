@@ -1,50 +1,168 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version change: unversioned template → 1.0.0 (initial adoption)
+- Principles defined (all new):
+  - [PRINCIPLE_1_NAME] → I. Maintainability First (pillar)
+  - [PRINCIPLE_2_NAME] → II. Rich Author and Player Experience (pillar)
+  - [PRINCIPLE_3_NAME] → III. Code Quality and Coherence
+  - [PRINCIPLE_4_NAME] → IV. Tests Keep the Parts Coherent
+  - [PRINCIPLE_5_NAME] → V. Files Are the Source of Truth
+- Added sections: Technical Constraints; Development Workflow and Quality Gates; Governance
+- Removed sections: none
+- Templates checked:
+  - .specify/templates/plan-template.md: ✅ generic "Constitution Check" gate reads this file
+    at run time; no edit needed
+  - .specify/templates/spec-template.md: ✅ no conflict
+  - .specify/templates/tasks-template.md: ✅ no conflict (tests are now required for engine and
+    editor changes; the template already supports test tasks)
+- Deferred TODOs: none
+- Known gaps against this constitution (not placeholders; follow-up work):
+  - No versioned fixture game exists yet. Per the user's decision, Games/ stays local and
+    untracked; feature 001 adds a purpose-written game-example/ as the versioned fixture.
+  - No tests/ suite exists yet in the repository.
+-->
+
+# EngineHTML (GEngine) Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Maintainability First (pillar)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+The engine, the player interface and the editor MUST stay small, readable and changeable by
+one person without tooling.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+- The project MUST run with no build step and no runtime dependencies: plain HTML, CSS and
+  JavaScript served as-is.
+- The three parts keep strict boundaries:
+  - **Engine** (`engine/`): game rules only. It MUST NOT touch the page.
+  - **Player interface** (`elements/`): one element per file.
+  - **Editor** (`editor/`): authoring. It MUST reuse the engine's reader, checker and run
+    logic, never a copy of them.
+- Extension points MUST stay one-step: a new command, effect or visual element is added in one
+  documented place.
+- Each module states its purpose in a header comment. Comments explain *why*. Names say *what*.
+- Every new abstraction, file or dependency MUST be justified in the plan by a concrete current
+  need. Speculative generality is rejected.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+**Rationale**: the project's value is that anyone can open a file and understand it. Complexity
+that needs tooling or tribal knowledge to follow erodes that faster than any feature adds value.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### II. Rich Author and Player Experience (pillar)
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+The people who write and play games come first, and the interface MUST do the remembering for
+them.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+- **Speak the author's language.** Every message, label and problem MUST be in plain words, say
+  where the problem is, and say what to do. Internal terms, stack traces and raw values MUST NOT
+  reach the author or player.
+- **Never make authors type what the editor knows.** Names of documents, flags, stats and items
+  MUST be pickable. The editor MUST show where each thing is used before a choice is confirmed.
+- **Never lose work.** Unsaved edits MUST be protected. Text that cannot be read yet MUST be kept
+  exactly as typed. Saving MUST NOT silently overwrite changes made on disk.
+- **Immediate feedback.** Edits MUST be reflected in every view and in the problems list without
+  a manual refresh. Each problem MUST lead to the place that causes it.
+- **Focused views over long forms.** Each view shows one aspect of a document. Controls appear
+  when they apply and stay out of the way when they do not.
+- **Accessible by default.** Every control MUST be usable by keyboard and have a visible focus
+  state and an accessible name. Colour MUST NOT be the only carrier of meaning.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+**Rationale**: the game files are already powerful. What authors lack is a way to see and
+connect loose parts. The experience is the product, not decoration.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### III. Code Quality and Coherence
+
+Code across the engine, interface and editor MUST read as one consistent codebase.
+
+- One concept, one implementation:
+  - Name comparison (case, spaces, dashes and underscores are ignored), header parsing,
+    expression reading and reference resolution live in the engine and are reused everywhere.
+- Functions do one thing. When a function grows past one screen, it MUST be split or justified.
+- Author mistakes and engine failures MUST be distinguished. Author mistakes are reported in the
+  problems list and play continues. Engine failures are logged and surfaced, never swallowed.
+- Existing style is the standard: modules wrapped in their own scope, a single global namespace
+  per part (`Engine`, `UI`, `Editor`), and no implicit globals.
+- Dead code, commented-out code and debugging output MUST NOT be committed.
+
+**Rationale**: drift between parts, such as an editor that reads a header differently from the
+engine, produces bugs that are invisible until an author's game breaks.
+
+### IV. Tests Keep the Parts Coherent
+
+Automated checks MUST prove that the engine, the games and the editor still agree.
+
+- A test suite MUST run in a browser with no install. It MUST cover at least:
+  - **Engine units**: header reader, expressions, commands, effects, and what the problems list
+    reports.
+  - **Sample games**: each loads with zero problems, and many seeded random runs finish with no
+    engine failure and no dead end.
+  - **Editor round-trip**: opening and saving every sample document without changes leaves it
+    byte-identical. Rewriting any header keeps the meaning of every value.
+- The sample games used as fixtures MUST be version-controlled.
+- Every bug fix MUST add a test that fails without the fix.
+- New engine behaviour and new editor views MUST ship with tests in the same change.
+
+**Rationale**: the parts are coupled only through text. Tests are the one place where that
+coupling is checked on every change instead of discovered by an author.
+
+### V. Files Are the Source of Truth
+
+The game's text files are the only persistent state of a game. Every tool MUST respect them.
+
+- The editor MUST NOT keep game data anywhere the files do not reflect. Views, seekers and maps
+  are derived from the files.
+- A document's header MUST be rewritten only when one of its values changes. An unchanged
+  document MUST be saved byte for byte as it was.
+- Unknown attributes MUST be preserved. Values the author did not touch MUST NOT change meaning.
+- The game file format is a public contract with authors. Breaking it requires:
+  - a MAJOR change note in GUIDE.md, and
+  - a migration path, or the editor reporting the old form in plain words.
+
+**Rationale**: authors may edit by hand, in the editor, or both. Trust depends on the editor
+never surprising them in their own files.
+
+## Technical Constraints
+
+- **Runtime**: a modern browser, served by the bundled local server (`start.bat`). Opening files
+  directly from disk is not supported and MUST say so in plain words.
+- **Browser features**: writing back to a folder may use browser features available only in
+  Chrome and Edge. Every other browser MUST get a working fallback (ZIP download).
+- **Storage**: player saves and unlocks stay in the browser. No network calls, accounts or
+  telemetry.
+- **Performance**: the editor MUST stay responsive with games of at least 200 documents.
+  Switching views and updating the problems list MUST feel immediate.
+- **Documentation**: GUIDE.md is the author reference. Any change to the file format, effects,
+  commands or editor workflow MUST update it in the same change.
+
+## Development Workflow and Quality Gates
+
+- Work follows Spec Kit: specify → (clarify) → plan → tasks → implement.
+  - Every plan MUST pass a Constitution Check against the five principles.
+  - Any deviation MUST be recorded with its justification in the plan's complexity table.
+- **Before merging into `main`**:
+  1. The full test suite passes.
+  2. All sample games load with zero problems.
+  3. The editor round-trip check passes.
+  4. Any user-facing change has been tried in the real player or editor, not only in tests.
+- **Reviews** (self-review counts for a solo project) MUST confirm:
+  - part boundaries are respected (Principle I);
+  - messages are in plain words (Principle II);
+  - nothing is duplicated from the engine (Principle III);
+  - tests were added (Principle IV);
+  - no file is rewritten unnecessarily (Principle V).
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution takes precedence over other practices and guidance in the repository. When it
+conflicts with a plan, task or habit, the constitution wins until it is amended.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+- **Amendments**: any change MUST be made through `/speckit-constitution`, recorded with a Sync
+  Impact Report, and accompanied by updates to any dependent template or guide it affects.
+- **Versioning** follows semantic versioning:
+  - MAJOR: removal or redefinition of a principle.
+  - MINOR: a new principle or section, or materially expanded guidance.
+  - PATCH: wording and clarifications.
+- **Compliance**: each plan's Constitution Check and each review verifies these principles.
+  Known gaps between the codebase and this constitution MUST be tracked as work items, not
+  silently accepted.
+
+**Version**: 1.0.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
