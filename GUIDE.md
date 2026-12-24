@@ -13,9 +13,19 @@ With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game w
 
 **Making something new.** **＋** (or **+ New**) asks one thing per screen: what it is, its name, what it says, then what that kind of thing needs. For an item: tool or consumable, what happens when it is used, and optionally when it can be used and what it changes while carried. Nothing moves on by itself: choose, then **Next**. **Back** keeps your answers, **Skip** leaves an optional step empty, and **Done** appears as soon as only optional steps are left. Places, scenes, stats, lore, pages, lists and actions each have their own short run of questions, and **New game** starts with the game's own (title, where play starts, what happens every turn).
 
-**Effects and conditions are lines.** Each line starts with a word chosen from a list, then only the parts that word needs: `add` · Food · 5, `take away` · Nerve · 2, `give` · Bread · 1, `needs` · Coin · at least · 2. Tap a stat, an item or a flag to start a line for it. Typing a negative amount on an `add` line turns it into `take away`. Anything a line cannot say (a branch, a draw from a bag) is left exactly as written and opens in the detailed view.
+**Conditions, calculations and steps open in their own pop-up.** Wherever one is written (*only if*, *usable if*, *access*, *hidden*, *what happens when it is used*…) the field shows it in plain words, such as *Coin is at least 2 and you carry Pass*. Tap it to build it:
 
-**Naming something that does not exist yet** (a stat called Sanity, a new place) offers to create it. It is used straight away, marked *(new)*, and its own questions come right after the ones you are answering.
+- **Conditions** are built one check at a time. **+ Add a condition** lists every kind of check, grouped and explained: compare two numbers, a flag, carrying an item, knowing lore, having visited or being at a place, an unlock from an earlier run, a document drawn into this run, a remembered value. Choose the kind, and only its parts are shown. A name opens the seeker, and a number is typed in place.
+- **Connections.** Between two checks, the connection is a button: **and**, **or**, **xor** (exactly one), **nand** (not both) or **nor** (neither). Changing one regroups the checks the way the engine reads them, and the group shows as a frame.
+- **Groups.** **Group with the next one** frames two checks, and each group says how its checks combine: **all**, **any**, **none** or **not all** of these. **Ungroup** takes the frame away.
+- **Calculations** are values joined by plus, minus, times, divided by or a remainder, with brackets as frames.
+- **Variables.** The 𝑥 next to a number chooses a variable instead: a stat, how many of an item, the turn number, the number of runs, a remembered value, or a whole calculation. **+ New remembered value…** asks for its name, what is kept and where it is first kept, and writes that `let` in the same change.
+- **Steps** are lines. Each line starts with a word chosen from a list, then only the parts that word needs: `add` · Food · 5, `take away` · Nerve · 2, `give` · Bread · 1. Tap a stat or an item to start a line for it; typing a negative amount on an `add` line turns it into `take away`. **+ Add a branch** makes an *only if* line with its own condition and its own *then* and *otherwise* steps. A step lines cannot say, such as a draw from a bag, is shown as written and edited as written.
+- **Edit as text** shows the condition, calculation or steps exactly as they are written in the file, and goes back whenever the text reads. A condition the screen cannot show (a function such as `min( )`) stays text, with the reason, and is never rewritten.
+
+Pop-ups open on top of each other (*Steps › Only if › Calculation*). **Done** hands what you built back to the pop-up below; only the last **Done** changes the document, as one change to undo. **Cancel** (or Escape) drops that pop-up and keeps the one below as it was. Opening another document while a pop-up has changes asks first. Something not changed is never rewritten.
+
+**Naming something that does not exist yet** (a stat called Sanity, a new place) offers to create it, in the lines and in the seekers. It is used straight away, marked *(new)*, and its own questions come right after the ones you are answering; outside a run of questions it waits as an unfinished element. Lists of names show the ones used most recently first.
 
 **Unfinished** elements are kept in this browser, even if the page reloads, and listed at the top of the documents. Tap one to carry on where you left it, or ✕ to discard it. They are not part of the game until finished: they are never saved, zipped, checked or played.
 
@@ -27,12 +37,12 @@ With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game w
 |---|---|
 | **Summary** | The sentence above, each part tappable |
 | **Header** | The name, what it is, the prose, then its attributes: what this kind of document is made of (always shown, with the value the engine uses when you leave it empty), what it may also have (under **Add more**), your own fields, and fields kept from a kind it was before |
-| **Actions** | What the player can do here and every list of steps, each also written in plain words |
+| **Actions** | What the player can do here and every list of steps, one sentence per step. Tap a step to change it in its pop-up; conditions open theirs |
 | **Map** | The places this document links to. Click a place to walk to it; the row of places at the top steps back. A bag, such as *one drawn from events*, opens into each place it may draw |
 | **List** | A file that is only lines to draw from, one line at a time |
 | **Text** | The whole file as written. While its header cannot be read, the other tabs wait and your text is kept exactly as typed |
 
-**Seekers.** **Choose…** next to a flag, stat, item, lore entry or place, and **🔎 Seek…** in the toolbar, show every one of that kind in the game and every place that sets, clears, changes, gives or checks it.
+**Seekers.** **Choose…** next to a flag, stat, item, lore entry or place, and **🔎 Seek…** in the toolbar, show every one of that kind in the game (remembered values too) and every place that sets, keeps, clears, changes, gives or checks it.
 
 **On a phone** (or any window narrower than 1024 pixels) the editor is one column: **☰** opens the documents, **⚠** the problems, and **⋯** the rest of the toolbar.
 
@@ -179,11 +189,13 @@ What one decision causes (`say`, changes to stats and items, lore, unlocks) is s
 
 ## 6. Conditions and text
 
-Conditions use `and`, `or`, `not`, `=`, `!=`, `<`, `>`, `<=`, `>=`, `+ - * / %`, stat names, and:
+> **MAJOR change to the file format:** `xor`, `nand` and `nor` are now words of conditions. A document called `xor`, `nand` or `nor` can no longer be named in a condition, and the checker says so: rename it.
+
+Conditions use `and`, `or`, `not`, `xor` (exactly one of the two), `nand` (not both), `nor` (neither), `=`, `!=`, `<`, `>`, `<=`, `>=`, `+ - * / %`, stat names, and:
 
 `has(item)`, `has(coin, 3)`, `count(coin)`, `flag(x)`, `visited(place)`, `at(place)`, `knows(lore)`, `drawn(document)` (is it in this run?), `unlocked(x)`, `turn()`, `runs()`, `min()`, `max()`, `abs()`, `floor()`, `ceil()`, `round()`.
 
-Dice (`1d6`) work in effects. They do not work in text or in an action's own `if`, because those are read again every time the screen is drawn. Put spaces around a minus sign: `might - wits`.
+Dice (`1d6`) work in effects. They do not work in text or in an action's own `if`, because those are read again every time the screen is drawn. Put spaces around a minus sign: `might - wits`. `xor`, `nand` and `nor` bind like `or`, looser than `and`: `a and b xor c` means `(a and b) xor c`. Use brackets when you mix them.
 
 In prose:
 

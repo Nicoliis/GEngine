@@ -150,3 +150,11 @@ test("lamplighter: unlocked in the clearing, checked by the scribe", async () =>
   equal(where_(unlock, "unlocks"), ["woods/clearing"]);
   equal(where_(unlock, "checks"), ["origins/scribe"]);
 });
+
+test("remembered values: kept with let or a scene's as, and checked in conditions (spec 003)", async () => {
+  const refs = await indexOf([...await Fixtures.game(), { path: "pages/check-origin.md", text: "---\nchoose-if: origin = origins/smith\n---\nHello\n" }]);
+  equal(refs.entities("value").map((found) => found.name).sort(), ["greeting", "origin"]);
+  equal(counts(refs.entity("value", "origin")), { checks: 1, keeps: 1 });
+  equal(counts(refs.entity("value", "greeting")), { checks: 1, keeps: 1 }, "kept on entering the village, read in its prose");
+  equal(refs.entity("value", "origin").uses.keeps[0].at.trail, ["as"]);
+});

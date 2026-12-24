@@ -1,4 +1,4 @@
-/* The index of references: every flag, stat, item, lore entry, place, unlock and bag in the game, with every
+/* The index of references: every flag, stat, item, lore entry, place, unlock, bag and remembered value in the game, with every
    place where a document uses it, and the map of links between places. Rebuilt from scratch after every change
    (Editor.refs.build), from Engine.walk, so it always agrees with what the checker and the engine read.
    It is derived and disposable: nothing here is ever saved. */
@@ -38,6 +38,7 @@
     next.built = library.hash;
     const entities = next.entities;
     const stats = new Map();
+    const words = []; /* names read in conditions that are not stats: remembered values, once all are known */
 
     const entity = (kind, name, display, doc = null) => {
       const group = (entities[kind] ??= new Map());
@@ -126,6 +127,7 @@
           } else if (node.t === "word") {
             const stat = stats.get(norm(node.word.split(".")[0]));
             if (stat) use("stat", stat, "checks", at(trail, action));
+            else words.push({ name: node.word.split(".")[0], at: at(trail, action) });
           }
           for (const part of [node.of, node.left, node.right, ...(node.args && node.t === "call" ? node.args : [])]) visit(part);
         };
@@ -138,6 +140,8 @@
         proseLink: ({ text, trail }) => { const key = find(text); if (key && library.docs.get(key).type === "lore") use("lore", key, "links", at(trail, null)); },
         effect: ({ verb, value, trail, action }) => {
           if (verb === "end") next.endings.add(doc.key);
+          if (verb === "let" && value && typeof value === "object" && !Array.isArray(value))
+            for (const name of Object.keys(value)) use("value", name, "keeps", at([...trail, name], action));
           if (verb === "flag" || verb === "unflag")
             toList(value).forEach((name) => spelled("flag", String(name), at(trail, action), verb === "flag" ? "sets" : "clears"));
           else if (verb === "unlock") toList(value).forEach((name) => spelled("unlock", String(name), at(trail, action), "unlocks"));
@@ -186,6 +190,10 @@
         },
       });
 
+      /* A scene's choice kept under a name (as: origin) */
+      const kept = pick(doc.meta, "as");
+      if (typeof kept === "string" && kept.trim()) use("value", kept.trim(), "keeps", at(["as"], null));
+
       /* passive: { nerve: 1 } is read by the run, not by the walk */
       const passive = pick(doc.meta, "passive");
       if (passive && typeof passive === "object")
@@ -194,6 +202,9 @@
           if (stat) use("stat", stat, "passive", at(["passive", name], null));
         }
     }
+
+    /* Remembered values checked in conditions (origin = smith, origin.home = ...) */
+    for (const word of words) if (entities.value?.has(word.name)) use("value", word.name, "checks", word.at);
 
     /* Flags and unlocks are shown as most often written. */
     for (const kind of ["flag", "unlock"])

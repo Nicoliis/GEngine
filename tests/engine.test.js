@@ -178,3 +178,34 @@ test("a stat's fixed fields come first and carry the engine's defaults", () => {
   equal(fields.find((f) => f.key === "max").default, "none");
   equal(Editor.schema.field("stat", "start").label, "Starts at");
 });
+
+group("Engine: xor, nand and nor (spec 003)");
+
+test("truth tables", () => {
+  const cases = [[false, false], [false, true], [true, false], [true, true]];
+  for (const [a, b] of cases) {
+    const values = { a, b };
+    equal(value("a xor b", values), a !== b, `xor ${a} ${b}`);
+    equal(value("a nand b", values), !(a && b), `nand ${a} ${b}`);
+    equal(value("a nor b", values), !(a || b), `nor ${a} ${b}`);
+  }
+});
+
+test("they bind like or: looser than and, left to right", () => {
+  for (const [a, b, c] of [[true, true, true], [true, false, true], [false, false, true], [true, true, false]]) {
+    const values = { a, b, c };
+    equal(value("a and b xor c", values), (a && b) !== c, "a and b xor c");
+    equal(value("a xor b or c", values), Boolean((a !== b) || c), "a xor b or c");
+  }
+});
+
+test("their results are true or false", () => {
+  equal(value("1 xor 0"), true);
+  equal(value("2 nand 3"), false);
+});
+
+test("a document named nor is reported, because nor is now a word of conditions", async () => {
+  Engine.check(Fixtures.library(await Fixtures.broken()));
+  const notice = Engine.problems.list.find((p) => p.where === "cases/nor.md");
+  equal(notice?.message, `"nor" is now a word of conditions (xor, nand, nor). Rename this document so conditions can name it.`);
+});

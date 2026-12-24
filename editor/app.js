@@ -260,7 +260,16 @@
     reveal(host);
   };
 
+  /* Pop-ups with unsaved changes ask before another document opens; either way they close (spec 003 FR-024). */
+  const leavePopups = () => {
+    if (!Editor.popup?.depth) return true;
+    if (Editor.popup.dirty && !confirm("Leave the open pop-ups? Their changes are not kept.")) return false;
+    Editor.popup.cancelAll();
+    return true;
+  };
+
   const open = (path, view = null) => {
+    if (!leavePopups()) return;
     if (Editor.flow.active) Editor.flow.leave();
     closePanels();
     state.current = path;
@@ -585,7 +594,7 @@
   $("play-here").onclick = () => play(true);
   $("close-test").onclick = () => $("test").close();
   $("test").onclose = () => $("test-frame").replaceChildren();
-  addEventListener("beforeunload", (event) => { if (state.docs.size && unsaved()) event.preventDefault(); });
+  addEventListener("beforeunload", (event) => { if ((state.docs.size && unsaved()) || Editor.popup?.dirty) event.preventDefault(); });
   addEventListener("keydown", (event) => {
     if (!(event.ctrlKey || event.metaKey)) return;
     const key = event.key.toLowerCase();
@@ -608,5 +617,16 @@
     remove: removeDocument,
     unsaved,
   };
-  Editor.app = { createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons };
+  /* Several documents changed by one action: one undo entry. */
+  const together = (paths, change) => {
+    const all = [...new Set([state.current, ...paths])].filter((path) => state.docs.has(path));
+    Editor.history.flush();
+    const before = new Map(all.map((path) => [path, structuredClone(state.docs.get(path))]));
+    change();
+    Editor.history.quiet(all);
+    Editor.history.record(undefined, before, new Map(all.map((path) => [path, state.docs.get(path)])));
+    undoButtons(); check(); list();
+  };
+
+  Editor.app = { together, createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons, leavePopups };
 })();

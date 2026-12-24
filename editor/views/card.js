@@ -9,7 +9,15 @@
     const type = Editor.flows.typeOf(doc, ctx.path);
     const flow = Editor.flows.get(type);
     const { title, parts, also } = Editor.summary(doc, ctx.path, type);
-    const edit = (stepId) => Editor.flow.editStep(ctx.path, stepId);
+    /* A condition or steps part opens its construction screen at once; it writes once, as one undo entry (spec 003). */
+    const edit = async (stepId) => {
+      const step = flow?.steps.find((s) => s.id === stepId);
+      if (!step?.direct) return Editor.flow.editStep(ctx.path, stepId);
+      const changed = await step.direct(doc, ctx);
+      if (!changed) return;
+      Editor.Controls.put(doc.meta, step.owns[0], changed.next);
+      ctx.redraw();
+    };
     const has = (id) => flow?.steps.some((step) => step.id === id);
     const titleStep = has("name") ? "name" : has("title") ? "title" : has("label") ? "label" : null;
     const prose = parts.find((part) => part.step === "prose");

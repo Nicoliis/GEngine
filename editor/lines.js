@@ -1,5 +1,6 @@
-/* Effect and condition lines: a word from a fixed list, then only the parts that word needs.
-     add Food 5   take away Nerve 2   give Bread 1   needs Coin at least 2
+/* Effect lines: a word from a fixed list, then only the parts that word needs.
+     add Food 5   take away Nerve 2   give Bread 1
+   Conditions are built on the condition screen (editor/condition.js); a branch is a line of its own.
    A line always means exactly what its parts say: there is no free text to interpret. The mapping to what the
    engine reads is fixed and lossless (specs/002-sharp-quick-editor/research.md R4): reading effects into lines
    and writing them back gives the very same value, and anything lines cannot express is kept untouched. */
@@ -12,8 +13,7 @@
     give: ["item", "amount"], take: ["item", "amount"], teach: ["lore"],
     remember: ["flag"], forget: ["flag"], go: ["place"], say: ["text"], end: ["title", "text"],
   };
-  const NEEDS = { flag: ["flag"], stat: ["stat", "compare", "value"], item: ["item", "amount"], lore: ["lore"], been: ["place"] };
-  const PARTS_OF = (line) => (line.word === "needs" ? ["what", ...NEEDS[line.what] ?? []] : WORDS[line.word] ?? []);
+  const PARTS_OF = (line) => WORDS[line.word] ?? [];
   const KIND_OF_PART = { stat: "stat", item: "item", lore: "lore", flag: "flag", place: "place" };
 
   const isName = (value) => typeof value === "string" && value.trim() && !value.includes("{{") && !Engine.isCommand(value);
@@ -38,6 +38,12 @@
   const entryLines = (entry) => {
     if (typeof entry === "string") return entry ? [{ word: "say", text: entry }] : null;
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    /* an "only if" branch: its condition, and the steps on each side, as lines of their own (spec 003) */
+    if (pick(entry, "if") !== undefined && Object.keys(entry).every((k) => ["if", "then", "else"].includes(norm(k)))) {
+      const condition = pick(entry, "if");
+      if (typeof condition !== "string" && typeof condition !== "boolean") return null;
+      return [{ word: "if", condition: String(condition), then: fromEffects(pick(entry, "then")), else: fromEffects(pick(entry, "else")) }];
+    }
     const keys = Object.keys(entry);
     if (keys.length !== 1) return null;
     const [key] = keys;
@@ -83,11 +89,22 @@
   });
 
   /* Lines that follow each other and share a verb are written as one entry, as an author would. */
-  const buildEntries = (lines) => {
+  const buildEntries = (lines, original) => {
     const out = [];
     const last = () => out[out.length - 1];
     for (const line of lines) {
       if (line.locked) { out.push(line.entry); continue; }
+      if (line.word === "if") {
+        const was = original && typeof original === "object" && !Array.isArray(original) && pick(original, "if") !== undefined ? original : null;
+        const key = (name) => (was ? Object.keys(was).find((k) => norm(k) === name) ?? name : name);
+        const entry = { [key("if")]: line.condition };
+        const then = toEffects(line.then ?? [], was ? pick(was, "then") : undefined);
+        const otherwise = toEffects(line.else ?? [], was ? pick(was, "else") : undefined);
+        if (then !== undefined) entry[key("then")] = then;
+        if (otherwise !== undefined) entry[key("else")] = otherwise;
+        out.push(entry);
+        continue;
+      }
       const amount = line.amount === "" || line.amount === undefined ? 1 : asAmount(line.amount);
       switch (line.word) {
         case "add": case "take away": {
@@ -116,7 +133,9 @@
     return out;
   };
 
-  const strip = (lines) => JSON.stringify(lines.map(({ source, ...rest }) => (rest.locked ? { locked: true } : rest)));
+  /* What lines say, without where they came from (recursively, for branches). */
+  /* For comparing: no sources; a locked line is only "locked", unless the steps screen edited its entry. */
+  const strip = (lines) => JSON.stringify(lines, (key, value) => (key === "source" ? undefined : value && value.locked ? (value.edited ? { locked: true, entry: value.entry } : { locked: true }) : value));
 
   /* lines -> the effect value to store. Entries whose lines did not change are kept as the same objects,
      and when nothing changed at all the original value itself is returned. */
@@ -130,60 +149,12 @@
       if (!now.length) return;
       const was = before.filter((line) => line.source.entry === i);
       if (strip(now) === strip(was)) out.push(entry);
-      else out.push(...buildEntries(now));
+      else out.push(...buildEntries(now, entry));
     });
     out.push(...buildEntries(lines.filter((line) => !line.source)));
     if (!out.length) return undefined;
     return out.length === 1 && original !== undefined && !Array.isArray(original) ? out[0] : out;
   };
-
-  /* ---------- conditions ---------- */
-
-  const leaf = (node) => {
-    const not = node.t === "not";
-    const inner = not ? node.of : node;
-    if (inner.t === "names") {
-      const [arg, count] = inner.args;
-      if (!isName(arg ?? "")) return null;
-      if (inner.name === "flag") return { word: "needs", what: "flag", flag: arg, not };
-      if (inner.name === "has" && (count === undefined || /^[1-9]\d*$/.test(count))) return { word: "needs", what: "item", item: arg, amount: count === undefined ? 1 : Number(count), not };
-      if (inner.name === "knows" && inner.args.length === 1) return { word: "needs", what: "lore", lore: arg, not };
-      if (inner.name === "visited" && inner.args.length === 1) return { word: "needs", what: "been", place: arg, not };
-      return null;
-    }
-    if (!not && node.t === "two" && (node.op === ">=" || node.op === "<=") && node.left.t === "word" && !node.left.word.includes(".")
-      && node.right.t === "value" && typeof node.right.value === "number")
-      return { word: "needs", what: "stat", stat: node.left.word, compare: node.op === ">=" ? "at least" : "at most", value: node.right.value };
-    return null;
-  };
-
-  /* A condition -> lines, or null when it is not a plain "and" of things lines can say. */
-  const fromCondition = (text) => {
-    if (text === undefined || text === null || String(text).trim() === "") return [];
-    if (typeof text !== "string") return null;
-    let tree;
-    try { tree = Engine.parseExpression(text); } catch { return null; }
-    const leaves = [];
-    const walk = (node) => {
-      if (node.t === "two" && node.op === "and") { walk(node.left); walk(node.right); }
-      else leaves.push(node);
-    };
-    walk(tree);
-    const lines = leaves.map(leaf);
-    return lines.every(Boolean) ? lines : null;
-  };
-
-  const toCondition = (lines) => lines.map((line) => {
-    const not = line.not ? "not " : "";
-    switch (line.what) {
-      case "flag": return `${not}flag(${line.flag})`;
-      case "item": return `${not}has(${line.item}${Number(line.amount) > 1 ? `, ${line.amount}` : ""})`;
-      case "lore": return `${not}knows(${line.lore})`;
-      case "been": return `${not}visited(${line.place})`;
-      case "stat": return `${line.stat} ${line.compare === "at most" ? "<=" : ">="} ${line.value}`;
-    }
-    return "";
-  }).join(" and ");
 
   /* ---------- words ---------- */
 
@@ -201,6 +172,10 @@
   const short = (line) => {
     if (line.locked) return Editor.words?.effect(Object.keys(line.entry ?? {})[0] ?? "say", Object.values(line.entry ?? {})[0] ?? line.entry) ?? "…";
     const n = (amount) => (Number(amount) === 1 ? "" : `${amount} `);
+    if (line.word === "if") {
+      const sides = [line.then?.length && line.then.map(short).join(", "), line.else?.length && `otherwise ${line.else.map(short).join(", ")}`].filter(Boolean);
+      return `only if ${Editor.words ? Editor.words.condition(line.condition).replace(/^./, (c) => c.toLowerCase()) : line.condition}: ${sides.join("; ") || "nothing"}`;
+    }
     switch (line.word) {
       case "add": return `+${line.amount} ${display("stat", line.stat)}`;
       case "take away": return `${MINUS}${line.amount} ${display("stat", line.stat)}`;
@@ -213,32 +188,24 @@
       case "go": return `goes to ${display("place", line.place)}`;
       case "say": return `says “${String(line.text).length > 40 ? String(line.text).slice(0, 39) + "…" : line.text}”`;
       case "end": return `ends: ${line.title || line.text}`;
-      case "needs": {
-        const no = line.not ? "not " : "";
-        if (line.what === "flag") return `${no}${line.flag}`;
-        if (line.what === "stat") return `${display("stat", line.stat)} ${line.compare === "at most" ? "≤" : "≥"} ${line.value}`;
-        if (line.what === "item") return `${line.not ? "without" : "has"} ${n(line.amount)}${display("item", line.item)}`;
-        if (line.what === "lore") return `${line.not ? "does not know" : "knows"} ${display("lore", line.lore)}`;
-        if (line.what === "been") return `${line.not ? "has not been to" : "has been to"} ${display("place", line.place)}`;
-      }
     }
     return "";
   };
 
   const describe = (line) => {
-    if (line.word === "needs") return Editor.words.condition(toCondition([line]));
+    if (line.word === "if") return short(line);
     const [entry] = buildEntries([line]);
     const [verb, value] = Object.entries(entry ?? { say: "" })[0];
     return Editor.words.effect(verb, value);
   };
 
   /* Every part filled in, and every amount readable. */
-  const complete = (lines) => lines.every((line) => line.locked || PARTS_OF(line).every((part) => {
+  const complete = (lines) => lines.every((line) => line.locked || (line.word === "if" ? String(line.condition ?? "").trim() !== "" && complete(line.then ?? []) && complete(line.else ?? []) : PARTS_OF(line).every((part) => {
     const value = line[part];
     if (value === undefined || value === null || String(value).trim() === "") return part === "title";
     if (part === "amount" || part === "value") return readable(typeof value === "number" ? value : String(value));
     return true;
-  }));
+  })));
 
   /* ---------- the line editor ---------- */
 
@@ -327,63 +294,63 @@
 
   /* When the word changes, the parts the new word shares are kept. */
   const SHARED = { amount: ["value"], value: ["amount"] };
-  const rekey = (line, word, what) => {
+  const rekey = (line, word) => {
     const old = { ...line };
-    const next = { word, ...(word === "needs" ? { what: what ?? "flag", not: false } : {}), ...(line.source ? { source: line.source } : {}) };
+    const next = { word, ...(line.source ? { source: line.source } : {}) };
     for (const part of PARTS_OF(next)) {
-      if (part === "what" || part === "not") continue;
       if (old[part] !== undefined) next[part] = old[part];
       else for (const other of SHARED[part] ?? []) if (old[other] !== undefined) next[part] = old[other];
-      if (next[part] === undefined) next[part] = part === "amount" ? 1 : part === "compare" ? "at least" : part === "value" ? 1 : "";
+      if (next[part] === undefined) next[part] = part === "amount" || part === "value" ? 1 : "";
     }
     return next;
   };
 
-  /* The editor for a list of lines. options.condition: conditions (the "needs" word) instead of effects.
-     options.words: limit the words offered (for example only add / take away for "while carried"). */
+  /* The editor for a list of lines.
+     options.words: limit the words offered (for example only add / take away for "while carried").
+     On the steps screen (spec 003): options.branch(line, redraw) and options.locked(line, redraw) draw those lines,
+     options.moves adds ↑ ↓, and options.amount(line, part, changed, label) draws amounts. */
   const control = (lines, onChange, ctx = {}, options = {}) => {
     const h = Editor.Controls.h;
     const host = h("div", { className: "lines" });
-    const words = options.condition ? ["needs"] : options.words ?? Object.keys(WORDS);
+    const words = options.words ?? Object.keys(WORDS);
     const quickKinds = options.quick ?? (options.quickStats ? ["stat"] : []);
     const draw = (focusLast) => {
       host.replaceChildren(
         ...lines.map((line, i) => {
           const remove = h("button", { type: "button", className: "remove", "aria-label": "Remove this line", onclick: () => { lines.splice(i, 1); onChange(); draw(); } }, "✕");
+          const moves = options.moves && h("span", { className: "moves" },
+            h("button", { type: "button", "aria-label": "Move up", title: "Move up", disabled: i === 0, onclick: () => { lines.splice(i - 1, 2, line, lines[i - 1]); onChange(); draw(); } }, "↑"),
+            h("button", { type: "button", "aria-label": "Move down", title: "Move down", disabled: i === lines.length - 1, onclick: () => { lines.splice(i, 2, lines[i + 1], line); onChange(); draw(); } }, "↓"));
+          const own = line.word === "if" ? options.branch : line.locked ? options.locked : null;
+          if (own) return h("div", { className: `line ${line.word === "if" ? "branch-line" : "locked"}` }, own(line, () => { onChange(); draw(); }), h("div", { className: "line-tools" }, moves, remove));
+          if (line.word === "if") return h("div", { className: "line locked" }, h("span", { className: "words" }, short(line)));
           if (line.locked) return h("div", { className: "line locked" },
             h("span", { className: "words" }, short(line)),
             ctx.reveal && h("button", { type: "button", className: "link", onclick: () => ctx.reveal(line) }, "Opens in Actions"));
           const changed = (redraw) => { onChange(); if (redraw) draw(); else sentence.textContent = short(line); };
           const sentence = h("small", { className: "line-words" }, short(line));
-          const wordPick = options.condition
-            ? h("select", { className: "part word", "aria-label": "Needs what", onchange: (e) => { lines[i] = rekey(line, "needs", e.target.value); onChange(); draw(); } },
-                Object.keys(NEEDS).map((what) => h("option", { value: what, selected: line.what === what }, `needs ${what === "been" ? "to have been to" : what === "item" ? "an item" : what === "lore" ? "lore" : `a ${what}`}`)))
-            : h("select", { className: "part word", "aria-label": "What happens", onchange: (e) => { lines[i] = rekey(line, e.target.value); onChange(); draw(); } },
+          const wordPick = h("select", { className: "part word", "aria-label": "What happens", onchange: (e) => { lines[i] = rekey(line, e.target.value); onChange(); draw(); } },
                 words.map((word) => h("option", { value: word, selected: line.word === word }, word)));
-          const parts = PARTS_OF(line).filter((part) => part !== "what").map((part) => {
+          const parts = PARTS_OF(line).map((part) => {
             if (KIND_OF_PART[part]) return picker(KIND_OF_PART[part], line[part], (name) => { line[part] = name; changed(); }, { ...ctx, flowContext: { word: line.word, ...(ctx.flowContext ?? {}) } }, part);
-            if (part === "amount" || part === "value") return amountPart(line, part, changed, part === "value" ? "Value" : "Amount");
-            if (part === "compare") return h("select", { className: "part", "aria-label": "At least or at most", onchange: (e) => { line.compare = e.target.value; changed(); } },
-              ["at least", "at most"].map((c) => h("option", { value: c, selected: line.compare === c }, c)));
+            if (part === "amount" || part === "value") return (options.amount ?? amountPart)(line, part, changed, part === "value" ? "Value" : "Amount");
             return h("input", { className: "part text", value: line[part] ?? "", "aria-label": part === "title" ? "Title of the ending" : "Text", placeholder: part === "title" ? "title (optional)" : "text",
               oninput: (e) => { line[part] = e.target.value; changed(); } });
           });
-          const negate = line.word === "needs" && line.what !== "stat" && h("select", { className: "part", "aria-label": "Has or has not", onchange: (e) => { line.not = e.target.value === "not"; changed(); } },
-            h("option", { value: "", selected: !line.not }, "is"), h("option", { value: "not", selected: Boolean(line.not) }, "is not"));
-          return h("div", { className: "line" }, h("div", { className: "line-parts" }, wordPick, negate, parts, remove), sentence);
+          return h("div", { className: "line" }, h("div", { className: "line-parts" }, wordPick, parts, moves, remove), sentence);
         }),
         /* one tap on a stat, an item or a flag starts a line for it */
         quickKinds.length > 0 && h("div", { className: "quick-stats", role: "group", "aria-label": "Add in one tap" },
           quickKinds.flatMap((kind) => namesOf(kind).map((o) => h("button", { type: "button", className: "chip", onclick: () => {
             used(kind, o.value);
-            lines.push(kind === "stat" ? { word: "add", stat: o.value, amount: 1 } : kind === "item" ? { word: "give", item: o.value, amount: 1 } : { word: "needs", what: "flag", flag: o.value, not: false });
+            lines.push(kind === "stat" ? { word: "add", stat: o.value, amount: 1 } : { word: "give", item: o.value, amount: 1 });
             onChange(); draw();
             if (kind === "stat") host.querySelectorAll(".line input.amount")[host.querySelectorAll(".line input.amount").length - 1]?.focus();
           } }, o.label)))),
         h("button", { type: "button", className: "add-line", onclick: () => {
-          lines.push(options.condition ? rekey({}, "needs", "flag") : rekey({}, words[0]));
+          lines.push(rekey({}, words[0]));
           onChange(); draw(true);
-        } }, options.condition ? "+ add a condition" : "+ add a line"),
+        } }, "+ add a line"),
       );
       if (focusLast) host.querySelectorAll(".line:not(.locked) .part.word")[lines.length - 1]?.focus();
     };
@@ -391,5 +358,5 @@
     return host;
   };
 
-  Editor.lines = { WORDS, NEEDS, partsOf: PARTS_OF, fromEffects, toEffects, fromCondition, toCondition, describe, short, complete, control, used, namesOf, buildEntries };
+  Editor.lines = { WORDS, partsOf: PARTS_OF, fromEffects, toEffects, describe, short, complete, control, used, namesOf, buildEntries, amountPart };
 })();

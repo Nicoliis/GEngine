@@ -8,7 +8,7 @@
       common.type,
       common.name,
       common.prose("What does it say?", "You grew up beside the forge."),
-      common.lines("on-choose", "on-choose", "What happens when it is chosen?", { optional: true, label: "When chosen", quick: ["stat", "item"] }),
+      common.lines("on-choose", "on-choose", "What happens when it is chosen?", { optional: true, label: "When chosen" }),
     ],
   });
 })();

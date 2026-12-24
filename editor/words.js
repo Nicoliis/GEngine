@@ -83,15 +83,87 @@
   };
   const short = (text, size = 70) => { const flat = String(text).replace(/\s+/g, " ").trim(); return flat.length > size ? flat.slice(0, size - 1) + "…" : flat; };
 
+  /* ---------- the condition and calculation trees (spec 003) ---------- */
+  const FUNCTION_OF = { flag: "flag", carrying: "has", knows: "knows", visited: "visited", at: "at", unlocked: "unlocked", drawn: "drawn" };
+  const ARG_OF = { flag: "name", carrying: "item", knows: "lore", visited: "place", at: "place", unlocked: "name", drawn: "doc" };
+  const IS = { ">": "is more than", "<": "is less than", ">=": "is at least", "<=": "is at most", "=": "is", "!=": "is not" };
+  const OP_WORDS = { "+": " plus ", "-": " minus ", "*": " times ", "/": " divided by ", "%": ", remainder after dividing by " };
+
+  const valueWords = (v) => {
+    switch (v.t) {
+      case "number": return String(v.value);
+      case "stat": return statName(v.name);
+      case "remembered": return v.name;
+      case "dice": return `${v.count}d${v.sides}`;
+      case "count": return `how many ${nameOf("item", v.item)} you carry`;
+      case "turn": return "the turn number";
+      case "runs": return "the number of runs";
+      case "calc": return calculationTree(v.tree);
+      case "group": return calculationTree(v);
+    }
+    return "?";
+  };
+  const calculationTree = (tree) => {
+    if (!tree) return "Nothing yet";
+    if (tree.t === "text") return tree.text;
+    if (tree.t !== "group") return valueWords(tree);
+    if (!tree.items.length) return "Nothing yet";
+    const rank = (op) => (op === "+" || op === "-" ? 1 : 2);
+    return tree.items.map((item, i) => {
+      const text = valueWords(item);
+      const brackets = item.t === "group" && item.items.length > 1 && (rank(item.op) < rank(tree.op) || (rank(item.op) === rank(tree.op) && i > 0));
+      return brackets ? `(${text})` : text;
+    }).join(OP_WORDS[tree.op] ?? ` ${tree.op} `);
+  };
+
+  const checkWords = (c) => {
+    if (c.kind === "compare") return `${valueWords(c.left)} ${IS[c.op] ?? c.op} ${valueWords(c.right)}`;
+    if (c.kind === "remembered") return `${c.name} ${IS[c.op] ?? c.op} ${c.quoted ? `"${c.value}"` : nameOf("place", c.value)}`;
+    const arg = c[ARG_OF[c.kind]] ?? "…";
+    const args = c.kind === "carrying" && Number(c.count) > 1 ? [arg, c.count] : [arg];
+    return asked({ name: FUNCTION_OF[c.kind], args }, Boolean(c.not));
+  };
+  const itemWords = (item, nested) => {
+    if (item.t === "check") return checkWords(item);
+    if (item.t === "text") return item.text;
+    const text = groupWords(item);
+    return nested && item.items.length > 1 ? `(${text})` : text;
+  };
+  /* "A and B", "all of: A; B; C", "none of: …", "exactly one of: A, B", "not both: A and B", "neither A nor B". */
+  const groupWords = (g) => {
+    const parts = g.items.map((item) => itemWords(item, true));
+    if (!parts.length) return g.not ? "Never" : "Always";
+    if (parts.length === 1) return g.not ? `not (${parts[0]})` : parts[0];
+    const list = parts.join("; ");
+    if (g.join === "and") return g.not ? `not all of: ${list}` : parts.length === 2 ? parts.join(" and ") : `all of: ${list}`;
+    if (g.join === "or") return g.not ? `none of: ${list}` : parts.length === 2 ? parts.join(" or ") : `any of: ${list}`;
+    let text;
+    if (g.join === "xor") text = parts.length === 2 ? `exactly one of: ${parts.join(", ")}` : `an odd number of: ${list}`;
+    else if (g.join === "nand") text = `not both: ${parts.join(" and ")}`;
+    else if (g.join === "nor") text = `neither ${parts.join(" nor ")}`;
+    else text = parts.join(` ${g.join} `);
+    return g.not ? `not (${text})` : text;
+  };
+  const conditionTree = (tree) => {
+    if (!tree) return "Always";
+    if (tree.t === "text") return tree.text;
+    return capital(itemWords(tree, false));
+  };
+
   Editor.words = {
+    conditionTree, calculationTree,
+    check: (c) => capital(checkWords(c)),
     /* The same words as page content: *name* becomes an italic name. */
     node: (text) => {
       const fragment = document.createDocumentFragment();
       String(text).split(/\*([^*]+)\*/).forEach((part, i) => fragment.append(i % 2 ? Object.assign(document.createElement("em"), { textContent: part }) : part));
       return fragment;
     },
+    /* Through the condition tree, so the words match the condition screen; anything else from the engine's own tree. */
     condition: (text) => {
       if (typeof text !== "string" || !text.trim()) return "Always";
+      const tree = Editor.condition?.read(text);
+      if (tree && tree.t === "group") return conditionTree(tree);
       try { return capital(phrase(Engine.parseExpression(text))); }
       catch { return text; }
     },

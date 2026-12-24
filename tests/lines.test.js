@@ -1,17 +1,16 @@
-/* Effect and condition lines: a fixed, lossless mapping to what the engine reads (contracts/lines.md). */
+/* Effect lines (conditions moved to the condition screen, spec 003): a fixed, lossless mapping to what the engine reads (contracts/lines.md). */
 group("Editor: lines");
 
 const L = () => Editor.lines;
 const plain = (lines) => lines.map(({ source, ...rest }) => rest);
 const allValues = async () => {
   const library = Fixtures.library(await Fixtures.game());
-  const effects = [], conditions = [];
+  const effects = [];
   for (const doc of library.docs.values()) {
     for (const [key, value] of Object.entries(doc.meta)) if (Engine.schema.isEffects(key)) effects.push([`${doc.path} ${key}`, value]);
     for (const action of doc.meta.actions ?? []) if (action.do !== undefined) effects.push([`${doc.path} ${action.label}`, action.do]);
-    Engine.walk(doc, { condition: ({ text, trail }) => conditions.push([`${doc.path} ${trail.join(".")}`, text]) });
   }
-  return { effects, conditions };
+  return { effects };
 };
 
 test("every effect of game-example reads into lines and writes back as the very same value", async () => {
@@ -20,48 +19,29 @@ test("every effect of game-example reads into lines and writes back as the very 
   for (const [where, value] of effects) assert(L().toEffects(L().fromEffects(value), value) === value, where);
 });
 
-test("every condition of game-example that becomes lines writes back exactly", async () => {
-  const { conditions } = await allValues();
-  let expressed = 0;
-  for (const [where, text] of conditions) {
-    const lines = L().fromCondition(text);
-    if (lines) { expressed++; equal(L().toCondition(lines), text, where); }
-  }
-  assert(expressed >= 6, `only ${expressed} conditions became lines`);
-});
-
 test("the mapping of research R4", () => {
   equal(plain(L().fromEffects([{ stats: { food: 5, nerve: -2 } }])), [
     { word: "add", stat: "food", amount: 5 }, { word: "take away", stat: "nerve", amount: 2 }]);
   equal(plain(L().fromEffects({ gain: "bread" })), [{ word: "give", item: "bread", amount: 1 }]);
   equal(plain(L().fromEffects({ gain: { bread: 2 } })), [{ word: "give", item: "bread", amount: 2 }]);
   equal(plain(L().fromEffects({ stats: { food: "-1d4" } })), [{ word: "take away", stat: "food", amount: "1d4" }]);
-  equal(plain(L().fromCondition("flag(met-peddler) and coin >= 2")), [
-    { word: "needs", what: "flag", flag: "met-peddler", not: false },
-    { word: "needs", what: "stat", stat: "coin", compare: "at least", value: 2 }]);
 });
 
 test("new lines write the effects the engine expects", () => {
   const lines = [{ word: "add", stat: "food", amount: 5 }, { word: "take away", stat: "nerve", amount: 2 }, { word: "give", item: "bread", amount: 1 }, { word: "remember", flag: "lit" }];
   equal(L().toEffects(lines, undefined), [{ stats: { food: 5, nerve: -2 } }, { gain: "bread" }, { flag: "lit" }]);
-  equal(L().toCondition([{ word: "needs", what: "item", item: "pass", amount: 1, not: false }, { word: "needs", what: "stat", stat: "coin", compare: "at most", value: 3 }]), "has(pass) and coin <= 3");
 });
 
 test("what lines cannot express is locked and written back untouched", () => {
   const branch = { if: "has(bread)", then: [{ say: "Yum" }] };
   const value = [branch, { go: "/drawfrom(events)" }, { stats: { food: 1 } }];
   const lines = L().fromEffects(value);
-  equal(lines.map((line) => line.locked ?? false), [true, true, false]);
+  equal(lines.map((line) => line.locked ?? false), [false, true, false], "a branch is a branch line now (spec 003); a draw stays locked");
+  equal(lines[0].word, "if");
   lines[2].amount = 4;
   const written = L().toEffects(lines, value);
   assert(written[0] === branch, "the branch is the same object");
   equal(written, [branch, { go: "/drawfrom(events)" }, { stats: { food: 4 } }]);
-});
-
-test("a condition lines cannot express gives null", () => {
-  equal(L().fromCondition("not flag(x) or coin > 1"), null);
-  equal(L().fromCondition("food < 10"), null);
-  equal(L().fromCondition(""), []);
 });
 
 group("Editor: the line editor (US5)");
@@ -109,16 +89,18 @@ test("Tab goes from the word to the next part", async () => {
   equal(focusable.slice(0, 3).map((node) => node.className.includes("word") ? "word" : node.getAttribute("aria-label")), ["word", "stat", "Less Amount"]);
 });
 
-test("in a flow, an empty part makes Next say so and stay", async () => {
+test("in a flow, an empty part makes the steps pop-up's Done say so and stay (spec 003)", async () => {
   const page = await editorPage();
   try {
     page.doc.getElementById("new-item").click();
     pressButton(page, "🎒 Item"); pressButton(page, "Next");
     typeText(page, flowScreen(page).querySelector("input"), "Empty"); pressButton(page, "Next");
     pressButton(page, "Next"); pressButton(page, "Next");
-    pressButton(page, "+ add a line");
-    pressButton(page, "Next");
-    equal(flowScreen(page).querySelector(".step-problem").textContent, "Fill in every part.");
+    flowScreen(page).querySelector(".logic-field").click();
+    inPopup(page, "+ add a line");
+    inPopup(page, "Done");
+    equal(page.doc.querySelector("#popup .popup-problem").textContent, "Fill in every part.");
+    equal(page.win.Editor.popup.depth, 1, "the pop-up stays");
     equal(question(page), "What happens when it is used?");
   } finally { page.remove(); }
 });

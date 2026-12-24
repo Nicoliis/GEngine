@@ -30,7 +30,7 @@ const tonic = () => driveFlow("item", {
   name: { name: "Tonic", folder: null },
   prose: "A green bottle that smells of mint.",
   kind: "consumable",
-  "on-use": [{ word: "add", stat: "food", amount: 5 }, { word: "take away", stat: "nerve", amount: 2 }],
+  "on-use": [{ stats: { food: 5, nerve: -2 } }], /* a steps field answers with the steps as written (spec 003) */
 });
 
 test("item: Tonic is written as the engine expects", async () => {
@@ -100,8 +100,8 @@ test("action: the flow writes label, condition and effects", async () => {
   const flow = Editor.flows.get("action");
   const doc = { meta: {}, body: "" };
   const ctx = { run: { mode: "sub" }, refs: Editor.refs, documents: () => new Map(), taken: () => false, queue: () => {}, flowContext: {} };
-  const answers = { label: "Grind flour", if: [{ word: "needs", what: "flag", flag: "met-peddler", not: false }],
-    do: [{ word: "take away", stat: "coin", amount: 1 }, { word: "give", item: "bread", amount: 1 }] };
+  const answers = { label: "Grind flour", if: "flag(met-peddler)", /* a condition step answers with the condition (spec 003) */
+    do: [{ stats: { coin: -1 } }, { gain: "bread" }] };
   for (const step of flow.steps) step.write(doc, answers[step.id], ctx);
   equal(doc.meta, { label: "Grind flour", if: "flag(met-peddler)", do: [{ stats: { coin: -1 } }, { gain: "bread" }] });
 });

@@ -46,6 +46,9 @@
 
     flush() { for (const path of [...this.pending.keys()]) this.commit(path); },
 
+    /* Edits that a recorded change is about to include: no gathered change of their own. */
+    quiet(paths) { for (const path of paths) { clearTimeout(this.pending.get(path)); this.pending.delete(path); } },
+
     /* A change made in one go (create, rename, delete, a finished flow): before and after are Maps path -> doc|null. */
     record(label, before, after) {
       this.flush();

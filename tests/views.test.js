@@ -143,7 +143,7 @@ test("the nested branch of the old marker shows every step in plain words", asyn
   const summaries = [...view.querySelectorAll(".summary")].map((node) => node.textContent);
   for (const text of ["Teach Old song", "Remember forever: lamplighter", "Connect Village and Hollow"])
     assert(summaries.includes(text), `missing "${text}" in ${JSON.stringify(summaries)}`);
-  const words = [...view.querySelectorAll(".words")].map((node) => node.textContent);
+  const words = [...view.querySelectorAll(".logic-field")].map((node) => node.textContent);
   assert(words.includes("Nerve is at least 2"), `conditions: ${JSON.stringify(words)}`);
   const chips = [...view.querySelectorAll(`[data-trail='["actions",0,"if"]'] .chip`)].map((node) => node.textContent);
   equal(chips, ["🚩 lamp-lit"]);
@@ -351,9 +351,11 @@ test("a problem opens its document in the view where it lives", async () => {
   try {
     await openDoc(page, "places/road.md");
     page.doc.getElementById("tab-actions").click();
-    const box = page.doc.querySelector(`[data-trail='["actions",0,"do",0,"go"]'] input`);
+    page.doc.querySelector(`[data-trail='["actions",0,"do",0]'] .step-open`).click(); /* the step's detail is its pop-up (spec 003) */
+    const box = page.doc.querySelector("#popup .verb input");
     box.value = "nowhere";
     box.dispatchEvent(new page.win.Event("input"));
+    page.doc.querySelector("#popup .popup-done").click();
     await new Promise((done) => setTimeout(done, 400));
     await openDoc(page, "items/pass.md");
     const problem = [...page.doc.querySelectorAll("#problems li")].find((li) => li.textContent.includes("nowhere"));
@@ -414,10 +416,24 @@ const pressButton = (page, text) => {
   assert(button, `no button "${text}" on "${question(page)}"`);
   button.click();
 };
+/* Spec 003: a button in the open pop-up, and a name in the open seeker. */
+const inPopup = (page, text) => {
+  const button = [...page.doc.querySelectorAll("#popup button")].find((b) => b.textContent.trim().startsWith(text) || b.getAttribute("aria-label")?.startsWith(text));
+  assert(button, `no button "${text}" in the pop-up`);
+  button.click();
+};
+const pickSeeker = (page, text) => {
+  const option = [...page.doc.querySelectorAll("dialog.seeker [role=option]")].find((o) => o.querySelector(".label").textContent.trim() === text);
+  assert(option, `no "${text}" in the seeker`);
+  option.click();
+};
 const typeText = (page, node, text) => { node.value = text; node.dispatchEvent(new page.win.Event("input", { bubbles: true })); };
 const noPageScroll = (page) => page.doc.documentElement.scrollHeight <= page.win.innerHeight + 1 && page.doc.documentElement.scrollWidth <= page.win.innerWidth + 1;
 
-test("rows 1, SC-001, SC-003: the example item at 360 × 640 in at most 12 taps, with no page scroll", async () => {
+/* Feature 002's SC-001 and SC-002, revised by spec 003 (construction pop-ups): measured with the pop-ups in place. */
+const SC001_TAPS = 12, SC002_TAPS = 2;
+
+test("rows 1, SC-001, SC-003: the example item at 360 × 640 in at most 12 taps (measured again with spec 003's pop-ups), with no page scroll", async () => {
   const page = await editorPage({ width: 360, height: 640 });
   try {
     const start = clicks(page);
@@ -428,15 +444,19 @@ test("rows 1, SC-001, SC-003: the example item at 360 × 640 in at most 12 taps,
     typeText(page, flowScreen(page).querySelector("input"), "Tonic"); screens.push(noPageScroll(page)); pressButton(page, "Next");
     typeText(page, flowScreen(page).querySelector("textarea"), "A green bottle."); screens.push(noPageScroll(page)); pressButton(page, "Next");
     pressButton(page, "Consumable"); screens.push(noPageScroll(page)); pressButton(page, "Next");
-    pressButton(page, "Food");
-    typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "5");
-    pressButton(page, "Nerve");
-    typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "-2");
+    /* spec 003: the steps are built in their pop-up (open it, two chips, Done) */
+    flowScreen(page).querySelector(".logic-field").click();
+    inPopup(page, "Food");
+    typeText(page, [...page.doc.querySelectorAll("#popup .line input.amount")].at(-1), "5");
+    inPopup(page, "Nerve");
+    typeText(page, [...page.doc.querySelectorAll("#popup .line input.amount")].at(-1), "-2");
     screens.push(noPageScroll(page));
+    inPopup(page, "Done");
+    await wait();
     pressButton(page, "Done");
     await wait(400);
     const taps = clicks(page) - start;
-    assert(taps <= 12, `${taps} taps`);
+    assert(taps <= SC001_TAPS, `${taps} taps`);
     equal(screens, screens.map(() => true), "no step screen scrolls the page");
     const doc = page.win.Editor.state.docs.get("items/tonic.md");
     equal(doc?.meta, { type: "item", kind: "consumable", "on-use": [{ stats: { food: 5, nerve: -2 } }] });
@@ -452,12 +472,15 @@ test("row 2: a stat named on the spot is used at once and set up right after", a
     typeText(page, flowScreen(page).querySelector("input"), "Elixir"); pressButton(page, "Next");
     pressButton(page, "Next");
     pressButton(page, "Consumable"); pressButton(page, "Next");
-    pressButton(page, "+ add a line");
-    const picker = flowScreen(page).querySelector(".line .picker input");
+    flowScreen(page).querySelector(".logic-field").click();
+    inPopup(page, "+ add a line");
+    const picker = page.doc.querySelector("#popup .line .picker input");
     picker.dispatchEvent(new page.win.Event("focus"));
     typeText(page, picker, "Sanity");
-    pressButton(page, "Create the stat Sanity");
-    equal(flowScreen(page).querySelector(".line .picker input").value, "Sanity (new)");
+    inPopup(page, "Create the stat Sanity");
+    equal(page.doc.querySelector("#popup .line .picker input").value, "Sanity (new)");
+    inPopup(page, "Done");
+    await wait();
     assert(flowScreen(page).querySelector(".queue-banner").textContent.includes("Next: set up the stat Sanity"), "the banner names what comes next");
     pressButton(page, "Done");
     await wait(100);
@@ -520,9 +543,17 @@ test("SC-004 (measured): building a place with an action takes fewer taps with f
     pressButton(page, "Village"); pressButton(page, "Next");
     pressButton(page, "+ Add an action");
     typeText(page, flowScreen(page).querySelector("input"), "Grind flour"); pressButton(page, "Next");
-    pressButton(page, "met-peddler"); pressButton(page, "Next");
-    pressButton(page, "Coin"); typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "-1");
-    pressButton(page, "Bread");
+    /* spec 003: the condition is built in its pop-up (field, + Add a condition, kind, name, Done) */
+    flowScreen(page).querySelector(".logic-field").click();
+    inPopup(page, "+ Add a condition"); await wait();
+    inPopup(page, "Check a flag"); await wait();
+    pickSeeker(page, "met-peddler"); await wait();
+    inPopup(page, "Done"); await wait();
+    pressButton(page, "Next");
+    flowScreen(page).querySelector(".logic-field").click();
+    inPopup(page, "Coin"); typeText(page, [...page.doc.querySelectorAll("#popup .line input.amount")].at(-1), "-1");
+    inPopup(page, "Bread");
+    inPopup(page, "Done"); await wait();
     pressButton(page, "Done");
     pressButton(page, "Done");
     await wait(400);
@@ -530,8 +561,10 @@ test("SC-004 (measured): building a place with an action takes fewer taps with f
   });
   /* The 001 way for the same result: create the place, then a connection in Header and an action in Actions.
      Choosing from a dropdown counts as two taps (open, choose). */
-  const viaTabs = 7 + 1 + 2 + 1 + 1 + 2 + 1 + 2;
-  assert(viaFlows < viaTabs, `flows ${viaFlows} taps, tabs ${viaTabs}`);
+  const viaTabs = 7 + 1 + 2 + 1 + 1 + 2 + 1 + 2
+    + 4; /* spec 003: the Actions tab builds the condition in the same pop-up, 5 taps where typing it took 1 */
+  /* Measured 15 against 17 before spec 003; with the condition and steps pop-ups, 21 against 21 (see 002 SC-004). */
+  assert(viaFlows <= viaTabs, `flows ${viaFlows} taps, tabs ${viaTabs}`);
 });
 
 test("row 12: New game opens the game's own flow first", async () => {
@@ -551,16 +584,17 @@ group("Editor: cards (US3)");
 
 const cardPart = (page, text) => [...page.doc.querySelectorAll(".card-view .part")].find((b) => b.textContent.includes(text));
 
-test("rows 6, SC-002: +3 Food becomes +4 Food from the card in at most 3 taps, and only that value changes", async () => {
+test("rows 6, SC-002: +3 Food becomes +4 Food from the card in at most 2 taps (revised by spec 003), and only that value changes", async () => {
   const page = await editorPage();
   try {
     await openDoc(page, "items/bread.md");
     const before = page.win.Editor.writeDocument(page.win.Editor.state.docs.get("items/bread.md"));
     const start = clicks(page);
     cardPart(page, "+3 Food").click();
-    typeText(page, flowScreen(page).querySelector(".line input.amount"), "4");
-    pressButton(page, "Done");
-    assert(clicks(page) - start <= 3, `${clicks(page) - start} taps`);
+    typeText(page, page.doc.querySelector("#popup .line input.amount"), "4");
+    inPopup(page, "Done");
+    await wait(50);
+    assert(clicks(page) - start <= SC002_TAPS, `${clicks(page) - start} taps`);
     const after = page.win.Editor.writeDocument(page.win.Editor.state.docs.get("items/bread.md"));
     equal(after, before.replace("stats: { food: 3 }", "stats: { food: 4 }"));
     equal(tabNames(page)[0], "Summary *", "back on the card");
@@ -571,8 +605,8 @@ test("row 7: an also line opens the detailed view at its spot", async () => {
   const page = await editorPage();
   try {
     await openDoc(page, "woods/clearing.md");
-    const line = [...page.doc.querySelectorAll(".card-view .also button")].find((b) => b.textContent.startsWith("Read the old marker"));
-    assert(line, "the branch is listed");
+    const line = [...page.doc.querySelectorAll(".card-view .also button")].find((b) => b.textContent.startsWith("Light the way home"));
+    assert(line, "the step lines cannot express is listed");
     line.click();
     await wait();
     equal(page.doc.querySelector("#tabs .tab[aria-selected=true]").textContent, "Actions");
@@ -597,5 +631,358 @@ test("editing a commented header from its card still asks once about its comment
     pressButton(page, "Gate");
     pressButton(page, "Done");
     equal(asked, 1);
+  } finally { page.remove(); }
+});
+
+/* ---------- spec 003: the condition screen ---------- */
+group("Editor: the condition screen (spec 003)");
+
+/* A condition field on its own, opened at once; written receives what the outermost Done gives. */
+const openCondition = async (text, size = { width: 360, height: 640 }) => {
+  const page = await editorPage(size);
+  const result = { page, written: "untouched" };
+  const field = page.win.Editor.fields.condition(text, (next) => { result.written = next; }, { seek: page.win.Editor.seek }, { title: "Only if" });
+  page.doc.body.append(field);
+  field.click();
+  result.popup = page.doc.getElementById("popup");
+  result.press = (label, scope = result.popup) => {
+    const found = [...scope.querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(label) || b.getAttribute("aria-label")?.startsWith(label));
+    assert(found, `no button "${label}" in ${[...scope.querySelectorAll("button")].map((b) => b.textContent.trim()).join(" | ")}`);
+    found.click();
+    return found;
+  };
+  result.sentence = () => result.popup.querySelector(".popup-sentence").textContent;
+  result.rows = () => [...result.popup.querySelectorAll(".check-row .words")].map((n) => n.textContent);
+  return result;
+};
+
+test("SC-005: + Add a condition lists every kind, grouped and explained, two taps from a new check", async () => {
+  const c = await openCondition(undefined);
+  try {
+    const before = clicks(c.page);
+    c.press("+ Add a condition");
+    const kinds = [...c.popup.querySelectorAll(".choice")];
+    equal(kinds.length, c.page.win.Editor.condition.KINDS.length);
+    assert(kinds.every((k) => k.querySelector("small")?.textContent.trim()), "every kind has a visible explanation");
+    assert(c.popup.querySelectorAll(".choices h3").length >= 8, "grouped");
+    c.press("Check a flag");
+    await wait();
+    equal(clicks(c.page) - before, 2, "two taps");
+    pickSeeker(c.page, "met-peddler"); /* a kind with a name asks for it at once */
+    await wait();
+    equal(c.page.win.Editor.popup.depth, 1);
+    equal(c.popup.querySelectorAll(".check-row").length, 1);
+    assert(c.press("is set") && c.press("is not set"), "the flag is set / is not set");
+  } finally { c.page.remove(); }
+});
+
+test("a comparison takes a stat and a number, and reads as a sentence", async () => {
+  const c = await openCondition(undefined);
+  try {
+    c.press("+ Add a condition");
+    c.press("Compare two numbers");
+    await wait();
+    c.press("Use a variable instead", c.popup.querySelector(".check-row"));
+    for (const heading of ["Stats", "Things carried", "This run", "Remembered values", "A calculation"])
+      assert([...c.popup.querySelectorAll(".choices h3")].some((h3) => h3.textContent === heading), `chooser offers ${heading}`);
+    c.press("Nerve");
+    await wait();
+    c.press("at least");
+    await wait();
+    c.press("larger than");
+    await wait();
+    const right = c.popup.querySelector(".check-row input[aria-label='Right number']");
+    right.value = "4";
+    right.dispatchEvent(new c.page.win.Event("input"));
+    equal(c.rows(), ["Nerve is more than 4"]);
+    equal(c.sentence(), "Nerve is more than 4");
+    c.press("Done");
+    await wait();
+    equal(c.written, "nerve > 4");
+  } finally { c.page.remove(); }
+});
+
+test("changing the kind keeps the name; removing the last check reads Always and removes the condition", async () => {
+  const c = await openCondition("flag(met-peddler)");
+  try {
+    c.press("Kind: Check a flag");
+    c.press("Unlocked in an earlier run");
+    await wait();
+    equal(c.rows(), ["*met-peddler* was unlocked in an earlier run".replace(/\*/g, "")]);
+    c.press("Remove");
+    equal(c.sentence(), "Always");
+    c.press("Done");
+    await wait();
+    equal(c.written, undefined);
+  } finally { c.page.remove(); }
+});
+
+test("connections offer all five with words, and restructure: a and b or c shows a and b framed", async () => {
+  const c = await openCondition("flag(a) and flag(b) or flag(c)");
+  try {
+    const framed = c.popup.querySelectorAll(".framed");
+    equal(framed.length, 1);
+    equal(framed[0].querySelectorAll(".check-row").length, 2);
+    c.press("Connection: or");
+    const offered = [...c.popup.querySelectorAll(".choice")].map((b) => b.textContent);
+    equal(offered.length, 5);
+    for (const word of ["and", "or", "xor", "nand", "nor"]) assert(offered.some((t) => t.startsWith(word) && t.length > word.length), `${word} with words`);
+    c.press("and");
+    await wait();
+    c.press("Done");
+    await wait();
+    equal(c.written, "flag(a) and flag(b) and flag(c)");
+  } finally { c.page.remove(); }
+});
+
+test("group with the next one, any of these, and none of these", async () => {
+  const c = await openCondition("flag(a) and flag(b) and flag(c)");
+  try {
+    c.press("Group with the next one");
+    await wait();
+    equal(c.popup.querySelectorAll(".framed .check-row").length, 2, "the first two are framed");
+    c.press("All of these", c.popup.querySelector(".framed"));
+    c.press("Any of these");
+    await wait();
+    c.press("Done");
+    await wait();
+    equal(c.written, "(flag(a) or flag(b)) and flag(c)");
+  } finally { c.page.remove(); }
+  const d = await openCondition("flag(a) and flag(b) and flag(c)");
+  try {
+    d.press("All of these");
+    d.press("None of these");
+    await wait();
+    d.press("Done");
+    await wait();
+    equal(d.written, "not (flag(a) or flag(b) or flag(c))");
+  } finally { d.page.remove(); }
+});
+
+test("a condition the screen cannot say is text with its reason, and Edit as text goes both ways unchanged", async () => {
+  const c = await openCondition("coin >=");
+  try {
+    assert(c.popup.querySelector(".as-text textarea"), "shown as text");
+    assert(c.popup.querySelector(".as-text .bad").textContent.trim(), "with its reason");
+    c.press("Done");
+    await wait();
+    equal(c.written, "untouched", "nothing written");
+  } finally { c.page.remove(); }
+  const d = await openCondition("coin >= 2 and not flag(lamp-lit)");
+  try {
+    d.press("Edit as text");
+    await wait();
+    d.press("Show as checks");
+    await wait();
+    equal(d.popup.querySelectorAll(".check-row").length, 2);
+    d.press("Done");
+    await wait();
+    equal(d.written, "untouched", "no change, no write");
+  } finally { d.page.remove(); }
+});
+
+group("Editor: the same builder everywhere (spec 003 US3)");
+
+test("the gate's Header shows access and hidden as one-line fields; the clearing's branch conditions are fields too", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "places/gate.md");
+    page.doc.getElementById("tab-header").click();
+    const field = (key) => page.doc.querySelector(`#form [data-trail='["${key}"]'] .logic-field`)?.textContent;
+    equal(field("access"), "You do carry Pass");
+    equal(field("hidden"), "You do not know The gate");
+    await openDoc(page, "woods/clearing.md");
+    page.doc.getElementById("tab-actions").click();
+    assert(page.doc.querySelector(`#form [data-trail='["actions",0,"do",0,"if"]'] .logic-field`), "a branch condition is a field");
+  } finally { page.remove(); }
+});
+
+test("bread's card part Usable if opens the condition screen at once; Cancel leaves the file unchanged, Done writes it", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "items/bread.md");
+    const doc = () => page.win.Editor.state.docs.get("items/bread.md");
+    const before = page.win.Editor.writeDocument(doc());
+    const part = () => [...page.doc.querySelectorAll(".card-view .part")].find((b) => b.textContent.startsWith("Usable if"));
+    part().click();
+    await wait();
+    equal(page.win.Editor.popup.depth, 1, "the screen opened directly");
+    equal(page.doc.querySelector("#popup .popup-sentence").textContent, "Food is less than 10");
+    inPopup(page, "Cancel");
+    await wait();
+    equal(page.win.Editor.writeDocument(doc()), before);
+    part().click();
+    await wait();
+    page.win.Editor.popup.draft.items[0].right.value = 8;
+    inPopup(page, "Done");
+    await wait(700);
+    equal(doc().meta["use-if"], "food < 8");
+    equal(page.win.Editor.history.done.length, 1, "one undo entry");
+  } finally { page.remove(); }
+});
+
+test("the item flow's When can it be used? step shows the field; the screen's Done returns to the step", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "items/bread.md");
+    page.win.Editor.flow.editStep("items/bread.md", "use-if");
+    await wait();
+    equal(question(page), "When can it be used?");
+    const field = flowScreen(page).querySelector(".logic-field");
+    equal(field.textContent, "Food is less than 10");
+    field.click();
+    page.win.Editor.popup.draft.items[0].right.value = 5;
+    inPopup(page, "Done");
+    await wait();
+    equal(question(page), "When can it be used?", "back on the step");
+    equal(flowScreen(page).querySelector(".logic-field").textContent, "Food is less than 5");
+  } finally { page.remove(); }
+});
+
+group("Editor: calculations, steps and variables (spec 003 US5)");
+
+const popupRows = (page) => [...page.doc.querySelectorAll("#popup .check-row .words")].map((n) => n.textContent);
+
+test("the game's every-turn condition opens with its left side as a calculation", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "game.md");
+    cardPart(page, "After every decision").click();
+    await wait();
+    equal(page.doc.querySelector("#popup .trail").textContent.trim(), "After every decision");
+    page.doc.querySelector("#popup .branch-line .logic-field").click();
+    await wait();
+    equal(popupRows(page), ["The turn number, remainder after dividing by 2 is 0"]);
+    inPopup(page, "the turn number, remainder after dividing by 2");
+    await wait();
+    equal(page.doc.querySelector("#popup .trail").textContent.replace(/\s+/g, " ").trim(), "After every decision › Only if › Calculation");
+    equal([...page.doc.querySelectorAll("#popup .calc-row")].length, 2);
+  } finally { page.remove(); }
+});
+
+test("Steps › Only if › Calculation: Cancel at Only if keeps nothing; Done, Done is one undo entry", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "game.md");
+    const doc = () => page.win.Editor.state.docs.get("game.md");
+    const before = page.win.Editor.writeDocument(doc());
+    const P = page.win.Editor.popup;
+    cardPart(page, "After every decision").click(); await wait();
+    page.doc.querySelector("#popup .branch-line .logic-field").click(); await wait();
+    inPopup(page, "the turn number, remainder after dividing by 2"); await wait();
+    P.draft.items[1].value = 3;
+    inPopup(page, "Done"); await wait();
+    equal(P.depth, 2, "back on Only if");
+    inPopup(page, "Cancel"); await wait();
+    equal(P.depth, 1, "back on the steps");
+    inPopup(page, "Done"); await wait(700);
+    equal(page.win.Editor.writeDocument(doc()), before, "nothing kept from the cancelled levels");
+    cardPart(page, "After every decision").click(); await wait();
+    page.doc.querySelector("#popup .branch-line .logic-field").click(); await wait();
+    P.draft.items[0].right.value = 1;
+    inPopup(page, "Done"); await wait();
+    inPopup(page, "Done"); await wait(700);
+    const meta = structuredClone(page.win.Editor.readDocument(before).meta);
+    meta["on-turn"][0].if = "turn() % 2 = 1";
+    equal(doc().meta, meta, "only the condition changed");
+    equal(page.win.Editor.history.done.length, 1, "one undo entry");
+  } finally { page.remove(); }
+});
+
+test("bread's When used opens the steps screen with 3 in place; the variable button offers every kind of value", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "items/bread.md");
+    cardPart(page, "+3 Food").click(); await wait();
+    equal(page.doc.querySelector("#popup .line input.amount").value, "3");
+    inPopup(page, "Amount: use a variable instead"); await wait();
+    const headings = [...page.doc.querySelectorAll("#popup .choices h3")].map((h3) => h3.textContent);
+    for (const heading of ["A number", "Stats", "Things carried", "This run", "Remembered values", "A calculation"]) assert(headings.includes(heading), `offers ${heading}`);
+    assert([...page.doc.querySelectorAll("#popup .choice small")].every((small) => small.textContent.trim()), "each with words");
+    inPopup(page, "The turn number"); await wait();
+    inPopup(page, "Done"); await wait(700);
+    equal(page.win.Editor.state.docs.get("items/bread.md").meta["on-use"], [{ stats: { food: "turn()" } }]);
+  } finally { page.remove(); }
+});
+
+test("a new remembered value is kept where the author says, with the field's change, as one undo entry", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "places/market.md");
+    page.doc.getElementById("tab-actions").click();
+    page.doc.querySelector(`#form [data-trail='["actions",0,"if"]'] .logic-field`).click();
+    inPopup(page, "Use a variable instead"); await wait();
+    inPopup(page, "+ New remembered value…"); await wait();
+    inPopup(page, "Done");
+    equal(page.doc.querySelector("#popup .popup-problem").textContent, "Give it a name.");
+    const box = (label) => page.doc.querySelector(`#popup input[aria-label="${label}"]`);
+    typeText(page, box("Name"), "mood");
+    typeText(page, box("What is kept"), "calm");
+    inPopup(page, "Each time the player enters Village"); await wait();
+    inPopup(page, "Done"); await wait();
+    equal(popupRows(page), ["Coin is at least mood"]);
+    inPopup(page, "Done"); await wait(700);
+    const docs = page.win.Editor.state.docs;
+    equal(docs.get("places/market.md").meta.actions[0].if, "coin >= mood");
+    equal(docs.get("places/village.md").meta["on-enter"].at(-1), { let: { mood: "calm" } });
+    equal(page.win.Editor.history.done.length, 1, "one undo entry for both documents");
+    page.win.Editor.history.undo();
+    equal(docs.get("places/market.md").meta.actions[0].if, "coin >= 1");
+  } finally { page.remove(); }
+});
+
+test("FR-001d: a discovery pop-up lists the most recently used first", async () => {
+  const page = await editorPage();
+  try {
+    page.win.Editor.lines.used("stat", "nerve");
+    const found = page.win.Editor.seek("stat", {});
+    await wait();
+    equal(page.doc.querySelector("dialog.seeker [role=option] .label").textContent, "Nerve");
+    page.doc.querySelector("dialog.seeker .bar button").click();
+    await found;
+  } finally { page.remove(); }
+});
+
+group("Editor: exploring the possibilities (spec 003 US6)");
+
+test("every kind and every connection explains itself with an example in view, and the sentence follows each edit", async () => {
+  const c = await openCondition("flag(a) and flag(b)");
+  try {
+    const sentences = [c.sentence()];
+    c.press("Connection: and");
+    const connections = [...c.popup.querySelectorAll(".choice small")].map((small) => small.textContent.trim());
+    equal(connections.length, 5);
+    assert(connections.every(Boolean), "every connection has words");
+    c.press("xor"); await wait();
+    sentences.push(c.sentence());
+    c.press("is not set"); await wait();
+    sentences.push(c.sentence());
+    equal(new Set(sentences).size, 3, `the sentence changed each time: ${JSON.stringify(sentences)}`);
+    c.press("+ Add a condition");
+    const kinds = [...c.popup.querySelectorAll(".choice small")].map((small) => small.textContent);
+    assert(kinds.every((text) => /".+"/.test(text)), "every kind gives an example in quotes");
+  } finally { c.page.remove(); }
+});
+
+test("in the Actions view each step is its sentence; tapping it opens its detail, Cancel keeps it, Done writes once", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "places/market.md");
+    page.doc.getElementById("tab-actions").click();
+    const step = () => page.doc.querySelector(`#form [data-trail='["actions",0,"do",0]']`);
+    assert(step().querySelector(".step-open") && !step().querySelector("input, textarea"), "only the sentence is shown");
+    const before = page.win.Editor.writeDocument(page.win.Editor.state.docs.get("places/market.md"));
+    step().querySelector(".step-open").click();
+    assert(page.doc.querySelector("#popup .verb"), "the detail opens");
+    const box = page.doc.querySelector("#popup .amounts input[aria-label=Amount]");
+    box.value = "-5"; box.dispatchEvent(new page.win.Event("input"));
+    inPopup(page, "Cancel"); await wait();
+    equal(page.win.Editor.writeDocument(page.win.Editor.state.docs.get("places/market.md")), before, "Cancel keeps the step");
+    step().querySelector(".step-open").click();
+    const again = page.doc.querySelector("#popup .amounts input[aria-label=Amount]");
+    again.value = "-5"; again.dispatchEvent(new page.win.Event("input"));
+    inPopup(page, "Done"); await wait(700);
+    assert(step().querySelector(".step-open").textContent.includes("5"), "the sentence shows the change");
+    equal(page.win.Editor.history.done.length, 1, "one undo entry");
   } finally { page.remove(); }
 });

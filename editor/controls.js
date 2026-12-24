@@ -84,12 +84,12 @@
     }));
   };
 
-  /* A condition: as written, in plain words, and what it mentions. */
-  const condition = (value, set, trail, ctx, placeholder) => {
-    const words = h("small", { className: "words" }, Editor.words.node(Editor.words.condition(value ?? "")));
-    return h("div", { className: "condition", "data-trail": trailText(trail) },
-      input(value, (text) => { set(text); words.replaceChildren(Editor.words.node(Editor.words.condition(text))); }, { placeholder, "aria-label": "Only if" }),
-      words, chips(trail, ctx));
+  /* A condition: one line in plain words, built in its pop-up (spec 003), and what it mentions. */
+  const condition = (value, set, trail, ctx, title = "Only if") => {
+    const chipsNow = chips(trail, ctx);
+    const holder = h("div", { className: "condition", "data-trail": trailText(trail) },
+      Editor.fields.condition(value, (next) => { set(next); chipsNow.replaceWith(chips(trail, ctx)); }, ctx, { title }), chipsNow);
+    return holder;
   };
 
   /* A seeker button next to a field: what it returns replaces the field (or joins a list). */

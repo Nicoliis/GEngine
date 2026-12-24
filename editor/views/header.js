@@ -59,7 +59,7 @@
       const set = (next) => put(meta, key, next);
       const simple = value === undefined || value === null || typeof value !== "object";
       const engine = fallback(field, meta);
-      if (field.role === "condition" && simple) return Editor.Controls.condition(value, set, [key], ctx, "Empty: always");
+      if (field.role === "condition" && simple) return Editor.Controls.condition(value, set, [key], ctx, field.label);
       /* Few possible answers: a row of buttons, the engine's own choice marked when the key is absent. */
       if (field.role === "choice") {
         const current = show(value);

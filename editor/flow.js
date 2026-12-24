@@ -161,48 +161,44 @@
       part: (doc) => (doc.body.trim() ? { text: `“${doc.body.trim().split("\n")[0].slice(0, 60)}${doc.body.trim().length > 60 ? "…" : ""}”`, sentence: false } : null),
       control: (answer, set) => controls.prose(answer, set, { placeholder, "aria-label": ask }),
     }),
-    /* A list of effect or condition lines stored under one key. */
-    lines: (id, key, ask, { optional = false, condition = false, words, label, when, quick } = {}) => ({
+    /* A condition stored under one key: a one-line field that opens the condition screen (spec 003). */
+    condition: (id, key, ask, { optional = false, label, when } = {}) => ({
+      id, ask, optional, owns: [key], when, label,
+      read: (doc) => pick(doc.meta, key),
+      complete: () => true,
+      write: (doc, answer) => {
+        const k = Editor.Controls.keyOf(doc.meta, key);
+        if (doc.meta[k] === answer) return;
+        if (answer === undefined || answer === "") delete doc.meta[k]; else doc.meta[k] = answer;
+      },
+      part: (doc) => {
+        const value = pick(doc.meta, key);
+        return value === undefined || value === "" ? null : { text: `${label}: ${Editor.words.condition(value)}` };
+      },
+      control: (answer, set, ctx) => Editor.fields.condition(answer, set, ctx, { title: label ?? ask }),
+      /* The card opens the screen at once. */
+      direct: (doc, ctx) => Editor.fields.openCondition(pick(doc.meta, key), ctx, { title: label ?? ask }),
+    }),
+    /* A list of steps stored under one key: a one-line field that opens the steps screen (spec 003). */
+    lines: (id, key, ask, { optional = false, condition = false, label, when } = {}) => (condition ? common.condition(id, key, ask, { optional, label, when }) : {
       id, ask, optional, owns: [key], when, label,
       /* effects lines cannot express, for the summary's "also" */
-      also: (doc) => (condition ? [] : Editor.lines.fromEffects(pick(doc.meta, key)).filter((line) => line.locked)
-        .map((line) => ({ text: `${label}: ${lockedWords(line)} (more in Actions)`, trail: [Editor.Controls.keyOf(doc.meta, key), line.source.entry], view: "actions" }))),
-      read: (doc) => {
-        const value = pick(doc.meta, key);
-        if (!condition) return Editor.lines.fromEffects(value);
-        const lines = Editor.lines.fromCondition(value);
-        return lines ?? [{ locked: true, text: value }];
-      },
-      complete: (lines) => Editor.lines.complete(lines),
-      write: (doc, lines) => {
+      also: (doc) => Editor.lines.fromEffects(pick(doc.meta, key)).filter((line) => line.locked)
+        .map((line) => ({ text: `${label}: ${lockedWords(line)} (more in Actions)`, trail: [Editor.Controls.keyOf(doc.meta, key), line.source.entry], view: "actions" })),
+      read: (doc) => pick(doc.meta, key),
+      complete: () => true,
+      write: (doc, answer) => {
         const k = Editor.Controls.keyOf(doc.meta, key);
-        const original = doc.meta[k];
-        let next;
-        if (condition) {
-          if (lines.some((line) => line.locked)) return;
-          const was = Editor.lines.fromCondition(original) ?? [];
-          if (JSON.stringify(was) === JSON.stringify(lines)) return;
-          next = lines.length ? Editor.lines.toCondition(lines) : undefined;
-        } else {
-          next = Editor.lines.toEffects(lines, original);
-          if (next === original) return;
-        }
-        if (next === undefined) delete doc.meta[k]; else doc.meta[k] = next;
+        if (doc.meta[k] === answer) return;
+        if (answer === undefined) delete doc.meta[k]; else doc.meta[k] = answer;
       },
       part: (doc) => {
         const value = pick(doc.meta, key);
         if (value === undefined || value === "") return null;
-        if (condition) {
-          const lines = Editor.lines.fromCondition(value);
-          return { text: `${label}: ${lines ? lines.map(Editor.lines.short).join(", ") : Editor.words.condition(value)}` };
-        }
         return { text: `${label}: ${Editor.lines.fromEffects(value).map(Editor.lines.short).join(", ")}` };
       },
-      control: (lines, set, ctx) => {
-        if (condition && lines[0]?.locked) return h("div", { className: "line locked" }, h("span", { className: "words" }, Editor.words.condition(lines[0].text)),
-          ctx.reveal && h("button", { type: "button", className: "link", onclick: () => ctx.reveal([key], "header") }, "Opens in Header"));
-        return Editor.lines.control(lines, () => set(lines), { ...ctx, reveal: ctx.reveal && ((line) => ctx.reveal([key, line.source?.entry ?? 0], "actions")) }, { condition, words, quick });
-      },
+      control: (answer, set, ctx) => Editor.fields.steps(answer, set, ctx, { title: label ?? ask }),
+      direct: (doc, ctx) => Editor.fields.openSteps(pick(doc.meta, key), ctx, { title: label ?? ask }),
     }),
   };
 
@@ -218,7 +214,7 @@
   const actionText = (action) => {
     const label = String(pick(action, "label") ?? "") || "Unnamed action";
     const condition = pick(action, "if");
-    const needs = condition ? (Editor.lines.fromCondition(condition)?.map(Editor.lines.short).join(", ") ?? Editor.words.condition(condition)) : "";
+    const needs = condition ? Editor.words.condition(condition).replace(/^./, (c) => c.toLowerCase()) : "";
     const does = Editor.lines.fromEffects(pick(action, "do")).map(Editor.lines.short).join(", ");
     return `${label}${needs ? ` — needs ${needs}` : ""}${does ? ` → ${does}` : ""}`;
   };
@@ -520,6 +516,8 @@
     get active() { return Boolean(run); },
     get state() { return run; },
     start, fill, editStep, resume, leave, sub,
+    /* Something named on the spot outside a flow step (a seeker): queued behind the running flow. */
+    queue: (entry) => queue(entry),
     redraw: () => screen(),
   };
 })();

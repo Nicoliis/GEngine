@@ -76,6 +76,9 @@
   <p id="message" role="status"></p>
 
 
+  <!-- Construction screens (conditions, calculations, steps), stacked; see editor/popups.js -->
+  <dialog id="popup" class="popup" aria-labelledby="popup-trail"></dialog>
+
   <dialog id="test">
     <div class="bar"><strong>Play test</strong><small>Your saved runs are not touched. Starting from a document skips what comes before it, such as choosing a character.</small><span class="grow"></span><button type="button" id="close-test">Close</button></div>
     <div id="test-frame"></div>
@@ -112,6 +115,13 @@
   <script src="history.js"></script>
   <script src="drafts.js"></script>
   <script src="lines.js"></script>
+  <script src="condition.js"></script>
+  <script src="calculation.js"></script>
+  <script src="popups.js"></script>
+  <script src="fields.js"></script>
+  <script src="screens/condition.js"></script>
+  <script src="screens/calculation.js"></script>
+  <script src="screens/steps.js"></script>
   <script src="summary.js"></script>
   <script src="flow.js"></script>
   <script src="flows/item.js"></script>

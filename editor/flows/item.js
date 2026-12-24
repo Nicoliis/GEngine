@@ -49,7 +49,7 @@
           { value: "consumable", label: "Consumable", about: "Gone once used" },
         ], answer, set),
       },
-      { ...common.lines("on-use", "on-use", "What happens when it is used?", { label: "When used" }), control: (lines, set, ctx) => Editor.lines.control(lines, () => set(lines), ctx, { quickStats: true }) },
+      common.lines("on-use", "on-use", "What happens when it is used?", { label: "When used" }),
       common.lines("use-if", "use-if", "When can it be used?", { optional: true, condition: true, label: "Usable if" }),
       passive,
     ],

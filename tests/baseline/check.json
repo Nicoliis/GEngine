@@ -18,6 +18,10 @@
       "where": "cases/missing-doc.md"
     },
     {
+      "message": "\"nor\" is now a word of conditions (xor, nand, nor). Rename this document so conditions can name it.",
+      "where": "cases/nor.md"
+    },
+    {
       "message": "Unknown command in \"/shuffle(cards)\". Commands: drawuniquefrom, drawfrom, all, doc, roll, calc.",
       "where": "cases/unknown-command.md"
     },

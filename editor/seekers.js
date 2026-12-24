@@ -17,9 +17,9 @@
     return node;
   };
 
-  const TITLES = { flag: "Flags", stat: "Stats", item: "Items", lore: "Lore", place: "Places and scenes", unlock: "Permanent unlocks", bag: "Bags" };
+  const TITLES = { flag: "Flags", stat: "Stats", item: "Items", lore: "Lore", place: "Places and scenes", unlock: "Permanent unlocks", bag: "Bags", value: "Remembered values" };
   const USES = {
-    defines: "Defined in", sets: "Set", clears: "Cleared", checks: "Checked", adds: "Added to or taken from",
+    defines: "Defined in", keeps: "Kept", sets: "Set", clears: "Cleared", checks: "Checked", adds: "Added to or taken from",
     passive: "Changed while carried", gives: "Given", takes: "Taken", teaches: "Taught", links: "Linked from prose",
     leads: "Leads here", opens: "Opened", closes: "Closed", unlocks: "Unlocked", draws: "Drawn from",
   };
@@ -66,6 +66,27 @@
   extras.unlock = {
     row: (entity) => `unlocked ${count(entity, "unlocks")} · checked ${count(entity, "checks")}`,
     typed: (text) => `+ Use a new unlock: "${text}"`,
+  };
+
+  /* A stat, item, place or lore entry named here that does not exist yet is created (spec 003 FR-001d): queued
+     behind the running flow, or kept as an unfinished element (a draft) when no flow is running. */
+  const FLOW_OF = { stat: "stat", item: "item", place: "location", lore: "lore" };
+  const WORDS_OF = { stat: "stat", item: "item", place: "place", lore: "lore entry" };
+  const slug = (text) => text.toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-");
+  const create = (kind, typed) => {
+    const entry = { type: FLOW_OF[kind], name: typed, slug: slug(typed), context: null };
+    if (Editor.flow?.active) Editor.flow.queue(entry);
+    else {
+      Editor.drafts.save({ id: Editor.drafts.newId(), type: entry.type, step: "name", meta: {}, body: "", name: typed, queue: [] });
+      Editor.app?.say(`${typed} is kept as an unfinished ${WORDS_OF[kind]}: finish it from the list.`);
+    }
+    return { name: entry.slug, created: true };
+  };
+
+  /* Remembered values: where each is kept and checked. */
+  extras.value = {
+    row: (entity) => `kept ${count(entity, "keeps")} · checked ${count(entity, "checks")}`,
+    typed: (text) => `+ Use a new remembered value: "${text}"`,
   };
 
   /* Items, lore and places: what they are, and how the game reaches them. */
@@ -115,6 +136,8 @@
     },
   };
 
+  for (const kind of Object.keys(FLOW_OF)) Object.assign(extras[kind] ??= {}, { typed: (text) => `+ Create the ${WORDS_OF[kind]} "${text}"`, create: (text) => create(kind, text) });
+
   Editor.seek = (kind, options = {}) => new Promise((resolve) => {
     if (!dialog) make();
     const pick = options.pick !== false;
@@ -131,6 +154,7 @@
     const finish = (result, then) => {
       if (done) return;
       done = true;
+      if (result?.name) Editor.lines?.used(kind, result.name);
       dialog.close();
       opener?.focus?.();
       resolve(result);
@@ -153,14 +177,18 @@
     const draw = () => {
       const wanted = norm(ui.filter.value);
       const match = (entity) => !wanted || norm(`${entity.display} ${entity.name}`).includes(wanted);
-      const shown = fixed.filter(match), later = during.filter(match);
+      /* The most recently used first (spec 003 FR-001d), then as listed. */
+      const order = (Editor.lines?.namesOf(kind) ?? []).map((o) => norm(o.value));
+      const rank = (entity) => { const at = order.indexOf(norm(entity.doc ? nameToWrite(entity) : kind === "flag" || kind === "unlock" ? entity.display : entity.name)); return at < 0 ? Infinity : at; };
+      const shown = fixed.filter(match).map((entity, i) => [entity, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([entity]) => entity);
+      const later = during.filter(match);
       state.rows = [...shown, ...later];
       const items = state.rows.map(row);
       const nodes = [...items.slice(0, shown.length)];
       if (later.length) nodes.push(h("div", { className: "heading", role: "presentation" }, "Decided during play"), ...items.slice(shown.length));
       const typed = ui.filter.value.trim();
       if (pick && extra.typed && typed && !all.some((entity) => norm(entity.display) === norm(typed)))
-        nodes.push(h("button", { type: "button", className: "new", onclick: () => finish({ name: typed, created: true }) }, extra.typed(typed)));
+        nodes.push(h("button", { type: "button", className: "new", onclick: () => finish(extra.create ? extra.create(typed) : { name: typed, created: true }) }, extra.typed(typed)));
       if (!state.rows.length && !nodes.length) nodes.push(h("p", { className: "note" }, "Nothing here yet."));
       ui.options.replaceChildren(...nodes);
       const start = state.rows.findIndex((entity) => options.current && (norm(entity.name) === norm(options.current) || norm(nameToWrite(entity)) === norm(options.current) || norm(entity.display) === norm(options.current)));

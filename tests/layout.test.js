@@ -82,7 +82,7 @@ test("at 360 × 640 the clearing's Header and Actions pass, and its first action
     const form = page.doc.getElementById("form");
     /* visible: its first line is on screen without scrolling */
     const inside = (node) => { const box = node.getBoundingClientRect(); return box.top >= form.getBoundingClientRect().top && box.top + 44 <= 640; };
-    assert(inside(page.doc.querySelector(`#form [data-trail='["actions",0,"if"]'] input`)), "the condition is visible");
+    assert(inside(page.doc.querySelector(`#form [data-trail='["actions",0,"if"]'] .logic-field`)), "the condition is visible");
     assert(inside(page.doc.querySelector(`#form [data-trail='["actions",0,"do",0]']`)), "the first step is visible");
   } finally { page.remove(); }
 });
@@ -140,5 +140,31 @@ test("nothing works by hover alone: no hover rule shows or hides anything, and e
       .filter((node) => !(node.getAttribute("aria-label") || node.textContent.trim()))
       .map((node) => node.outerHTML.slice(0, 80));
     equal(silent, []);
+  } finally { page.remove(); }
+});
+
+test("SC-006: at 360 × 640 the condition screen four levels deep, the calculation screen and the value chooser fit, with named 44 px controls", async () => {
+  const page = await editorPage({ width: 360, height: 640 });
+  try {
+    const popup = page.doc.getElementById("popup");
+    const fits = (what) => {
+      const body = popup.querySelector(".popup-body");
+      assert(body.scrollWidth <= body.clientWidth + 1, `${what}: ${body.scrollWidth} px wide in ${body.clientWidth}`);
+      assert(popup.getBoundingClientRect().width <= 360, `${what}: the pop-up is wider than the screen`);
+      equal(small(page), [], what);
+      equal(unnamed(popup), [], `${what}: every control has a name`);
+    };
+    const field = page.win.Editor.fields.condition("flag(a) and (flag(b) or (flag(c) and (flag(d) or (flag(e) and (coin + 1) * 2 >= 3))))", () => {}, { seek: page.win.Editor.seek }, {});
+    page.doc.body.append(field);
+    field.click();
+    await wait();
+    equal(popup.querySelectorAll(".framed .framed .framed .framed").length, 1, "four nested groups");
+    fits("condition screen");
+    [...popup.querySelectorAll("button.value")].find((b) => b.textContent.includes("plus")).click();
+    await wait();
+    fits("calculation screen");
+    popup.querySelector("button.variable").click();
+    await wait();
+    fits("value chooser");
   } finally { page.remove(); }
 });

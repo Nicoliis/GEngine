@@ -4,6 +4,9 @@
 (() => {
   const { AuthorError } = Engine;
   /* These take names, not calculations, so what is between the brackets is kept as written. */
+  /* Words that join conditions. xor: exactly one side; nand: not both; nor: neither. */
+  const CONNECTIVES = new Set(["and", "or", "not", "xor", "nand", "nor"]);
+  Engine.CONNECTIVES = CONNECTIVES;
   const NAME_FUNCTIONS = new Set(["has", "count", "flag", "visited", "knows", "unlocked", "at", "drawn", "turn", "runs"]);
   const WORD = "[\\p{L}_][\\p{L}\\p{N}_]*(?:-[\\p{L}_][\\p{L}\\p{N}_]*)*";
   const TOKEN = new RegExp(
@@ -29,7 +32,7 @@
           if (close < 0) throw new AuthorError(`Missing ")" in "${text}"`);
           tokens.push({ t: "names", name: word, args: Engine.splitTop(text.slice(at + open[0].length, close)) });
           at = close + 1;
-        } else if (word === "and" || word === "or" || word === "not") tokens.push({ t: "op", op: word });
+        } else if (CONNECTIVES.has(word)) tokens.push({ t: "op", op: word });
         else if (word === "true" || word === "false") tokens.push({ t: "value", value: word === "true" });
         else tokens.push({ t: "word", word: m[6] });
       } else tokens.push({ t: "op", op: { "&&": "and", "||": "or", "!": "not", "=": "==" }[m[7]] ?? m[7] });
@@ -37,7 +40,8 @@
     return tokens;
   }
 
-  const LEVELS = [["or"], ["and"], ["==", "!=", "<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
+  /* xor, nand and nor bind like or: loosest, left to right (spec 003). */
+  const LEVELS = [["or", "xor", "nand", "nor"], ["and"], ["==", "!=", "<", ">", "<=", ">="], ["+", "-"], ["*", "/", "%"]];
 
   Engine.parseExpression = (text) => {
     if (cache.has(text)) return cache.get(text);
@@ -97,6 +101,9 @@
       }
       if (node.op === "and") return run(node.left) && run(node.right);
       if (node.op === "or") return run(node.left) || run(node.right);
+      if (node.op === "xor") return Boolean(run(node.left)) !== Boolean(run(node.right));
+      if (node.op === "nand") return !(run(node.left) && run(node.right));
+      if (node.op === "nor") return !(run(node.left) || run(node.right));
       const a = run(node.left), b = run(node.right);
       switch (node.op) {
         case "==": return scope.same(a, b);

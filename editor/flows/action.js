@@ -15,8 +15,8 @@
         part: (doc) => ({ text: String(pick(doc.meta, "label") ?? ""), sentence: false }),
         control: (answer, set) => controls.text(answer, set, { "aria-label": "Button text", placeholder: "Grind flour", className: "big" }),
       },
-      common.lines("if", "if", "When is it offered?", { optional: true, condition: true, label: "Only if", quick: ["flag"] }),
-      common.lines("do", "do", "What does it do?", { label: "Does", quick: ["stat", "item"] }),
+      common.lines("if", "if", "When is it offered?", { optional: true, condition: true, label: "Only if"}),
+      common.lines("do", "do", "What does it do?", { label: "Does" }),
     ],
   });
 })();

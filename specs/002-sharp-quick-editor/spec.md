@@ -241,10 +241,10 @@ Each part offers the game's own names as options to tap, and the whole line read
 
 ### Measurable Outcomes
 
-- **SC-001**: On a 360 × 640 touch screen, an author can create the example item (a consumable that changes two stats) in under 30 seconds and in at most 12 taps, counting every Next, plus typing its name, its description and the two amounts.
-- **SC-002**: Changing one value of an existing item (for example "+3 Food" to "+4 Food") takes at most 3 taps from opening the document.
+- **SC-001**: On a 360 × 640 touch screen, an author can create the example item (a consumable that changes two stats) in under 30 seconds and in at most 12 taps, counting every Next, plus typing its name, its description and the two amounts. *(Measured again by spec 003 (construction pop-ups): 12 taps, opening the steps pop-up and its Done included; the target holds.)*
+- **SC-002**: Changing one value of an existing item (for example "+3 Food" to "+4 Food") takes at most 2 taps from opening the document. *(Revised by spec 003 (construction pop-ups): the card opens the steps pop-up directly; measured 2 taps, was at most 3.)*
 - **SC-003**: No step screen of any quick flow needs page scrolling on a 360 × 640 screen. The summary, the question, and the Back and Next buttons are always visible.
-- **SC-004**: Building the same place-with-an-action as in Story 2 takes at least 50% fewer taps or clicks than with the feature-001 detailed views.
+- **SC-004**: Building the same place-with-an-action as in Story 2 takes at least 50% fewer taps or clicks than with the feature-001 detailed views. *(Not met: measured 15 against 17 at the end of 002; with spec 003's condition and steps pop-ups, 21 against 21.)*
 - **SC-005**: Every document created by any quick flow in the example game loads with zero new problems and plays as its summary sentence says (checked by automated tests for each flow).
 - **SC-006**: Every control in the editor is at least 44 × 44 CSS px, and no editor screen scrolls sideways at 360 CSS px. At 1023 CSS px the editor shows one column, and at 1024 CSS px three.
 - **SC-007**: Opening and saving every example-game document through its card, without changes, leaves every file byte-identical.

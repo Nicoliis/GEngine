@@ -8,6 +8,8 @@ Engine.check = (library) => {
 
   for (const doc of library.docs.values()) {
     const report = (message, trail) => problems.add(message, doc.path, trail ? { trail } : null);
+    /* xor, nand and nor became words of conditions: a document with one of those names can no longer be named bare. */
+    if (["xor", "nand", "nor"].includes(doc.id)) report(`"${doc.id}" is now a word of conditions (xor, nand, nor). Rename this document so conditions can name it.`);
     const name = ({ text, trail }) => {
       if (!text.includes("{{") && !library.find(text, doc.key)) report(`There is no document called "${text}".`, trail);
     };

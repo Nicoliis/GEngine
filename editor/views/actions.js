@@ -88,6 +88,27 @@
       return raw(value, (next) => set(next ?? ""));
     };
 
+    /* A step in plain words. */
+    const sentence = (effect) => (effect && typeof effect === "object"
+      ? Object.entries(effect).map(([key, value]) => Editor.words.effect(key, value)).join(" · ")
+      : Editor.words.effect("say", effect ?? ""));
+
+    /* Every verb of one step (list[0], a copy inside its pop-up), with the controls of the detailed view. */
+    const stepDetail = (list, api) => {
+      const inner = build({ ...ctx, changed: () => api.describe(), redraw: () => api.redraw() });
+      const effect = list[0];
+      if (typeof effect !== "object" || effect === null)
+        return h("div", { className: "verbs" }, h("div", { className: "verb" }, h("b", {}, word("say")),
+          area(effect, (text) => { list[0] = text; api.describe(); }, { "aria-label": "What to say" })));
+      const stat = (key) => ({
+        mode: norm(key) === "set" ? "set" : "add",
+        apply: (result, replacing) => { Editor.applyStatChoice(list, 0, result, replacing); api.redraw(); },
+      });
+      return h("div", { className: "verbs" }, list.flatMap((step) => Object.keys(step).map((key) =>
+        h("div", { className: "verb" }, h("b", {}, word(key)),
+          inner.control(norm(key), step, key, () => api.describe(), step === effect && ["stats", "set"].includes(norm(key)) ? stat(key) : null)))));
+    };
+
     /* holder[name] is a list of effects, one effect, or a sentence to say. Its shape is kept. */
     const effects = (holder, name, trail) => {
       const current = holder[name];
@@ -108,40 +129,39 @@
         button("✕", () => { list.splice(i, 1); redraw(); }, "Remove"),
       ];
 
+      /* A step is its sentence; tapping it opens its detail in a pop-up (spec 003). A branch keeps its shape:
+         its condition field, then its "then" and "else" steps, each a sentence too. */
       const items = list.map((effect, i) => {
-        if (typeof effect !== "object" || effect === null) {
-          const summary = h("div", { className: "summary" }, Editor.words.effect("say", effect));
-          return h("div", { className: "effect", "data-trail": trailOf(at(i)) },
-            h("div", { className: "verbs" }, summary, h("div", { className: "verb" }, h("b", {}, word("say")),
-              area(effect, (text) => { list[i] = text; commit(); summary.textContent = Editor.words.effect("say", text); }, { "aria-label": "What to say" }))),
-            h("div", { className: "tools" }, tools(i)));
-        }
-
-        if (pick(effect, "if") !== undefined) {
+        if (effect && typeof effect === "object" && pick(effect, "if") !== undefined) {
           const ifKey = keyOf(effect, "if");
           return h("div", { className: "effect branch", "data-trail": trailOf(at(i)) },
             h("div", { className: "pair" }, h("b", {}, word("if")),
-              condition(effect[ifKey], (text) => { effect[ifKey] = text; ctx.changed(); }, [...at(i), ifKey], "might >= 2"),
+              condition(effect[ifKey], (text) => { effect[ifKey] = text ?? ""; ctx.changed(); }, [...at(i), ifKey], "Only if"),
               h("div", { className: "tools" }, tools(i))),
             h("div", { className: "then" }, h("small", {}, "then"), effects(effect, keyOf(effect, "then"), [...at(i), keyOf(effect, "then")])),
             h("div", { className: "else" }, h("small", {}, "else"), effects(effect, keyOf(effect, "else"), [...at(i), keyOf(effect, "else")])),
             Object.keys(effect).filter((key) => !["if", "then", "else"].includes(norm(key)))
               .map((key) => h("div", { className: "pair" }, h("b", {}, key), control(norm(key), effect, key))));
         }
-
-        const summary = h("div", { className: "summary" });
-        const refresh = () => { summary.textContent = Object.entries(effect).map(([key, value]) => Editor.words.effect(key, value)).join(" · "); };
-        refresh();
-        const stat = (key) => ({
-          mode: norm(key) === "set" ? "set" : "add",
-          apply: (result, replacing) => { Editor.applyStatChoice(list, i, result, replacing); commit(); ctx.redraw(); },
-        });
-        return h("div", { className: "effect", "data-trail": trailOf(at(i)) },
-          h("div", { className: "verbs" }, summary, Object.keys(effect).map((key) =>
-            h("div", { className: "verb", "data-trail": trailOf([...at(i), key]) }, h("b", {}, word(key)),
-              control(norm(key), effect, key, refresh, ["stats", "set"].includes(norm(key)) ? stat(key) : null)))),
+        return h("div", { className: "effect step", "data-trail": trailOf(at(i)) },
+          h("button", { type: "button", className: "summary step-open", "aria-label": `${sentence(effect)}. Change it`, onclick: () => openStep(i) }, sentence(effect)),
           h("div", { className: "tools" }, tools(i)));
       });
+
+      /* The detail of one step, in its own pop-up: Done puts it back (one undo entry), Cancel keeps the step as it
+         was; a step just added and cancelled is not kept. */
+      const openStep = async (i, fresh = false) => {
+        const result = await Editor.popup.open({
+          title: word(Object.keys(list[i] && typeof list[i] === "object" ? list[i] : { say: "" })[0] ?? "say"),
+          value: { list: [list[i]] },
+          describe: (draft) => draft.list.map(sentence).join(" · "),
+          render: (draft, api) => stepDetail(draft.list, api),
+        });
+        if (result === undefined) { if (fresh) { list.splice(i, 1); redraw(); } return; }
+        if (JSON.stringify(result.list) === JSON.stringify([list[i]])) return;
+        list.splice(i, 1, ...result.list);
+        redraw();
+      };
 
       const add = h("select", {
         className: "add",
@@ -150,6 +170,7 @@
           const verb = event.target.value;
           list.push(verb === "if" ? { if: "true", then: [] } : { [verb]: structuredClone(START[verb]) });
           redraw();
+          if (verb !== "if") openStep(list.length - 1, true);
         },
       }, h("option", { value: "" }, "+ Then what happens?"), [...VERBS, "if"].map((verb) => h("option", { value: verb }, word(verb))));
       return h("div", { className: "effects" }, items, add);
@@ -173,7 +194,7 @@
             h("summary", {}, title),
             row("Button text", input(action[keyOf(action, "label")], (text) => { title.textContent = text || "Unnamed action"; put(action, "label", text); })),
             h("div", { className: "row" }, h("span", {}, "Only if"),
-              condition(action[keyOf(action, "if")], (text) => put(action, "if", text), [key, i, keyOf(action, "if")], "might >= 2 (empty: always)")),
+              condition(action[keyOf(action, "if")], (text) => put(action, "if", text), [key, i, keyOf(action, "if")], "Only if")),
             /* No empty rows: the message for when it is not allowed appears once it is wanted. */
             pick(action, "blocked") !== undefined || opened.has(`${i}:blocked`)
               ? field("blocked", "Shown when not allowed", { placeholder: "empty: the action is hidden" })
@@ -189,7 +210,7 @@
         button("+ Add an action", () => { const action = { label: "New action", do: [] }; opened.add(action); list.push(action); redraw(); }));
     };
 
-    return { actions, effects };
+    return { actions, effects, control };
   };
 
   /* The lists of steps this type of document understands. */

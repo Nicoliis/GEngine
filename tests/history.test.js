@@ -51,8 +51,8 @@ test("an undo says what it undid, and opens that document", async () => {
   try {
     await openDoc(page, "items/bread.md");
     [...page.doc.querySelectorAll(".card-view .part")].find((b) => b.textContent.includes("+3 Food")).click();
-    typeIn(page, page.doc.querySelector("#flow .line input.amount"), "4");
-    [...page.doc.querySelectorAll("#flow button")].find((b) => b.textContent.trim() === "Done").click();
+    typeIn(page, page.doc.querySelector("#popup .line input.amount"), "4");
+    page.doc.querySelector("#popup .popup-done").click();
     await wait(700);
     await openDoc(page, "stats/coin.md");
     page.doc.getElementById("undo").click();
