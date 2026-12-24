@@ -15,7 +15,7 @@
   const START = { say: "", stats: {}, set: {}, gain: "", lose: "", learn: "", go: "", return: true, open: "", close: "", connect: [], flag: "", unflag: "", let: {}, unlock: "", end: "" };
   const ACTIONS = new Set(["game", "location", "scene"]);
   const trailOf = (trail) => JSON.stringify(trail);
-  const opened = new WeakSet();
+  const opened = new Set(); /* action objects whose card is open, and "<index>:blocked" rows asked for */
   const shown = new WeakMap(); /* lists of steps the author asked for, per document */
 
   /* Write a stat-seeker choice { name, mode, amount } into list[i], a "stats" or "set" step (research R8).
@@ -169,12 +169,15 @@
           const check = (name, label) => h("label", { className: "check" },
             h("input", { type: "checkbox", checked: Boolean(pick(action, name)), onchange: (event) => put(action, name, event.target.checked) }), label);
           const title = h("span", {}, String(pick(action, "label") ?? "") || "Unnamed action");
-          return h("details", { className: "card", open: opened.has(action), "data-trail": trailOf([key, i]), ontoggle: (event) => opened[event.target.open ? "add" : "delete"](action) },
+          return h("details", { className: "card", open: opened.has(action), "data-trail": trailOf([key, i]), ontoggle: (event) => (event.target.open ? opened.add(action) : opened.delete(action)) },
             h("summary", {}, title),
             row("Button text", input(action[keyOf(action, "label")], (text) => { title.textContent = text || "Unnamed action"; put(action, "label", text); })),
             h("div", { className: "row" }, h("span", {}, "Only if"),
               condition(action[keyOf(action, "if")], (text) => put(action, "if", text), [key, i, keyOf(action, "if")], "might >= 2 (empty: always)")),
-            field("blocked", "Shown when not allowed", { placeholder: "empty: the action is hidden" }),
+            /* No empty rows: the message for when it is not allowed appears once it is wanted. */
+            pick(action, "blocked") !== undefined || opened.has(`${i}:blocked`)
+              ? field("blocked", "Shown when not allowed", { placeholder: "empty: the action is hidden" })
+              : h("button", { type: "button", className: "add-part", onclick: () => { opened.add(`${i}:blocked`); ctx.redraw(); } }, "+ Message when not allowed"),
             h("div", { className: "pair" }, check("once", "Only once"), check("free", "Does not use a turn"),
               h("span", { className: "grow" }),
               i > 0 && button("↑", () => move(i, -1), "Move up"),

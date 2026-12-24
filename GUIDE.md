@@ -1,31 +1,44 @@
 # Writing a game for EngineHTML
 
-Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `game-example/` is a small complete game to copy from: *The Lamplighter's Errand*, an errand to relight a lamp beyond an old gate, written to use every feature in this guide at least once.
+Run `start.bat` (it needs Python), which serves the engine to your own computer and opens it at `http://127.0.0.1:8000/`. Then choose a ZIP or a folder. Opening `index.html` from disk does not work. `game-example/files/` is a small complete game to copy from, and `game-example/compress.zip` is the same game ready to load: *The Lamplighter's Errand*, an errand to relight a lamp beyond an old gate, written to use every feature in this guide at least once.
 
 ## The editor
 
-With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game with forms instead of editing headers by hand. It works on the same files.
+With `start.bat` running, open `http://127.0.0.1:8000/editor/` to write a game with quick, tappable steps instead of editing headers by hand. It works on the same files, on a phone as well as on a computer.
 
-- The list on the left is your folders and files, organised however you like. What the game does with a document (page, place, item…) is a choice inside it, not the folder it is in.
-- **Open a folder** in Chrome or Edge and **Save** (Ctrl+S) writes back into it. Other browsers, and games opened from a ZIP, download a ZIP instead.
+- **Open a folder** in Chrome or Edge and **Save** (Ctrl+S) writes back into it. Other browsers, phones, and games opened from a ZIP save a ZIP instead.
+- **↶ Undo** and **↷ Redo** (Ctrl+Z, Ctrl+Y) go back and forward through every change since the game was opened, and say what each one changed.
 - Renaming a document does not change the documents that mention it. The problems list shows them.
 - **Play test** keeps its own saves.
 
-**Views.** Each document opens in tabs, each showing one side of it. Only the tabs that make sense for the document appear, and an edit in one shows in all of them.
+**Making something new.** **＋** (or **+ New**) asks one thing per screen: what it is, its name, what it says, then what that kind of thing needs. For an item: tool or consumable, what happens when it is used, and optionally when it can be used and what it changes while carried. Nothing moves on by itself: choose, then **Next**. **Back** keeps your answers, **Skip** leaves an optional step empty, and **Done** appears as soon as only optional steps are left. Places, scenes, stats, lore, pages, lists and actions each have their own short run of questions, and **New game** starts with the game's own (title, where play starts, what happens every turn).
+
+**Effects and conditions are lines.** Each line starts with a word chosen from a list, then only the parts that word needs: `add` · Food · 5, `take away` · Nerve · 2, `give` · Bread · 1, `needs` · Coin · at least · 2. Tap a stat, an item or a flag to start a line for it. Typing a negative amount on an `add` line turns it into `take away`. Anything a line cannot say (a branch, a draw from a bag) is left exactly as written and opens in the detailed view.
+
+**Naming something that does not exist yet** (a stat called Sanity, a new place) offers to create it. It is used straight away, marked *(new)*, and its own questions come right after the ones you are answering.
+
+**Unfinished** elements are kept in this browser, even if the page reloads, and listed at the top of the documents. Tap one to carry on where you left it, or ✕ to discard it. They are not part of the game until finished: they are never saved, zipped, checked or played.
+
+**Every document opens on its summary**, a sentence in plain words such as *Bread — consumable. When used: +3 Food.* Tap any part to change just that, and you are back on the summary. Optional things not used yet are offered with **+**. Whatever the summary cannot show is listed under **Also** and opens the detailed view at that spot.
+
+**The detailed tabs** are still one tap away:
 
 | Tab | Shows |
 |---|---|
+| **Summary** | The sentence above, each part tappable |
 | **Header** | The name, what it is, the prose, then its attributes: what this kind of document is made of (always shown, with the value the engine uses when you leave it empty), what it may also have (under **Add more**), your own fields, and fields kept from a kind it was before |
-| **Actions** | What the player can do here and every list of steps (each time the player enters, when used, when chosen…). Each step and condition is also written in plain words, such as *Take away 1d4 from Food* |
+| **Actions** | What the player can do here and every list of steps, each also written in plain words |
 | **Map** | The places this document links to. Click a place to walk to it; the row of places at the top steps back. A bag, such as *one drawn from events*, opens into each place it may draw |
 | **List** | A file that is only lines to draw from, one line at a time |
 | **Text** | The whole file as written. While its header cannot be read, the other tabs wait and your text is kept exactly as typed |
 
-**Seekers.** **Choose…** next to a flag, stat, item, lore entry or place opens a seeker: every one of that kind in the game, and, before you pick, every place that sets, clears, changes, gives or checks it. Click one of those places to go there. The flag-seeker also takes a new name, and marks flags that are checked but never set (or set but never checked). The stat-seeker shows the stat's own text and limits, and asks whether the step adds or sets, and how much. **🔎 Seek…** in the toolbar opens any seeker just to look around.
+**Seekers.** **Choose…** next to a flag, stat, item, lore entry or place, and **🔎 Seek…** in the toolbar, show every one of that kind in the game and every place that sets, clears, changes, gives or checks it.
+
+**On a phone** (or any window narrower than 1024 pixels) the editor is one column: **☰** opens the documents, **⚠** the problems, and **⋯** the rest of the toolbar.
 
 **Problems** open the document at the spot they are about. A header is rewritten only when you change one of its values; rewriting drops its `#` comments, so the editor asks once before it does.
 
-**Checking the engine and the editor.** With `start.bat` running, `http://127.0.0.1:8000/tests/` runs every test against `game-example/`; `powershell -File tests\headless.ps1` runs the same tests without a window.
+**Checking the engine and the editor.** With `start.bat` running, `http://127.0.0.1:8000/tests/` runs every test against `game-example/files/`; `powershell -File tests\headless.ps1` runs the same tests without a window.
 
 ## 1. Documents
 

@@ -1,21 +1,6 @@
 /* The editor's views, and the editor page itself running in a frame with game-example open. */
 group("Editor: the page");
 
-/* The real editor in a hidden frame, with game-example loaded as if a folder had been opened. */
-const editorPage = async () => {
-  const frame = document.createElement("iframe");
-  frame.src = "../editor/index.html";
-  frame.style.cssText = "width: 1400px; height: 900px; position: absolute; left: -9999px;";
-  const errors = [];
-  document.body.append(frame);
-  await new Promise((done) => frame.addEventListener("load", done, { once: true }));
-  const win = frame.contentWindow;
-  win.addEventListener("error", (event) => errors.push(event.message));
-  win.Editor.load((await Fixtures.game()).map(({ path, text }) => ({ path: `game-example/${path}`, text })), null);
-  await new Promise((done) => setTimeout(done, 400)); /* the debounced check */
-  return { frame, win, doc: frame.contentDocument, errors, remove: () => frame.remove() };
-};
-
 test("opens game-example with no problems and lists its documents", async () => {
   const page = await editorPage();
   try {
@@ -37,7 +22,7 @@ const contextFor = (path, doc, extra = {}) => {
     changed() {}, redraw() {}, open() {}, replace() {}, seek: async () => null, ...extra,
   };
 };
-const viewsOf = (path, doc) => Editor.views.applicable(doc, contextFor(path, doc)).map((view) => view.id).filter((id) => id !== "map");
+const viewsOf = (path, doc) => Editor.views.applicable(doc, contextFor(path, doc)).map((view) => view.id).filter((id) => id !== "map" && id !== "card");
 
 test("each game-example document gets the views that apply to it", async () => {
   Editor.refs.build(Fixtures.library(await Fixtures.game()));
@@ -71,33 +56,27 @@ test("showing every view of every document, without editing, changes no file", a
 
 group("Editor: tabs in the page (US1, quickstart rows 1–3)");
 
-const openDoc = async (page, path) => {
-  page.doc.querySelector(`#list .doc[title="${path}"]`).click();
-  await new Promise((done) => setTimeout(done, 50));
-};
-const tabNames = (page) => [...page.doc.querySelectorAll("#tabs .tab")].map((tab) => `${tab.textContent}${tab.disabled ? " (off)" : ""}${tab.getAttribute("aria-selected") === "true" ? " *" : ""}`);
-
 test("row 1: tabs per kind of document", async () => {
   const page = await editorPage();
   try {
     await openDoc(page, "places/village.md");
-    equal(tabNames(page), ["Text", "Header *", "Actions", "Map"]);
+    equal(tabNames(page), ["Summary *", "Text", "Header", "Actions", "Map"]);
     await openDoc(page, "lists/greetings.md");
     equal(tabNames(page), ["Text", "List *"]);
     await openDoc(page, "lore/the-gate.md");
-    equal(tabNames(page), ["Text", "Header *"]);
+    equal(tabNames(page), ["Summary *", "Text", "Header"]);
   } finally { page.remove(); }
 });
 
-test("the last view chosen is kept for documents of the same type", async () => {
+test("every document opens on its summary, whatever tab was used before (spec FR-012)", async () => {
   const page = await editorPage();
   try {
     await openDoc(page, "places/village.md");
     page.doc.getElementById("tab-actions").click();
     await openDoc(page, "places/market.md");
-    equal(tabNames(page), ["Text", "Header", "Actions *", "Map"]);
+    equal(tabNames(page), ["Summary *", "Text", "Header", "Actions", "Map"]);
     await openDoc(page, "stats/food.md");
-    equal(tabNames(page), ["Text", "Header *", "Actions"], "a stat keeps its own choice");
+    equal(tabNames(page)[0], "Summary *");
   } finally { page.remove(); }
 });
 
@@ -105,6 +84,7 @@ test("row 2: an edit in Header shows in Text, and undoing it leaves the file unc
   const page = await editorPage();
   try {
     await openDoc(page, "stats/food.md");
+    page.doc.getElementById("tab-header").click();
     const max = page.doc.querySelector(`[data-trail='["max"]'] input`);
     max.value = "12";
     max.dispatchEvent(new page.win.Event("input"));
@@ -127,7 +107,7 @@ test("row 3: a header that cannot be read keeps its text and turns the other tab
     const box = page.doc.querySelector(".whole");
     box.value = box.value.replace("type: item", "type item");
     box.dispatchEvent(new page.win.Event("input"));
-    equal(tabNames(page), ["Text *", "Header (off)", "Actions (off)"]);
+    equal(tabNames(page), ["Summary (off)", "Text *", "Header (off)", "Actions (off)"]);
     assert(page.doc.querySelector(".text-view .bad").textContent.includes("name: value"), "the reason is shown");
     equal(page.doc.querySelector(".whole"), box, "the box being typed in is kept");
     equal(page.win.Editor.writeDocument(page.win.Editor.state.docs.get("items/pass.md")), box.value, "text kept exactly");
@@ -235,7 +215,7 @@ test("a stat's fixed attributes are always shown, with the engine's defaults whe
   const { view } = await headerOf("stats/coin.md");
   equal(group_(view, "fixed"), ["start", "min", "max", "display"]);
   equal(view.querySelector(`[data-trail='["max"]'] input`).placeholder, "engine uses: none");
-  equal(view.querySelector(`[data-trail='["display"]'] select`).options[0].textContent, "— engine uses: number");
+  equal(view.querySelector(`[data-trail='["display"]'] button[aria-pressed=true]`).textContent, "number (engine)");
 });
 
 test("optional attributes that are absent are offered as additions, not fields", async () => {
@@ -272,6 +252,7 @@ test("changing a header with # comments asks first; saying no keeps the header a
   const page = await editorPage();
   try {
     await openDoc(page, "places/village.md");
+    page.doc.getElementById("tab-header").click();
     let asked = 0;
     page.win.confirm = () => { asked++; return false; };
     page.doc.querySelector(".kinds button:not(.on)").click(); /* any change of value */
@@ -407,4 +388,214 @@ test("every field of every view has an accessible name", async () => {
     }
   }
   equal(unnamed, []);
+});
+
+test("the welcome screen offers a folder, a ZIP and a new game", async () => {
+  const frame = document.createElement("iframe");
+  frame.src = "../editor/index.html";
+  document.body.append(frame);
+  try {
+    await new Promise((done) => frame.addEventListener("load", done, { once: true }));
+    const buttons = [...frame.contentDocument.querySelectorAll("#welcome button")].map((button) => button.textContent);
+    equal(buttons, ["Open a folder", "Open a ZIP", "New game"]);
+    let picked = false;
+    frame.contentDocument.getElementById("pick-zip").click = () => { picked = true; };
+    frame.contentDocument.getElementById("open-zip-first").click();
+    assert(picked, "Open a ZIP asks for a ZIP file");
+  } finally { frame.remove(); }
+});
+
+group("Editor: quick flows in the page (US1)");
+
+const flowScreen = (page) => page.doc.querySelector("#flow .step-screen");
+const question = (page) => flowScreen(page)?.querySelector("h2")?.textContent;
+const pressButton = (page, text) => {
+  const button = [...flowScreen(page).querySelectorAll("button")].find((b) => b.textContent.trim().startsWith(text));
+  assert(button, `no button "${text}" on "${question(page)}"`);
+  button.click();
+};
+const typeText = (page, node, text) => { node.value = text; node.dispatchEvent(new page.win.Event("input", { bubbles: true })); };
+const noPageScroll = (page) => page.doc.documentElement.scrollHeight <= page.win.innerHeight + 1 && page.doc.documentElement.scrollWidth <= page.win.innerWidth + 1;
+
+test("rows 1, SC-001, SC-003: the example item at 360 × 640 in at most 12 taps, with no page scroll", async () => {
+  const page = await editorPage({ width: 360, height: 640 });
+  try {
+    const start = clicks(page);
+    const screens = [];
+    page.doc.getElementById("new-item").click();
+    screens.push(noPageScroll(page));
+    pressButton(page, "🎒 Item"); pressButton(page, "Next");
+    typeText(page, flowScreen(page).querySelector("input"), "Tonic"); screens.push(noPageScroll(page)); pressButton(page, "Next");
+    typeText(page, flowScreen(page).querySelector("textarea"), "A green bottle."); screens.push(noPageScroll(page)); pressButton(page, "Next");
+    pressButton(page, "Consumable"); screens.push(noPageScroll(page)); pressButton(page, "Next");
+    pressButton(page, "Food");
+    typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "5");
+    pressButton(page, "Nerve");
+    typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "-2");
+    screens.push(noPageScroll(page));
+    pressButton(page, "Done");
+    await wait(400);
+    const taps = clicks(page) - start;
+    assert(taps <= 12, `${taps} taps`);
+    equal(screens, screens.map(() => true), "no step screen scrolls the page");
+    const doc = page.win.Editor.state.docs.get("items/tonic.md");
+    equal(doc?.meta, { type: "item", kind: "consumable", "on-use": [{ stats: { food: 5, nerve: -2 } }] });
+    equal(page.doc.getElementById("count").textContent, "No problems found");
+  } finally { page.remove(); }
+});
+
+test("row 2: a stat named on the spot is used at once and set up right after", async () => {
+  const page = await editorPage();
+  try {
+    page.doc.getElementById("new-item").click();
+    pressButton(page, "🎒 Item"); pressButton(page, "Next");
+    typeText(page, flowScreen(page).querySelector("input"), "Elixir"); pressButton(page, "Next");
+    pressButton(page, "Next");
+    pressButton(page, "Consumable"); pressButton(page, "Next");
+    pressButton(page, "+ add a line");
+    const picker = flowScreen(page).querySelector(".line .picker input");
+    picker.dispatchEvent(new page.win.Event("focus"));
+    typeText(page, picker, "Sanity");
+    pressButton(page, "Create the stat Sanity");
+    equal(flowScreen(page).querySelector(".line .picker input").value, "Sanity (new)");
+    assert(flowScreen(page).querySelector(".queue-banner").textContent.includes("Next: set up the stat Sanity"), "the banner names what comes next");
+    pressButton(page, "Done");
+    await wait(100);
+    equal(page.win.Editor.flow.state?.type, "stat", "the stat flow starts");
+    equal(flowScreen(page).querySelector("input").value, "Sanity", "with its name filled in");
+    pressButton(page, "Next"); pressButton(page, "Next");
+    equal([...flowScreen(page).querySelectorAll("input.amount")].map((i) => i.value), ["5", "10"], "start and max offered");
+  } finally { page.remove(); }
+});
+
+test("row 3: a flow left halfway survives a reload and resumes where it was; discarding asks first", async () => {
+  const page = await editorPage();
+  try {
+    page.doc.getElementById("new-item").click();
+    pressButton(page, "🎒 Item");
+    equal(question(page), "What is it?", "a choice does not move on until Next");
+    pressButton(page, "Next");
+    typeText(page, flowScreen(page).querySelector("input"), "Half"); pressButton(page, "Next");
+    equal(question(page), "What does it look like?");
+    const docs = new Set(page.win.Editor.state.docs.keys());
+    page.win.Editor.flow.leave();
+    equal(new Set(page.win.Editor.state.docs.keys()), docs, "the draft is not one of the game's documents");
+    equal(page.win.Editor.test.unsaved(), false, "nothing to save for it");
+    page.win.location.reload();
+    await new Promise((done) => page.frame.addEventListener("load", done, { once: true }));
+    page.win = page.frame.contentWindow; page.doc = page.frame.contentDocument;
+    page.win.Editor.load((await Fixtures.game()).map(({ path, text }) => ({ path: `game-example/${path}`, text })), null);
+    await wait(400);
+    const unfinished = page.doc.querySelector("#list .draft");
+    assert(unfinished && unfinished.textContent.includes("Half"), "listed as unfinished");
+    equal(page.win.Editor.refs.entity("item", "half"), null, "not in the index");
+    unfinished.click();
+    equal(question(page), "What does it look like?", "resumes at the step where it was left");
+    page.win.Editor.flow.leave();
+    let asked = 0;
+    page.win.confirm = () => { asked++; return true; };
+    page.doc.querySelector("#list .draft-discard").click();
+    equal(asked, 1, "asked before discarding");
+    equal(page.doc.querySelector("#list .draft"), null, "gone");
+  } finally { page.remove(); }
+});
+
+test("names used lately come first", async () => {
+  Editor.refs.build(Fixtures.library(await Fixtures.game()));
+  Editor.lines.used("stat", "nerve");
+  equal(Editor.lines.namesOf("stat")[0].value, "nerve");
+});
+
+test("SC-004 (measured): building a place with an action takes fewer taps with flows than with the detailed tabs", async () => {
+  const count = async (build) => {
+    const page = await editorPage();
+    try { const before = clicks(page); await build(page); return clicks(page) - before; }
+    finally { page.remove(); }
+  };
+  const viaFlows = await count(async (page) => {
+    page.doc.getElementById("new-item").click();
+    pressButton(page, "📍 Place"); pressButton(page, "Next");
+    typeText(page, flowScreen(page).querySelector("input"), "Mill"); pressButton(page, "Next");
+    pressButton(page, "Next");
+    pressButton(page, "Village"); pressButton(page, "Next");
+    pressButton(page, "+ Add an action");
+    typeText(page, flowScreen(page).querySelector("input"), "Grind flour"); pressButton(page, "Next");
+    pressButton(page, "met-peddler"); pressButton(page, "Next");
+    pressButton(page, "Coin"); typeText(page, [...flowScreen(page).querySelectorAll(".line input.amount")].at(-1), "-1");
+    pressButton(page, "Bread");
+    pressButton(page, "Done");
+    pressButton(page, "Done");
+    await wait(400);
+    assert(page.win.Editor.state.docs.get("places/mill.md")?.meta.actions?.length === 1, "Mill has its action");
+  });
+  /* The 001 way for the same result: create the place, then a connection in Header and an action in Actions.
+     Choosing from a dropdown counts as two taps (open, choose). */
+  const viaTabs = 7 + 1 + 2 + 1 + 1 + 2 + 1 + 2;
+  assert(viaFlows < viaTabs, `flows ${viaFlows} taps, tabs ${viaTabs}`);
+});
+
+test("row 12: New game opens the game's own flow first", async () => {
+  const page = await editorPage();
+  try {
+    page.win.confirm = () => true;
+    page.doc.getElementById("new-game").click();
+    await wait(100);
+    equal(question(page), "What is the game called?");
+    typeText(page, flowScreen(page).querySelector("input"), "My Errand");
+    pressButton(page, "Next");
+    equal(question(page), "Where does play start?");
+  } finally { page.remove(); }
+});
+
+group("Editor: cards (US3)");
+
+const cardPart = (page, text) => [...page.doc.querySelectorAll(".card-view .part")].find((b) => b.textContent.includes(text));
+
+test("rows 6, SC-002: +3 Food becomes +4 Food from the card in at most 3 taps, and only that value changes", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "items/bread.md");
+    const before = page.win.Editor.writeDocument(page.win.Editor.state.docs.get("items/bread.md"));
+    const start = clicks(page);
+    cardPart(page, "+3 Food").click();
+    typeText(page, flowScreen(page).querySelector(".line input.amount"), "4");
+    pressButton(page, "Done");
+    assert(clicks(page) - start <= 3, `${clicks(page) - start} taps`);
+    const after = page.win.Editor.writeDocument(page.win.Editor.state.docs.get("items/bread.md"));
+    equal(after, before.replace("stats: { food: 3 }", "stats: { food: 4 }"));
+    equal(tabNames(page)[0], "Summary *", "back on the card");
+  } finally { page.remove(); }
+});
+
+test("row 7: an also line opens the detailed view at its spot", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "woods/clearing.md");
+    const line = [...page.doc.querySelectorAll(".card-view .also button")].find((b) => b.textContent.startsWith("Read the old marker"));
+    assert(line, "the branch is listed");
+    line.click();
+    await wait();
+    equal(page.doc.querySelector("#tabs .tab[aria-selected=true]").textContent, "Actions");
+  } finally { page.remove(); }
+});
+
+test("SC-007: opening every document on its card and saving changes nothing", async () => {
+  const page = await editorPage();
+  try {
+    for (const path of page.win.Editor.state.docs.keys()) await openDoc(page, path);
+    equal(page.win.Editor.test.unsaved(), false);
+  } finally { page.remove(); }
+});
+
+test("editing a commented header from its card still asks once about its comments", async () => {
+  const page = await editorPage();
+  try {
+    await openDoc(page, "places/village.md");
+    let asked = 0;
+    page.win.confirm = () => { asked++; return true; };
+    cardPart(page, "connects to").click();
+    pressButton(page, "Gate");
+    pressButton(page, "Done");
+    equal(asked, 1);
+  } finally { page.remove(); }
 });

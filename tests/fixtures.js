@@ -1,4 +1,4 @@
-/* Loads the test fixtures through the local server's folder listing: game-example/ and tests/broken/.
+/* Loads the test fixtures through the local server's folder listing: game-example/files/ and tests/broken/.
    The author's own games in Games/ are private and never read, so any URL that goes there is refused. */
 (() => {
   const isDocument = (name) => /\.(md|txt)$/i.test(name);
@@ -25,7 +25,9 @@
   const cache = {};
   globalThis.Fixtures = {
     folder,
-    game: () => (cache.game ??= folder("/game-example/")),
+    game: () => (cache.game ??= folder("/game-example/files/")),
+    /* The same game as a ZIP, ready to open in the player or the editor. */
+    gameZip: async () => Engine.readZip(await (await fetch("/game-example/compress.zip")).arrayBuffer()),
     broken: () => (cache.broken ??= folder("/tests/broken/")),
     /* A library built the way the editor and the player build one. */
     library: (files) => { Engine.problems.clear(); return new Engine.Library(files); },

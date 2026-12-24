@@ -88,3 +88,10 @@ test("the player page plays game-example", async () => {
     equal(game.Engine.problems.list, [], "problems");
   } finally { frame.remove(); }
 });
+
+test("game-example/compress.zip holds exactly the documents of game-example/files", async () => {
+  const folder = await Fixtures.game();
+  const zipped = (await Fixtures.gameZip()).map(({ path, text }) => ({ path: path.replace(/^files\//, ""), text }));
+  equal(zipped.map((file) => file.path).sort(), folder.map((file) => file.path).sort(), "the same documents");
+  for (const { path, text } of folder) equal(zipped.find((file) => file.path === path)?.text, text, path);
+});

@@ -7,7 +7,7 @@
   /* docs: path -> document being edited. saved: path -> its text on disk. */
   const state = {
     docs: new Map(), saved: new Map(), folder: null, current: null, library: null,
-    view: null, lastViewByType: new Map(), lastTabs: new Map(), focus: null,
+    view: null, lastTabs: new Map(), focus: null,
   };
 
   const isDocument = (path) => /\.(md|txt)$/i.test(path) && !path.split("/").some((part) => part.startsWith("."));
@@ -36,10 +36,12 @@
     state.folder = folder && { handle: folder, root };
     state.saved = new Map(mine.map((file) => [file.path, file.text]));
     state.docs = new Map(mine.map((file) => [file.path, Editor.readDocument(file.text)]));
+    Editor.history.clear();
     open(start.slice(root.length));
     $("welcome").hidden = true;
     $("work").hidden = false;
-    $("save").textContent = state.folder ? "Save to folder" : "Download ZIP";
+    $("save").textContent = state.folder ? "Save" : "Save ZIP";
+    $("save").title = state.folder ? "Save into the folder (Ctrl+S)" : "Download the game as a ZIP (Ctrl+S)";
     check();
   };
 
@@ -77,6 +79,8 @@
     ], null);
     state.saved.clear();
     refresh();
+    /* A new game starts with its own quick flow: title, where play starts, what happens every turn. */
+    Editor.flow.fill("game.md", "game");
   });
 
   /* ---------- the list and the form ---------- */
@@ -117,6 +121,12 @@
     if (typeof name === "string" && name && !name.includes("{{") && !Engine.isCommand(name)) return name;
     return Editor.pretty(stem(path));
   };
+  /* A document's name in messages, also for one that is not (or no longer) in the game. */
+  const titleOfDoc = (path, doc) => {
+    if (isGame(path)) return "the game itself";
+    const name = doc && pick(doc.meta, "name");
+    return typeof name === "string" && name && !name.includes("{{") ? name : Editor.pretty(stem(path));
+  };
   const entry = (path, label = titleOf(path)) => h("button", {
     type: "button",
     title: path,
@@ -148,11 +158,22 @@
           h("div", { className: "head" },
             h("button", { type: "button", className: "name", "aria-expanded": String(!isClosed), onclick: () => toggle(folder) },
               `${isClosed ? "▸" : "▾"} ${Editor.pretty(name)}`, h("span", { className: "count" }, count(child))),
-            h("button", { type: "button", className: "plus", title: `New document in ${folder}`, onclick: () => create(folder) }, "+")),
+            h("button", { type: "button", className: "plus", title: `New element in ${folder}`, "aria-label": `New element in ${folder}`, onclick: () => Editor.flow.start(null, { folder }) }, "+")),
           !isClosed && h("div", { className: "inside" }, index && entry(index, "About this folder"), branch(child, `${folder}/`)));
       }),
     ].flat();
-    $("list").replaceChildren(...branch(root, ""));
+    /* Unfinished elements: kept in this browser until finished or discarded; never part of the game yet. */
+    const drafts = Editor.drafts.list();
+    const draftGroup = drafts.length > 0 && !filter && h("div", { className: "drafts" }, h("h3", {}, "Unfinished"),
+      drafts.map((draft) => h("div", { className: "pair" },
+        h("button", { type: "button", className: "draft", onclick: () => { closePanels(); Editor.flow.resume(draft.id); } },
+          `✎ ${draft.name || "Something new"} `, h("small", {}, `(${Editor.flows.WORDS[draft.type] ?? draft.type})`)),
+        h("button", { type: "button", className: "draft-discard", "aria-label": `Discard ${draft.name || "this unfinished element"}`, onclick: () => {
+          if (!confirm(`Discard the unfinished ${Editor.flows.WORDS[draft.type] ?? "element"} ${draft.name || ""}? This cannot be undone.`)) return;
+          Editor.drafts.remove(draft.id);
+          list();
+        } }, "✕"))));
+    $("list").replaceChildren(...[draftGroup, ...branch(root, "")].filter(Boolean));
     $("stat-names").replaceChildren(...[...state.docs].filter(([, doc]) => String(pick(doc.meta, "type")) === "stat")
       .map(([path]) => h("option", { value: stem(path) })));
   };
@@ -200,7 +221,6 @@
   };
   const choose = (id) => {
     state.view = id;
-    state.lastViewByType.set(typeOf(state.current, state.docs.get(state.current)), id);
     draw();
     $(`tab-${id}`)?.focus();
   };
@@ -231,10 +251,9 @@
     for (const id of ["rename", "remove"]) $(id).hidden = isGame(state.current);
     const ctx = context();
     const usable = Editor.views.applicable(doc, ctx);
-    const remembered = state.lastViewByType.get(ctx.type);
-    const wanted = [state.view, state.focus?.view, remembered].find((id) => usable.some((view) => view.id === id));
-    /* Unless the author chose otherwise, a document opens on its first focused view, not its raw text. */
-    state.view = doc.error ? "text" : wanted ?? (usable.find((view) => view.id !== "text") ?? usable[0]).id;
+    const wanted = [state.view, state.focus?.view].find((id) => usable.some((view) => view.id === id));
+    /* A document opens on its card (a list on its list), whatever tab was used before (spec FR-012). */
+    state.view = doc.error ? "text" : wanted ?? (usable.find((view) => view.id === "card") ?? usable.find((view) => view.id !== "text") ?? usable[0]).id;
     tabs();
     host.replaceChildren(Editor.views.get(state.view).render(doc, ctx));
     host.scrollTop = at;
@@ -242,6 +261,8 @@
   };
 
   const open = (path, view = null) => {
+    if (Editor.flow.active) Editor.flow.leave();
+    closePanels();
     state.current = path;
     state.view = view;
     $("form").scrollTop = 0;
@@ -269,6 +290,8 @@
   let timer;
   const changed = () => {
     keepComments();
+    Editor.history.touched(state.current);
+    undoButtons();
     clearTimeout(timer);
     timer = setTimeout(() => { list(); check(); }, 300);
   };
@@ -287,61 +310,75 @@
     return null;
   };
 
-  /* Any name, in any folder. What it does in the game is a separate choice. */
-  const create = (folder) => {
-    $("new-name").value = "";
-    $("new-folder").value = folder;
-    $("new-own").checked = false;
-    $("new-error").textContent = "";
-    $("new-kinds").querySelector("input").checked = true;
-    $("folders").replaceChildren(...[...new Set([...state.docs.keys()].map(folderOf).filter(Boolean))].sort().map((value) => h("option", { value })));
-    $("new").showModal();
-    $("new-name").focus();
-  };
-
-  const add = (event) => {
-    event.preventDefault();
-    const name = $("new-name").value.trim();
-    const slug = name.toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-").replace(/^\.+/, "");
-    const folder = $("new-folder").value.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-    const path = [folder, $("new-own").checked ? `${slug}/index.md` : `${slug}.md`].filter(Boolean).join("/");
-    const taken = [...state.docs.keys()].some((other) => other.toLowerCase() === path.toLowerCase());
-    if (!slug || taken || !isDocument(path) || /[<>:"|?*]|(^|\/)\.\.?(\/|$)/.test(path)) {
-      $("new-error").textContent = taken ? `There is already a file called ${path}.` : "Give it a name that can be used for a file.";
-      return;
-    }
-    const kind = $("new-kinds").querySelector("input:checked").value;
-    const meta = {};
-    if (kind !== "list") {
-      if (name !== Editor.pretty(slug)) meta.name = name;
-      if (kind) meta.type = kind;
-      if (kind === "stat") Object.assign(meta, { step: 1, start: 5, max: 10 });
-    }
-    const header = Object.keys(meta).length ? `---\n${Editor.writeMeta(meta)}\n---\n` : "";
-    const doc = Editor.readDocument(header);
-    if (kind === "list") doc.asList = true;
+  /* A new document joins the game: one change in the history. */
+  const createDocument = (path, doc, label = `Created ${titleOfDoc(path, doc)}`, extras = []) => {
+    const others = extras.filter((extra) => state.docs.has(extra.path));
+    const before = new Map([[path, null], ...others.map((extra) => [extra.path, structuredClone(state.docs.get(extra.path))])]);
+    for (const extra of others) extra.apply(state.docs.get(extra.path));
+    Editor.history.record(label, before, new Map([[path, doc], ...others.map((extra) => [extra.path, state.docs.get(extra.path)])]));
     state.docs.set(path, doc);
     for (let up = folderOf(path); up; up = folderOf(up)) closed.delete(up);
-    $("new").close();
-    open(path);
+    check();
+  };
+  const renameDocument = (from, to) => {
+    const doc = state.docs.get(from);
+    Editor.history.record(`Renamed ${titleOf(from)} → ${stem(to)}`, new Map([[from, doc], [to, null]]), new Map([[from, null], [to, doc]]));
+    state.docs.set(to, doc);
+    state.docs.delete(from);
+    check();
+  };
+  const removeDocument = (path) => {
+    Editor.history.record(`Deleted ${titleOf(path)}`, new Map([[path, state.docs.get(path)]]), new Map([[path, null]]));
+    state.docs.delete(path);
     check();
   };
 
   const rename = () => {
     const path = askPath("New folder and name. Other documents that mention the old name are not changed; the problems list will show them.", state.current);
     if (!path) return;
-    state.docs.set(path, state.docs.get(state.current));
-    state.docs.delete(state.current);
+    renameDocument(state.current, path);
     open(path);
-    check();
   };
 
   const remove = () => {
     if (!confirm(`Delete ${state.current}? The file is removed from the folder when you save.`)) return;
-    state.docs.delete(state.current);
+    removeDocument(state.current);
     open([...state.docs.keys()].find(isGame));
-    check();
   };
+
+  /* ---------- undo and redo ---------- */
+
+  const undoButtons = () => {
+    if (!$("undo")) return;
+    $("undo").disabled = !Editor.history.canUndo;
+    $("redo").disabled = $("redo-more").disabled = !Editor.history.canRedo;
+  };
+  Editor.history.attach({
+    docs: () => state.docs,
+    /* "Bread, When used: +4 Food": the document, then the first part of its summary that changed. */
+    label: (before, after, paths) => paths.map((path) => {
+      const was = before.get(path), now = after.get(path);
+      const name = titleOfDoc(path, now ?? was);
+      if (!was || !now || was.error || now.error) return name;
+      const partsOf = (doc) => { try { return Editor.summary(doc, path).parts.map((part) => part.text); } catch { return []; } };
+      const old = partsOf(was), fresh = partsOf(now);
+      const changed = fresh.find((text) => !old.includes(text)) ?? old.find((text) => !fresh.includes(text)) ?? (was.body !== now.body ? "text" : null);
+      return changed ? `${name}, ${changed}` : name;
+    }).join("; "),
+    apply: (change, how, side) => {
+      for (const [path, doc] of side) {
+        if (doc) state.docs.set(path, structuredClone(doc));
+        else state.docs.delete(path);
+      }
+      const shown = [...side.keys()].find((path) => state.docs.has(path)) ?? (state.docs.has(state.current) ? state.current : [...state.docs.keys()].find(isGame));
+      check();
+      open(shown);
+      undoButtons();
+      say(`${how}: ${change.label}`);
+    },
+  });
+  const undo = () => { if (!Editor.history.undo()) say("Nothing to undo."); undoButtons(); };
+  const redo = () => { if (!Editor.history.redo()) say("Nothing to redo."); undoButtons(); };
 
   /* ---------- saving ---------- */
 
@@ -423,6 +460,9 @@
     if (library) Editor.refs.build(library);
     const found = problems.list;
     $("count").textContent = found.length ? `Problems (${found.length})` : "No problems found";
+    $("problem-count").textContent = found.length;
+    $("show-problems").classList.toggle("warned", found.length > 0);
+    $("show-problems").setAttribute("aria-label", found.length ? `${found.length} problems` : "No problems");
     /* Each problem opens its document at the spot it is about, in the view that edits it. */
     $("problems").replaceChildren(...found.map(({ message, where, at }) => h("li", {},
       state.docs.has(where) ? h("button", { type: "button", onclick: () => Editor.reveal({ path: where, trail: at?.trail ?? [], view: at ? Editor.refs.viewOf(at.trail) : null }) }, where) : where, " ", message)));
@@ -460,11 +500,65 @@
     game.UI.render();
   });
 
+  /* ---------- panels below 1024 px: documents, problems and more ---------- */
+
+  const PANELS = { "show-list": "documents", "show-problems": "problems-panel", "show-more": "more" };
+  const closePanels = (except) => {
+    for (const [button, panel] of Object.entries(PANELS)) {
+      if (button === except) continue;
+      $(panel).classList.remove("open");
+      $(button).setAttribute("aria-expanded", "false");
+    }
+  };
+  const togglePanel = (button) => {
+    const panel = $(PANELS[button]);
+    closePanels(button);
+    const open = panel.classList.toggle("open");
+    $(button).setAttribute("aria-expanded", String(open));
+    if (open) panel.querySelector("input, button, select")?.focus();
+  };
+  for (const button of Object.keys(PANELS)) $(button).onclick = () => togglePanel(button);
+  $("more").addEventListener("click", (event) => { if (event.target.closest("button")) closePanels(); });
+  addEventListener("keydown", (event) => { if (event.key === "Escape") closePanels(); });
+  /* The phone keyboard must not cover the step's buttons. */
+  window.visualViewport?.addEventListener("resize", () => {
+    document.documentElement.style.setProperty("--keyboard", `${Math.max(0, innerHeight - visualViewport.height)}px`);
+  });
+
+  /* ---------- quick flows and drafts ---------- */
+
+  const showFlow = (shown) => {
+    $("flow").hidden = !shown;
+    for (const node of [$("form"), $("tabs"), document.querySelector("main > .bar")]) node.hidden = shown;
+  };
+  Editor.drafts.attach(() => String(pick(state.docs.get("game.md")?.meta, "title") ?? "untitled"));
+  Editor.flow.attach({
+    host: () => $("flow"),
+    show: () => { closePanels(); showFlow(true); },
+    hide: (origin) => { showFlow(false); if (origin && state.docs.has(origin)) open(origin); else if (state.current && state.docs.has(state.current)) draw(); list(); },
+    documents: () => state.docs,
+    finish: (path, doc, type, extras) => createDocument(path, doc, `Created the ${Editor.flows.WORDS[type] ?? type} ${titleOfDoc(path, doc)}`, extras),
+    changed: (path, extras = []) => {
+      if (path === state.current) keepComments();
+      const others = extras.filter((extra) => state.docs.has(extra.path));
+      if (others.length) {
+        Editor.history.flush();
+        const before = new Map(others.map((extra) => [extra.path, structuredClone(state.docs.get(extra.path))]));
+        for (const extra of others) extra.apply(state.docs.get(extra.path));
+        Editor.history.record(`Changed ${titleOf(path)}`, before, new Map(others.map((extra) => [extra.path, state.docs.get(extra.path)])));
+      }
+      Editor.history.touched(path); undoButtons(); check(); list();
+    },
+    open: (path) => { if (path && state.docs.has(path)) open(path); },
+    reveal: (at) => Editor.reveal(at),
+    say,
+  });
+
   /* ---------- wiring ---------- */
 
   $("open").onclick = $("open-first").onclick = openFolder;
   $("new-game").onclick = $("new-first").onclick = newGame;
-  $("open-zip").onclick = () => { if (discard()) $("pick-zip").click(); };
+  $("open-zip").onclick = $("open-zip-first").onclick = () => { if (discard()) $("pick-zip").click(); };
   $("pick-zip").onchange = (event) => attempt(async () => {
     const [file] = event.target.files;
     if (file) load(await Engine.readZip(await file.arrayBuffer()), null);
@@ -475,9 +569,8 @@
     event.target.value = "";
   });
   $("save").onclick = save;
-  $("create").onclick = () => create(folderOf(state.current));
-  $("new-form").onsubmit = add;
-  $("new-cancel").onclick = () => $("new").close();
+  $("create").onclick = $("new-item").onclick = () => Editor.flow.start(null, {});
+  $("redo-more").onclick = () => redo();
   $("rename").onclick = rename;
   $("remove").onclick = remove;
   $("filter").oninput = list;
@@ -492,17 +585,28 @@
   $("play-here").onclick = () => play(true);
   $("close-test").onclick = () => $("test").close();
   $("test").onclose = () => $("test-frame").replaceChildren();
-  $("new-kinds").append(...Editor.KINDS.map((kind) => h("label", {},
-    h("input", { type: "radio", name: "kind", value: kind.type }),
-    h("span", { className: "icon" }, kind.icon), h("b", {}, kind.label), h("small", {}, kind.about))));
   addEventListener("beforeunload", (event) => { if (state.docs.size && unsaved()) event.preventDefault(); });
   addEventListener("keydown", (event) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-      event.preventDefault();
-      if (state.docs.size) save();
-    }
+    if (!(event.ctrlKey || event.metaKey)) return;
+    const key = event.key.toLowerCase();
+    if (key === "s") { event.preventDefault(); if (state.docs.size) save(); return; }
+    /* Inside a text box, its own undo applies. */
+    const typing = event.target.closest?.("input, textarea, select, [contenteditable]");
+    if (typing || !state.docs.size) return;
+    if (key === "z" && !event.shiftKey) { event.preventDefault(); undo(); }
+    else if (key === "y" || (key === "z" && event.shiftKey)) { event.preventDefault(); redo(); }
   });
+  $("undo").onclick = undo;
+  $("redo").onclick = redo;
 
   Editor.load = load;
   Editor.state = state;
+  /* For the tests: the same operations the buttons perform, without the questions. */
+  Editor.test = {
+    create: (path, text) => createDocument(path, Editor.readDocument(text)),
+    rename: renameDocument,
+    remove: removeDocument,
+    unsaved,
+  };
+  Editor.app = { createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons };
 })();

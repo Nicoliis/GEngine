@@ -41,15 +41,31 @@
   <script src="../editor/seekers.js"></script>
   <script src="../editor/controls.js"></script>
   <script src="../editor/views.js"></script>
+  <script src="../editor/history.js"></script>
+  <script src="../editor/drafts.js"></script>
+  <script src="../editor/lines.js"></script>
+  <script src="../editor/summary.js"></script>
+  <script src="../editor/flow.js"></script>
+  <script src="../editor/flows/item.js"></script>
+  <script src="../editor/flows/stat.js"></script>
+  <script src="../editor/flows/location.js"></script>
+  <script src="../editor/flows/scene.js"></script>
+  <script src="../editor/flows/lore.js"></script>
+  <script src="../editor/flows/page.js"></script>
+  <script src="../editor/flows/list.js"></script>
+  <script src="../editor/flows/game.js"></script>
+  <script src="../editor/flows/action.js"></script>
   <script src="../editor/views/text.js"></script>
   <script src="../editor/views/list.js"></script>
   <script src="../editor/views/header.js"></script>
   <script src="../editor/views/actions.js"></script>
   <script src="../editor/views/map.js"></script>
+  <script src="../editor/views/card.js"></script>
 
   <!-- The runner and the suites -->
   <script src="runner.js"></script>
   <script src="fixtures.js"></script>
+  <script src="frame.js"></script>
   <script src="engine.test.js"></script>
   <script src="check.test.js"></script>
   <script src="games.test.js"></script>
@@ -57,6 +73,11 @@
   <script src="refs.test.js"></script>
   <script src="words.test.js"></script>
   <script src="views.test.js"></script>
+  <script src="summary.test.js"></script>
+  <script src="flows.test.js"></script>
+  <script src="layout.test.js"></script>
+  <script src="history.test.js"></script>
+  <script src="lines.test.js"></script>
   <script>
     Promise.all([Fixtures.game(), Fixtures.broken()]).then(() => Tests.run()).catch((error) => {
       document.getElementById("summary").textContent = `0 passed, 1 failed (fixtures: ${error.message})`;

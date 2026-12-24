@@ -21,7 +21,14 @@
         if (name !== shown) { results.append(Object.assign(document.createElement("h2"), { textContent: name })); shown = name; }
         const line = document.createElement("p");
         try { await fn(); passed++; line.className = "pass"; line.textContent = `✓ ${title}`; }
-        catch (error) { failed++; line.className = "fail"; line.textContent = `✗ ${title}: ${error.message}`; console.error(error); }
+        catch (error) {
+          failed++;
+          line.className = "fail";
+          /* where it broke, unless it is a failed assertion of the test itself */
+          const at = /runner\.js/.test(String(error.stack).split("\n")[1] ?? "") ? "" : (String(error.stack).split("\n").find((l) => /\.js:\d+/.test(l)) ?? "").trim().replace(/^at\s+/, "");
+          line.textContent = `✗ ${title}: ${error.message}${at ? ` (${at.replace(/^.*\/(?=[^/]+\.js)/, "")})` : ""}`;
+          console.error(error);
+        }
         results.append(line);
       }
       document.getElementById("summary").textContent = `${passed} passed, ${failed} failed`;

@@ -1,25 +1,23 @@
 <!--
 Sync Impact Report
-- Version change: unversioned template → 1.0.0 (initial adoption)
-- Principles defined (all new):
-  - [PRINCIPLE_1_NAME] → I. Maintainability First (pillar)
-  - [PRINCIPLE_2_NAME] → II. Rich Author and Player Experience (pillar)
-  - [PRINCIPLE_3_NAME] → III. Code Quality and Coherence
-  - [PRINCIPLE_4_NAME] → IV. Tests Keep the Parts Coherent
-  - [PRINCIPLE_5_NAME] → V. Files Are the Source of Truth
-- Added sections: Technical Constraints; Development Workflow and Quality Gates; Governance
+- Version change: 1.1.0 → 1.2.0 (MINOR: a bounded exception added to an existing principle; the
+  principle itself is kept, so this is expanded guidance rather than a redefinition)
+- Modified principles:
+  - V. Files Are the Source of Truth: added "Unfinished elements (drafts)" exception
+- Modified sections:
+  - Development Workflow and Quality Gates: reviews also confirm drafts stay out of saves,
+    checks and play
+- Added sections: none
 - Removed sections: none
 - Templates checked:
-  - .specify/templates/plan-template.md: ✅ generic "Constitution Check" gate reads this file
-    at run time; no edit needed
+  - .specify/templates/plan-template.md: ✅ its Constitution Check reads this file at run time
   - .specify/templates/spec-template.md: ✅ no conflict
-  - .specify/templates/tasks-template.md: ✅ no conflict (tests are now required for engine and
-    editor changes; the template already supports test tasks)
+  - .specify/templates/tasks-template.md: ✅ no conflict
 - Deferred TODOs: none
-- Known gaps against this constitution (not placeholders; follow-up work):
-  - No versioned fixture game exists yet. Per the user's decision, Games/ stays local and
-    untracked; feature 001 adds a purpose-written game-example/ as the versioned fixture.
-  - No tests/ suite exists yet in the repository.
+- Effect on open work: specs/002-sharp-quick-editor/plan.md no longer needs its Principle V entry in
+  Complexity Tracking; drafts as planned (research R5) are within the new exception.
+- Known gaps (unchanged from 1.1.0): the editor layout is desktop-first; the player has not been
+  checked at phone width; start.bat serves on 127.0.0.1 only.
 -->
 
 # EngineHTML (GEngine) Constitution
@@ -63,11 +61,24 @@ them.
   a manual refresh. Each problem MUST lead to the place that causes it.
 - **Focused views over long forms.** Each view shows one aspect of a document. Controls appear
   when they apply and stay out of the way when they do not.
+- **Mobile first, desktop close behind.** Phones and touch are the primary target; desktop is a
+  close second and MUST stay fully supported.
+  - Every screen is designed and laid out for a phone held upright first, then widened for
+    desktop.
+  - Every feature MUST be fully usable on a touch screen 360 CSS px wide, with no horizontal
+    scrolling of the page.
+  - Touch targets MUST be at least 44 × 44 CSS px.
+  - Hover, right-click and keyboard shortcuts MAY add convenience but MUST NOT be the only way to
+    see or do anything.
+  - When phone and desktop needs conflict, the phone wins, unless the cost to desktop is large;
+    that trade-off is recorded in the plan.
 - **Accessible by default.** Every control MUST be usable by keyboard and have a visible focus
   state and an accessible name. Colour MUST NOT be the only carrier of meaning.
 
 **Rationale**: the game files are already powerful. What authors lack is a way to see and
-connect loose parts. The experience is the product, not decoration.
+connect loose parts. The experience is the product, not decoration. Phones come first because
+that is where most people will play and, increasingly, write; a layout that works on a small
+touch screen usually widens well, while the reverse rarely holds.
 
 ### III. Code Quality and Coherence
 
@@ -113,19 +124,31 @@ The game's text files are the only persistent state of a game. Every tool MUST r
 - A document's header MUST be rewritten only when one of its values changes. An unchanged
   document MUST be saved byte for byte as it was.
 - Unknown attributes MUST be preserved. Values the author did not touch MUST NOT change meaning.
+- **Unfinished elements (drafts)** are the one exception to "nothing outside the files". An element
+  whose quick flow is not finished MAY be kept in the browser, per game, so it survives reloads.
+  A draft MUST NOT be written to the game folder or included in a ZIP, and MUST NOT take part in
+  the problems list, the index of references or play test. It MUST be removed once it is finished
+  (at which point it becomes a file like any other) or discarded. Finished documents live only in
+  the files.
 - The game file format is a public contract with authors. Breaking it requires:
   - a MAJOR change note in GUIDE.md, and
   - a migration path, or the editor reporting the old form in plain words.
 
 **Rationale**: authors may edit by hand, in the editor, or both. Trust depends on the editor
-never surprising them in their own files.
+never surprising them in their own files. Drafts are allowed because on phones reloads and app
+switches are common and Principle II forbids losing work; keeping them out of the folder means the
+game never sees a half-built element.
 
 ## Technical Constraints
 
 - **Runtime**: a modern browser, served by the bundled local server (`start.bat`). Opening files
   directly from disk is not supported and MUST say so in plain words.
+- **Devices**: phones (360–430 CSS px wide, upright, touch) are the primary target; tablets and
+  desktops (1024 CSS px and wider, mouse and keyboard) MUST also be fully supported. Layouts MUST
+  adapt to the screen width, not to the kind of device.
 - **Browser features**: writing back to a folder may use browser features available only in
-  Chrome and Edge. Every other browser MUST get a working fallback (ZIP download).
+  Chrome and Edge. Every other browser MUST get a working fallback (ZIP download), which is also
+  the path on phones.
 - **Storage**: player saves and unlocks stay in the browser. No network calls, accounts or
   telemetry.
 - **Performance**: the editor MUST stay responsive with games of at least 200 documents.
@@ -142,13 +165,14 @@ never surprising them in their own files.
   1. The full test suite passes.
   2. All sample games load with zero problems.
   3. The editor round-trip check passes.
-  4. Any user-facing change has been tried in the real player or editor, not only in tests.
+  4. Any user-facing change has been tried in the real player or editor, not only in tests:
+     first at phone width (360 CSS px) with touch, then on desktop.
 - **Reviews** (self-review counts for a solo project) MUST confirm:
   - part boundaries are respected (Principle I);
-  - messages are in plain words (Principle II);
+  - messages are in plain words, and the phone layout works before the desktop one (Principle II);
   - nothing is duplicated from the engine (Principle III);
   - tests were added (Principle IV);
-  - no file is rewritten unnecessarily (Principle V).
+  - no file is rewritten unnecessarily, and drafts stay out of saves, checks and play (Principle V).
 
 ## Governance
 
@@ -165,4 +189,4 @@ conflicts with a plan, task or habit, the constitution wins until it is amended.
   Known gaps between the codebase and this constitution MUST be tracked as work items, not
   silently accepted.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
+**Version**: 1.2.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24

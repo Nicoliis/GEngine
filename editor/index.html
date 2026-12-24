@@ -12,34 +12,47 @@
   <div id="welcome">
     <p class="hero">🖋️</p>
     <h1>Your story starts here</h1>
-    <p>Open the folder of a game, or start a new one.</p>
-    <p><button type="button" class="main" id="open-first">Open a folder</button> <button type="button" id="new-first">New game</button></p>
+    <p>Open the folder or the ZIP of a game, or start a new one.</p>
+    <p>
+      <button type="button" class="main" id="open-first">Open a folder</button>
+      <button type="button" class="main" id="open-zip-first">Open a ZIP</button>
+      <button type="button" id="new-first">New game</button>
+    </p>
   </div>
 
   <div id="work" hidden>
     <header>
-      <button type="button" id="open">Open folder</button>
-      <button type="button" id="open-zip">Open ZIP</button>
-      <button type="button" id="new-game">New game</button>
+      <button type="button" id="show-list" class="narrow-only" aria-expanded="false" aria-controls="documents" aria-label="Documents">☰</button>
+      <button type="button" id="new-item" aria-label="New element" title="New element">＋</button>
       <button type="button" class="main" id="save">Save</button>
-      <select id="seek" aria-label="Look through everything of one kind">
-        <option value="">🔎 Seek…</option>
-        <option value="flag">Flags</option>
-        <option value="stat">Stats</option>
-        <option value="item">Items</option>
-        <option value="lore">Lore</option>
-        <option value="place">Places and scenes</option>
-        <option value="unlock">Permanent unlocks</option>
-      </select>
+      <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
+      <button type="button" id="redo" class="wide-only" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>↷</button>
       <span class="grow"></span>
-      <button type="button" id="play">Play from the start</button>
-      <button type="button" id="play-here">Play from this document</button>
+      <button type="button" id="show-problems" class="narrow-only" aria-expanded="false" aria-controls="problems-panel">⚠ <span id="problem-count">0</span></button>
+      <button type="button" id="show-more" class="narrow-only" aria-expanded="false" aria-controls="more" aria-label="More">⋯</button>
+      <div id="more" class="more">
+        <button type="button" id="redo-more" class="narrow-only">↷ Redo</button>
+        <button type="button" id="open">Open folder</button>
+        <button type="button" id="open-zip">Open ZIP</button>
+        <button type="button" id="new-game">New game</button>
+        <select id="seek" aria-label="Look through everything of one kind">
+          <option value="">🔎 Seek…</option>
+          <option value="flag">Flags</option>
+          <option value="stat">Stats</option>
+          <option value="item">Items</option>
+          <option value="lore">Lore</option>
+          <option value="place">Places and scenes</option>
+          <option value="unlock">Permanent unlocks</option>
+        </select>
+        <button type="button" id="play">Play from the start</button>
+        <button type="button" id="play-here">Play from this document</button>
+      </div>
     </header>
 
-    <nav>
+    <nav id="documents" aria-label="Documents">
       <input id="filter" type="search" placeholder="Find a document">
       <div id="list"></div>
-      <button type="button" class="main" id="create">+ New document</button>
+      <button type="button" class="main" id="create">+ New</button>
     </nav>
 
     <main>
@@ -51,9 +64,10 @@
       </div>
       <div id="tabs" class="tabs" role="tablist" aria-label="Views of this document"></div>
       <div id="form" role="tabpanel"></div>
+      <div id="flow" hidden></div>
     </main>
 
-    <aside>
+    <aside id="problems-panel" aria-label="Problems">
       <h2 id="count"></h2>
       <ul id="problems"></ul>
     </aside>
@@ -61,19 +75,6 @@
 
   <p id="message" role="status"></p>
 
-  <dialog id="new">
-    <form id="new-form">
-      <h2>Something new</h2>
-      <label>What is it called?<input id="new-name" autocomplete="off" placeholder="The old mill"></label>
-      <label>Which folder? <small>Pick one, type a new one, or leave empty.</small><input id="new-folder" list="folders" autocomplete="off" spellcheck="false" placeholder="songs"></label>
-      <label class="check"><input type="checkbox" id="new-own"> Give it a folder of its own, to hold more pages</label>
-      <p>How will the game use it?</p>
-      <div id="new-kinds"></div>
-      <p class="bad" id="new-error" role="alert"></p>
-      <div class="pair"><span class="grow"></span><button type="button" id="new-cancel">Cancel</button><button type="submit" class="main">Create</button></div>
-    </form>
-  </dialog>
-  <datalist id="folders"></datalist>
 
   <dialog id="test">
     <div class="bar"><strong>Play test</strong><small>Your saved runs are not touched. Starting from a document skips what comes before it, such as choosing a character.</small><span class="grow"></span><button type="button" id="close-test">Close</button></div>
@@ -108,11 +109,26 @@
   <script src="zip.js"></script>
   <script src="controls.js"></script>
   <script src="views.js"></script>
+  <script src="history.js"></script>
+  <script src="drafts.js"></script>
+  <script src="lines.js"></script>
+  <script src="summary.js"></script>
+  <script src="flow.js"></script>
+  <script src="flows/item.js"></script>
+  <script src="flows/stat.js"></script>
+  <script src="flows/location.js"></script>
+  <script src="flows/scene.js"></script>
+  <script src="flows/lore.js"></script>
+  <script src="flows/page.js"></script>
+  <script src="flows/list.js"></script>
+  <script src="flows/game.js"></script>
+  <script src="flows/action.js"></script>
   <script src="views/text.js"></script>
   <script src="views/list.js"></script>
   <script src="views/header.js"></script>
   <script src="views/actions.js"></script>
   <script src="views/map.js"></script>
+  <script src="views/card.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

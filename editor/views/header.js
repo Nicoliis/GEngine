@@ -60,11 +60,18 @@
       const simple = value === undefined || value === null || typeof value !== "object";
       const engine = fallback(field, meta);
       if (field.role === "condition" && simple) return Editor.Controls.condition(value, set, [key], ctx, "Empty: always");
+      /* Few possible answers: a row of buttons, the engine's own choice marked when the key is absent. */
       if (field.role === "choice") {
-        const options = ["", ...field.options.filter(Boolean)];
-        const box = select(show(value), options, set);
-        box.options[0].textContent = engine ? `— engine uses: ${engine}` : "—";
-        return box;
+        const current = show(value);
+        const group = h("div", { className: "segmented", role: "group", "aria-label": field.label });
+        for (const option of field.options.filter(Boolean)) {
+          const isEngine = !current && option === engine;
+          group.append(h("button", {
+            type: "button", "aria-pressed": String(current === option || isEngine),
+            onclick: () => { if (!(isEngine && !current)) set(option); ctx.redraw(); },
+          }, option, isEngine && h("small", {}, " (engine)")));
+        }
+        return group;
       }
       if (field.role === "names" && simple) {
         if (Engine.isCommand(String(value ?? "")) && !asText.get(doc).has(key))
