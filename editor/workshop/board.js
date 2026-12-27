@@ -139,7 +139,11 @@
       if (!last) return;
       const dx = event.clientX - last.x, dy = event.clientY - last.y;
       if (!moved && Math.hypot(dx, dy) < 6) return;
-      if (!moved) viewport.setPointerCapture?.(event.pointerId);
+      if (!moved) {
+        viewport.setPointerCapture?.(event.pointerId);
+        /* A drag of the board is not a text selection: drop what the press began to select. */
+        viewport.ownerDocument.getSelection()?.removeAllRanges();
+      }
       moved = true;
       view.x += dx;
       view.y += dy;
@@ -151,6 +155,8 @@
       if (pointers.size < 2) pinch = null;
       if (!pointers.size) last = null;
     };
+    /* While the board is held, no text starts to be selected, here or where the mouse goes. */
+    viewport.ownerDocument.addEventListener("selectstart", (event) => { if (pointers.size && viewport.isConnected) event.preventDefault(); });
     viewport.addEventListener("pointerup", up);
     viewport.addEventListener("pointercancel", up);
     /* A drag is not a tap. */

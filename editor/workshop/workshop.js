@@ -1,10 +1,11 @@
 /* Workshop mode's shell (specs/004-workshop-mode/contracts/shell.md): the top bar, the board or the stack, the
    sticky note with the quest and the health meter, and the sheets (a card's writing side, a new card, more tools,
-   the profile, badges, health). After every check of the game (Editor.app.onCheck) it works out the board, the
-   facts, health, quests and badges again from the files, and records in the author profile what the author has
-   just done: quests completed during this session, and badges.
-   Quests a game already satisfies when it is opened are shown as done but not recorded: opening a finished game
-   is not doing its quests. Badges it already meets are added to the drawer quietly, without a celebration. */
+   the profile, the quest log, badges, health). After every check of the game (Editor.app.onCheck) it works out the
+   board, the facts, health and badges again from the files.
+   The quest note is different: it moves only when the author presses something (Start, Next step, Back, Done ✔,
+   Next quest, Skip). A quest is completed, recorded and stamped when Done ✔ finds the files doing what it asks.
+   Badges belong to the game: it has a badge while its files meet it. One it gains while being edited is stamped;
+   the ones it already has when it is opened are shown quietly. */
 (() => {
   const h = (...args) => Editor.h(...args);
   const W = Editor.workshop;
@@ -13,14 +14,13 @@
   const state = {
     built: false, camera: null, fitted: false, model: null, placed: null, facts: null, health: null,
     sheet: null, /* { path, view, known } when a card is open; { other: true } for other sheets */
-    drafts: new Map(), hidden: new Map(), started: null, step: null, justDone: null, highlight: null,
-    baseline: null, fresh: true, noteOpen: true, keyToPath: new Map(), suggestions: [], writing: false,
+    drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, shown: undefined, highlight: null,
+    fresh: true, noteOpen: true, keyToPath: new Map(), suggestions: [], writing: false, badges: null,
   };
 
   const profile = () => W.profile.get();
   const lending = () => {
-    if (state.started) return W.quests.get(state.started) ?? state.suggestions.find((s) => s.id === state.started) ?? null;
-    return state.facts ? W.quests.current(state.facts, profile()) : null;
+    return questOf(state.started ?? state.shown);
   };
   const offered = () => W.tools.offered(profile(), lending());
   const textOf = (path) => { const doc = Editor.app.documents().get(path); return doc ? Editor.writeDocument(doc) : null; };
@@ -50,11 +50,13 @@
       button("+ New card", () => newCardSheet(), { className: "ws-new-card", "data-coach": "new-card" }),
       h("span", { className: "grow" }),
       button(viewLabel(), () => toggleView(), { className: "ws-view wide-only" }),
+      button("📜 Quests", () => questLog(), { className: "wide-only" }),
       button("🏅 Badges", () => badgesSheet(), { className: "wide-only", "data-drawer": "" }),
       button("Advanced editor", () => toAdvanced(), { className: "wide-only" }),
       button("⋯", more, { className: "ws-more-toggle", "aria-label": "More", "aria-expanded": "false", "data-drawer": "" }),
       h("div", { className: "ws-more", hidden: true },
         button("↷ Redo", () => { closeMore(); Editor.app.redo(); }, { className: "narrow-only" }),
+        button("📜 Quests", () => { closeMore(); questLog(); }, { className: "narrow-only" }),
         button("🏅 Badges", () => { closeMore(); badgesSheet(); }, { className: "narrow-only" }),
         button("Your profile", () => { closeMore(); profileSheet(); }),
         /* The three ways to look at the game, as one choice. */
@@ -270,7 +272,8 @@
       openSheet("A new card", h("div", { className: "ws-kinds" },
         kinds.map(([kind, label, explain]) => h("button", { type: "button", className: `ws-kind-choice kind-${kind}`, "data-coach": `kind:${kind}`, onclick: () => newCardSheet(kind) },
           h("span", { "aria-hidden": "true" }, W.card.KIND_ICON[kind]), h("strong", {}, label), h("small", {}, explain))),
-        h("button", { type: "button", className: "ws-kind-choice", onclick: () => moreToolsSheet() }, h("strong", {}, "More tools…"), h("small", {}, "Kinds of card you have not unlocked yet"))));
+        W.tools.allUnlocked(profile()) ? null
+          : h("button", { type: "button", className: "ws-kind-choice", onclick: () => moreToolsSheet() }, h("strong", {}, "More tools…"), h("small", {}, "Kinds of card you have not unlocked yet"))));
       return;
     }
     const [, label] = CARD_KINDS.find(([kind]) => kind === chosen);
@@ -296,7 +299,7 @@
     openSheet("More tools", locked.length ? h("ul", { className: "ws-tools" }, locked.map((tool) => h("li", {},
       h("strong", {}, tool.label), h("p", {}, tool.explain),
       h("div", { className: "ws-row" },
-        tool.quest ? button("Show me", () => { state.started = tool.quest; state.step = null; state.justDone = null; closeSheet(); drawNote(); followNext(); }) : null,
+        tool.quest ? button("Show me", () => { closeSheet(); start(W.quests.get(tool.quest)); }) : null,
         button("I know this", () => { W.profile.unlock([tool.id]); moreToolsSheet(); say(`${tool.label} unlocked.`); }))))) : h("p", {}, "Every tool is unlocked."));
   };
 
@@ -310,43 +313,40 @@
       h("div", { className: "ws-row" },
         button("Unlock everything", () => { W.profile.unlockAll(W.tools.all()); profileSheet(); say("Every tool is unlocked."); }),
         button("Start over", () => {
-          if (!confirm("This resets your rank, tools and badges in this browser. Your games are not changed. Continue?")) return;
+          if (!confirm("This resets your rank and tools in this browser. Your games, and their badges, are not changed. Continue?")) return;
           W.profile.startOver();
           W.profile.update((value) => { value.mode = "workshop"; });
-          state.baseline = null;
           state.fresh = true;
           profileSheet();
           refresh();
         }))));
   };
 
+  /* The badges of this game: earned while its files meet them. */
   const badgesSheet = () => {
-    const p = profile();
-    const singles = h("ul", { className: "ws-badges" }, W.badges.singles.map((badge) => {
-      const earned = p.badges[badge.id];
-      return h("li", { className: earned ? "earned" : "outline" },
-        h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, earned ? "🏅" : "○"),
-        h("strong", {}, badge.name), h("span", {}, earned ? ` Earned in ${earned.game || "a game"} on ${earned.date}.` : ` Not yet: ${badge.hint}`));
-    }));
-    /* A ladder is one row: how far this game has got, the next step, and every step earned so far. */
+    const facts = state.facts;
+    const has = new Set(facts ? W.badges.earnedBy(facts) : []);
+    const singles = h("ul", { className: "ws-badges" }, W.badges.singles.map((badge) => h("li", { className: has.has(badge.id) ? "earned" : "outline" },
+      h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, has.has(badge.id) ? "🏅" : "○"),
+      h("strong", {}, badge.name), h("span", {}, has.has(badge.id) ? " Earned by this game." : ` Not yet: ${badge.hint}`))));
+    /* A ladder is one row: how far this game has got, the next step, and every step it has reached. */
     const { count } = W.badges;
     const ladders = h("ul", { className: "ws-badges ws-ladders" }, W.badges.ladders.map((ladder) => {
-      const have = state.facts ? ladder.count(state.facts) : 0;
-      const top = [...ladder.steps].reverse().find((step) => p.badges[step.id]);
-      const next = ladder.steps.find((step) => !p.badges[step.id]);
-      const earned = top ? p.badges[top.id] : null;
+      const have = facts ? ladder.count(facts) : 0;
+      const top = [...ladder.steps].reverse().find((step) => has.has(step.id));
+      const next = ladder.steps.find((step) => !has.has(step.id));
       return h("li", { className: top ? "earned" : "outline" },
         h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, top ? "🏅" : "○"),
         h("div", {},
           h("strong", {}, top ? top.name : ladder.name),
-          h("p", {}, `This game: ${count(have)} ${ladder.what}.`
-            + (next ? ` Next at ${count(next.at)}.` : " Every step earned!")
-            + (earned ? ` Last step earned in ${earned.game || "a game"} on ${earned.date}.` : "")),
+          h("p", {}, `This game: ${count(have)} ${ladder.what}.` + (next ? ` Next at ${count(next.at)}.` : " Every step earned!")),
           h("ol", { className: "ws-steps", "aria-label": `${ladder.name} steps` }, ladder.steps.map((step) =>
-            h("li", { className: p.badges[step.id] ? "earned" : "", title: step.name },
-              h("span", { className: "ws-unseen" }, p.badges[step.id] ? "Earned: " : "Not yet: "), count(step.at))))));
+            h("li", { className: has.has(step.id) ? "earned" : "", title: step.name },
+              h("span", { className: "ws-unseen" }, has.has(step.id) ? "Earned: " : "Not yet: "), count(step.at))))));
     }));
-    openSheet("Badges", h("div", {}, singles, h("h3", { className: "ws-more-title" }, "Milestones"), ladders));
+    const title = facts?.title && facts.title !== "Untitled game" ? facts.title : "this game";
+    openSheet(`Badges of ${title}`, h("div", {}, h("p", {}, `${has.size} of ${W.badges.list.length} earned. A badge stays while the game meets it.`),
+      singles, h("h3", { className: "ws-more-title" }, "Milestones"), ladders));
   };
 
   const healthSheet = () => {
@@ -369,49 +369,88 @@
     return button(h("span", {}, `Health ${result.percent}%`), healthSheet, { className: "ws-meter", "aria-label": `Game health ${result.percent} percent: show the checks`, style: `--health:${result.percent}%` });
   };
 
-  /* ---------- following a quest: one step at a time ---------- */
+  /* ---------- the quest note: it changes only when the author presses something ---------- */
+  /* What the note shows is the author's choice, kept here: the quest shown (state.shown), the quest followed
+     (state.started) and its step, a quest just completed (state.finished), and the suggestions as they were when
+     the note came to them. Changes to the files never redraw any of it: a quest is completed by pressing Done ✔,
+     which checks the files then (Principle V: whether it is done is still worked out from them). */
 
   const sample = (step) => (step.sample ? button(`Use: “${step.sample}”`, () => { if (!W.coach.useSample(step.sample)) say("Tap the text box first, then Use."); }, { className: "ws-sample" }) : null);
-  /* The quest being followed, if any: started from the note, or from Show me. */
-  const following = () => {
-    if (!state.started || !state.facts) return null;
-    return W.quests.get(state.started) ?? state.suggestions.find((s) => s.id === state.started) ?? null;
-  };
-  /* The step shown. Next and Back move it; the files move it forward when they show the step done, but going back
-     by hand is kept until the files show something new. */
+  const questOf = (id) => (id ? W.quests.get(id) ?? state.suggestions.find((s) => s.id === id) ?? null : null);
+  /* The quest being followed, if any: started from the note, the quest log, or Show me. */
+  const following = () => (state.facts ? questOf(state.started) : null);
+  /* The step shown: the first when a quest starts, then wherever Next and Back (or All steps) take it. */
   const stepOf = (quest) => {
-    const { done, next } = W.quests.progress(quest, state.facts);
-    const last = quest.steps.length - 1;
-    let at = state.step;
-    if (!at || at.quest !== quest.id) at = state.step = { quest: quest.id, index: next ?? last, auto: next };
-    else if (next !== at.auto) {
-      if (next === null) at.index = last;
-      else if (next > at.index) at.index = next;
-      at.auto = next;
-    }
-    return { done, index: Math.min(at.index, last) };
+    if (state.step?.quest !== quest.id) state.step = { quest: quest.id, index: 0 };
+    return Math.min(state.step.index, quest.steps.length - 1);
   };
-  const goTo = (index) => { state.step.index = index; drawNote(); followNext(); };
+  const goTo = (index) => { state.step.index = index; state.notYet = null; drawNote(); followNext(); };
   let allSteps = false;
+
+  /* Where the note starts when a game opens: the first chapter quest its files do not do yet (and not skipped), or
+     else the suggestions, worked out then and kept as they are until the author acts on them. */
+  const nameOf = (key) => titleOf(pathOfKey(key) ?? `${key}.md`);
+  const suggestNow = () => { state.suggestions = W.quests.suggest(state.facts, profile(), state.hidden, nameOf); };
+  const settle = () => {
+    state.shown = W.quests.current(state.facts, profile())?.id ?? null;
+    if (state.shown) state.suggestions = []; else suggestNow();
+  };
+  /* Next quest, Skip, Stop: after a chapter quest comes the next one in order (not skipped), whatever the files do;
+     after the last, the suggestions. After a teaching quest or a suggestion, the note goes back to what it showed. */
+  const advance = () => {
+    const chapter = W.quests.chapter;
+    const from = questOf(state.finished ?? state.started ?? state.shown);
+    Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    W.coach.outline(null);
+    if (from && chapter.includes(from)) {
+      const skipped = profile().skipped;
+      state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !skipped.includes(q.id))?.id ?? null;
+    } else if (from && from.id === state.shown) state.shown = null;
+    if (!questOf(state.shown)) { state.shown = null; suggestNow(); }
+    drawNote();
+  };
+  const start = (quest) => {
+    Object.assign(state, { finished: null, started: quest.id, step: null, notYet: null, noteOpen: true });
+    if (W.quests.chapter.includes(quest)) state.shown = quest.id;
+    drawNote();
+    followNext();
+  };
+  /* Done ✔: the files are checked now. Done: recorded (rank, tools), stamped, Try it offered. Not yet: said so. */
+  const finish = (quest) => {
+    if (!quest.done(state.facts)) {
+      state.notYet = quest.id;
+      say(`Not yet: ${quest.aim}`);
+      drawNote();
+      return;
+    }
+    W.profile.update((value) => W.quests.record(value, [quest.id], state.suggestions));
+    W.celebrate.quest(quest);
+    Object.assign(state, { finished: quest.id, started: null, step: null, notYet: null });
+    W.coach.outline(null);
+    drawNote();
+  };
+  const notYet = (quest) => (state.notYet === quest.id
+    ? h("p", { className: "ws-not-yet", role: "status" }, "Not yet: your game does not do this yet. Look at the steps again, then press Done.") : null);
+  const doneButton = (quest) => button("Done ✔", () => finish(quest), { className: "main", "data-coach": "quest-done" });
+
   const followPanel = (quest, heading, ending) => {
-    const { done, index } = stepOf(quest);
+    const index = stepOf(quest);
     const step = quest.steps[index];
     const last = index === quest.steps.length - 1;
     return [
       h("p", { className: "ws-quest-number" }, heading),
       h("p", { className: "ws-quest-aim" }, quest.aim),
       h("div", { className: "ws-current-step", "aria-live": "polite" },
-        h("small", {}, `Step ${index + 1} of ${quest.steps.length}${done[index] ? " · done ✔" : ""}`),
+        h("small", {}, `Step ${index + 1} of ${quest.steps.length}`),
         h("p", { className: "ws-step-say" }, step.say),
         h("div", { className: "ws-row" },
           index > 0 ? button("← Back", () => goTo(index - 1)) : null,
-          last ? null : button("Next step →", () => goTo(index + 1), { className: "main" }),
+          last ? doneButton(quest) : button("Next step →", () => goTo(index + 1), { className: "main" }),
           button(allSteps ? "Hide steps" : "All steps", () => { allSteps = !allSteps; drawNote(); }, { "aria-expanded": String(allSteps) })),
-        done[index] ? null : sample(step),
-        last ? h("p", { className: "ws-hint" }, "The last step: the quest ticks itself off as soon as your game does it.") : null),
-      allSteps ? h("ol", { className: "ws-steps" }, quest.steps.map((other, i) => h("li", { className: done[i] ? "ws-step-done" : i === index ? "ws-step-next" : "" },
-        button(`${done[i] ? "✔ " : ""}${other.say}`, () => goTo(i), { className: "ws-step", "aria-current": i === index ? "step" : null })))) : null,
-      quest.explain ? h("details", { className: "ws-why" }, h("summary", {}, "Why this matters"), h("p", {}, quest.explain)) : null,
+        sample(step),
+        notYet(quest)),
+      allSteps ? h("ol", { className: "ws-steps" }, quest.steps.map((other, i) => h("li", { className: i === index ? "ws-step-next" : "" },
+        button(other.say, () => goTo(i), { className: "ws-step", "aria-current": i === index ? "step" : null })))) : null,
       ending,
     ];
   };
@@ -419,8 +458,15 @@
   const followNext = () => {
     const quest = following();
     if (!quest || !quest.steps?.length) return;
-    const { index } = stepOf(quest);
-    W.coach.outline(quest.steps[index].target);
+    W.coach.outline(quest.steps[stepOf(quest)].target);
+  };
+
+  /* ▶ Try it: a play test right at what the quest built. */
+  const tryIt = (quest) => {
+    const facts = state.facts;
+    const path = quest?.tryAt ? quest.tryAt({ facts, path: pathOfKey, usedAt }) : null;
+    Editor.app.play(path ?? undefined);
+    if (path && path !== state.keyToPath.get(facts.start)) say("Play starts right at what you built, skipping what comes before it.");
   };
 
   const drawNote = () => {
@@ -430,56 +476,74 @@
     const parts = [];
     const facts = state.facts;
     const chapterIndex = (quest) => W.quests.chapter.indexOf(quest) + 1;
-    const followed = !state.justDone && following()?.steps?.length ? following() : null;
+    const heading = (quest) => (W.quests.chapter.includes(quest) ? `Quest ${chapterIndex(quest)} of ${W.quests.chapter.length} · ${quest.teaches}` : quest.teaches ?? "");
+    const finished = questOf(state.finished);
+    const followed = !finished && following()?.steps?.length ? following() : null;
     document.getElementById("workshop").classList.toggle("following", Boolean(followed));
+    const skip = (q) => button("Skip, I know this", () => {
+      W.profile.update((value) => W.quests.skip(value, q.id));
+      say(`Skipped: ${q.aim}`);
+      advance();
+    });
 
-    if (state.justDone) {
-      const quest = W.quests.get(state.justDone) ?? state.suggestions.find((s) => s.id === state.justDone);
-      parts.push(h("p", { className: "ws-quest-done" }, "✔ Done: ", quest?.aim ?? ""),
+    if (finished) {
+      parts.push(h("p", { className: "ws-quest-number" }, heading(finished)),
+        h("p", { className: "ws-quest-done" }, "✔ Done: ", finished.aim),
         h("div", { className: "ws-row" },
-          button("▶ Try it", () => { const path = quest?.tryAt ? quest.tryAt({ facts, path: pathOfKey, usedAt }) : null; Editor.app.play(path ?? undefined); if (path && path !== state.keyToPath.get(facts.start)) say("Play starts right at what you built, skipping what comes before it."); }, { className: "main", "data-coach": "try-it" }),
-          button("Next", () => { state.justDone = null; drawNote(); })));
-    } else if (followed && !W.quests.chapter.includes(followed)) {
-      parts.push(...followPanel(followed, followed.teaches,
-        button("Stop", () => { state.started = null; state.step = null; W.coach.outline(null); drawNote(); })));
+          button("▶ Try it", () => tryIt(finished), { className: "main", "data-coach": "try-it" }),
+          button("Next quest →", advance)));
+    } else if (followed) {
+      parts.push(...followPanel(followed, heading(followed),
+        W.quests.chapter.includes(followed) ? h("div", { className: "ws-row" }, skip(followed)) : button("Stop", advance)));
+    } else if (questOf(state.shown)) {
+      const quest = questOf(state.shown);
+      parts.push(h("p", { className: "ws-quest-number" }, heading(quest)),
+        h("p", { className: "ws-quest-aim" }, quest.aim),
+        h("div", { className: "ws-row" }, button("Start", () => start(quest), { className: "main" }), skip(quest)));
     } else {
-      const quest = W.quests.current(facts, p);
-      const skip = (q) => button("Skip, I know this", () => {
-        W.profile.update((value) => W.quests.skip(value, q.id));
-        state.started = null;
-        state.step = null;
-        W.coach.outline(null);
-        say(`Skipped: ${q.aim}`);
-        drawNote();
-      });
-      if (quest && followed === quest) {
-        parts.push(...followPanel(quest, `Quest ${chapterIndex(quest)} of ${W.quests.chapter.length} · ${quest.teaches}`, h("div", { className: "ws-row" }, skip(quest))));
-      } else if (quest) {
-        parts.push(h("p", { className: "ws-quest-number" }, `Quest ${chapterIndex(quest)} of ${W.quests.chapter.length} · ${quest.teaches}`),
-          h("p", { className: "ws-quest-aim" }, quest.aim),
-          h("div", { className: "ws-row" },
-            button("Start", () => { state.started = quest.id; state.step = null; drawNote(); followNext(); }, { className: "main" }),
-            skip(quest)));
-      } else {
-        const list = state.suggestions;
-        parts.push(h("p", { className: "ws-quest-number" }, `First chapter complete · Rank: ${W.profile.rank(p)}`));
-        if (list.length) parts.push(h("p", {}, "What your game could use next:"), h("ul", { className: "ws-suggestions" }, list.map((s) => h("li", {},
-          h("p", {}, s.aim),
-          h("div", { className: "ws-row" },
-            button("Start", () => {
-              if (s.steps?.length) { state.started = s.id; state.step = null; drawNote(); followNext(); return; }
-              const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null;
-              if (path) reveal(path);
-            }, { className: "main" }),
-            button("Not now", () => { state.hidden.set(s.id, s.fingerprint); refresh(); }))))));
-        else parts.push(h("p", {}, W.tools.list.every((tool) => W.tools.unlocked(p).has(tool.id))
-          ? "Nothing is missing, and every tool is yours. Play it, or keep writing."
-          : "Nothing is missing. Play it, or keep writing. More tools… under + Pin shows what you can still learn."), button("▶ Play", () => Editor.app.play()));
-      }
+      const list = state.suggestions;
+      parts.push(h("p", { className: "ws-quest-number" }, `First chapter complete · Rank: ${W.profile.rank(p)}`));
+      if (list.length) parts.push(h("p", {}, "What your game could use next:"), h("ul", { className: "ws-suggestions" }, list.map((s) => h("li", {},
+        h("p", {}, s.aim),
+        h("div", { className: "ws-row" },
+          s.steps?.length ? button("Start", () => start(s), { className: "main" })
+            : button("Go there", () => { const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null; if (path) reveal(path); }),
+          s.steps?.length ? null : doneButton(s),
+          button("Not now", () => { state.hidden.set(s.id, s.fingerprint); suggestNow(); drawNote(); })),
+        notYet(s)))));
+      else parts.push(h("p", {}, W.tools.allUnlocked(p)
+        ? "Nothing is missing, and every tool is yours. Play it, or keep writing."
+        : "Nothing is missing. Play it, or keep writing. More tools… under + Pin shows what you can still learn."),
+        h("div", { className: "ws-row" }, button("▶ Play", () => Editor.app.play()), button("Look again", () => { suggestNow(); drawNote(); })));
     }
     const toggle = button(state.noteOpen ? "Hide" : "Quest", () => { state.noteOpen = !state.noteOpen; drawNote(); }, { className: "ws-note-toggle narrow-only", "aria-expanded": String(state.noteOpen) });
     Editor.fill(note, h("div", { className: "ws-note-head" }, meter(), toggle), state.noteOpen ? h("div", { className: "ws-note-body" }, parts) : null);
     W.coach.again();
+  };
+
+  /* ---------- the quest log: every quest, done, skipped or not yet ---------- */
+  const questLog = () => {
+    const p = profile(), facts = state.facts;
+    const status = (q) => (q.done(facts) ? (p.questsDone.includes(q.id) ? "done" : "ready") : p.skipped.includes(q.id) ? "skipped" : "missing");
+    const WORDS = { done: "Done.", ready: "Your game does this: press Done ✔ on the quest to complete it.", skipped: "Skipped.", missing: "Not yet." };
+    const MARK = { done: "✔", ready: "✔", skipped: "⏭", missing: "○" };
+    const row = (q, label) => {
+      const st = status(q);
+      return h("li", { className: `ws-log-${st} ${st === "missing" ? "outline" : ""}` },
+        h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, MARK[st]),
+        h("div", {}, h("strong", {}, label), h("p", {}, q.aim), h("small", {}, WORDS[st]),
+          h("div", { className: "ws-row" },
+            st === "done" ? button("▶ Try it", () => { closeSheet(); tryIt(q); })
+              : button(st === "ready" ? "Open it" : "Start", () => { closeSheet(); start(q); }))));
+    };
+    const chapter = W.quests.chapter, teaching = W.quests.teaching;
+    const count = (list) => list.filter((q) => status(q) === "done").length;
+    openSheet("Quests", h("div", { className: "ws-quest-log" },
+      h("p", {}, `First chapter: ${count(chapter)} of ${chapter.length} done · Teaching quests: ${count(teaching)} of ${teaching.length} done · Rank: ${W.profile.rank(p)}`),
+      h("h3", { className: "ws-more-title" }, "First chapter"),
+      h("ul", { className: "ws-badges" }, chapter.map((q, i) => row(q, `Quest ${i + 1} · ${q.teaches}`))),
+      h("h3", { className: "ws-more-title" }, "Teaching quests"),
+      h("ul", { className: "ws-badges" }, teaching.map((q) => row(q, q.teaches)))));
   };
 
   const pathOfKey = (key) => (key ? state.keyToPath.get(key) ?? null : null);
@@ -518,30 +582,16 @@
     state.facts = W.facts(Editor.refs, library, problems);
     state.health = W.health(state.facts);
 
-    /* Record what was just done: quests completed during this session, and badges. */
-    let p = profile();
-    const nameOf = (key) => titleOf(pathOfKey(key) ?? `${key}.md`);
-    state.suggestions = W.quests.chapterComplete(state.facts, p) ? W.quests.suggest(state.facts, p, state.hidden, nameOf) : [];
-    const doneNow = new Set([...W.quests.chapter, ...W.quests.teaching, ...state.suggestions].filter((q) => q.done(state.facts)).map((q) => q.id));
-    if (state.fresh || !state.baseline) { state.baseline = doneNow; }
-    else {
-      const newly = W.quests.newlyDone(state.facts, p, state.suggestions).filter((id) => !state.baseline.has(id));
-      if (newly.length) {
-        p = W.profile.update((value) => W.quests.record(value, newly, state.suggestions));
-        const shown = newly.find((id) => id === state.started) ?? newly[0];
-        state.justDone = shown;
-        if (state.started && newly.includes(state.started)) { state.started = null; state.step = null; }
-        W.coach.outline(null);
-        for (const id of newly) W.celebrate.quest(W.quests.get(id) ?? state.suggestions.find((s) => s.id === id) ?? { aim: id });
-      }
-      for (const id of doneNow) state.baseline.add(id);
+    /* The note is set from the files only when a game opens; after that it moves only when the author acts. */
+    if (state.fresh) Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    if (state.fresh || (state.shown === undefined)) settle();
+    /* Badges: stamped when the game gains one while being edited; not when it is opened with them. */
+    const has = new Set(W.badges.earnedBy(state.facts));
+    if (!state.fresh && state.badges) {
+      const gained = [...has].filter((id) => !state.badges.has(id));
+      for (const id of W.badges.worthCelebrating(gained)) W.celebrate.badge(W.badges.get(id));
     }
-    const earned = W.badges.newlyEarned(state.facts, p);
-    if (earned.length) {
-      const today = new Date().toISOString().slice(0, 10);
-      W.profile.update((value) => { for (const id of earned) value.badges[id] = { game: state.facts.title, date: today }; });
-      if (!state.fresh) for (const id of W.badges.worthCelebrating(earned)) W.celebrate.badge(W.badges.get(id));
-    }
+    state.badges = has;
     state.fresh = false;
 
     drawBoard();
@@ -587,7 +637,7 @@
     /* A game was opened: start again from what it already holds. */
     opened: () => {
       closeSheet({ stay: true });
-      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, justDone: null, highlight: null, baseline: null, fresh: true, fitted: false });
+      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false });
     },
     state,
   });

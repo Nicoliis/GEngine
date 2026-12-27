@@ -19,7 +19,7 @@
     Editor.refs.build(library);
     return factsOf(Editor.refs, library, problems);
   };
-  const emptyProfile = () => ({ v: 1, unlocked: [], questsDone: [], skipped: [], badges: {}, mode: "workshop", view: null });
+  const emptyProfile = () => ({ v: 1, unlocked: [], questsDone: [], skipped: [], mode: "workshop", view: null });
   const doneIds = (facts) => quests.chapter.filter((quest) => quest.done(facts)).map((quest) => quest.id.slice(0, 2));
 
   /* The first chapter, one quest at a time: each entry adds or replaces files. */
@@ -68,15 +68,12 @@
     assert(profile.questsDone.includes("q4-something-to-carry") && profile.unlocked.includes("card:item"), "the profile keeps it");
   });
 
-  test("a quest's steps tick themselves off from the files, and the next one is named", () => {
-    const q4 = quests.chapter[3];
-    const files = build(3);
-    equal(quests.progress(q4, examine(files)), { done: [false, false, false], next: 0 });
-    const item = [...files, { path: "items/candle.md", text: doc("type: item") }];
-    equal(quests.progress(q4, examine(item)).next, 1, "made the item: next, write about it");
-    const written = [...files, { path: "items/candle.md", text: doc("type: item", "A finger of tallow.") }];
-    equal(quests.progress(q4, examine(written)).next, 2, "wrote it: next, make something give it");
-    equal(quests.progress(q4, examine(build(4))), { done: [true, true, true], next: null });
+  test("a quest's steps are only guidance: no step checks itself, the quest is done by the files", () => {
+    for (const quest of [...quests.chapter, ...quests.teaching]) {
+      for (const step of quest.steps) assert(!("done" in step), `${quest.id}: "${step.say}" has no check of its own`);
+      assert(typeof quest.done === "function", `${quest.id} is done by the files`);
+    }
+    assert(!("progress" in quests), "no step progress is worked out");
   });
 
   test("the current quest skips what is done or skipped", () => {
@@ -106,17 +103,16 @@
     equal(result.checks.find((c) => c.id === "lore").status, "na");
   });
 
-  test("badges: each milestone, earned once", async () => {
-    const profile = emptyProfile();
+  test("badges belong to the game: earned while its files meet them, gone when they no longer do", async () => {
     const facts = examine(build(8));
-    const earned = badges.newlyEarned(facts, profile);
+    const earned = badges.earnedBy(facts);
     for (const id of ["first-place", "first-string", "locked-door"]) assert(earned.includes(id), `${id} earned`);
     for (const id of ["secret-place", "three-endings", "never-forget", "lore-keeper"]) assert(!earned.includes(id), `${id} not earned`);
-    for (const id of earned) profile.badges[id] = { game: "The Last Lamp", date: "2026-12-27" };
-    equal(badges.newlyEarned(facts, profile), [], "not again once stored");
-    equal(badges.newlyEarned(examine(build(0)), profile), [], "kept after the files stop meeting it");
-    const example = badges.newlyEarned(examine(await Fixtures.game()), emptyProfile());
+    equal(badges.newlyEarned(facts, new Set(earned)), [], "nothing new to celebrate once seen");
+    equal(badges.earnedBy(examine(build(0))), [], "a game that no longer meets them has none");
+    const example = badges.earnedBy(examine(await Fixtures.game()));
     for (const id of ["first-branch", "secret-place", "roll-of-dice", "never-forget", "clean-desk"]) assert(example.includes(id), `game-example earns ${id}: ${example}`);
+    assert(!("badges" in emptyProfile()) && !("badges" in Editor.workshop.profile.get()), "nothing about badges in the author profile");
   });
 
   test("suggestions: health gaps first, at most three, hidden until their facts change", () => {
@@ -155,7 +151,7 @@
     equal(after.rolls, ["places/square"]);
     assert(quests.get("t-dice").done(after), "t-dice is done");
     assert(Editor.workshop.tools.list.some((tool) => tool.id === "dice" && tool.quest === "t-dice"), "the dice tool is taught by t-dice");
-    assert(badges.newlyEarned(after, emptyProfile()).includes("roll-of-dice"), "the dice badge");
+    assert(badges.earnedBy(after).includes("roll-of-dice"), "the dice badge");
   });
 
   test("milestone ladders: places, actions, lore and decisions counted, each step earned once", () => {
@@ -181,7 +177,7 @@
     square.text = doc(`type: location\nadjacent: [lane, ${rooms.join(", ")}]\nactions:\n  - label: Take the candle\n    do:\n      - gain: candle\n${Array(10).fill(branch).join("\n")}`, "Wet cobbles.");
     const more = examine(files);
     equal(more.decisionCount, 10, "ten branches");
-    const earned = badges.newlyEarned(more, emptyProfile());
+    const earned = badges.earnedBy(more);
     for (const id of ["places-10", "lore-10", "decisions-10"]) assert(earned.includes(id), `${id} earned`);
     for (const id of ["places-25", "lore-25", "actions-10", "decisions-25"]) assert(!earned.includes(id), `${id} not yet`);
   });

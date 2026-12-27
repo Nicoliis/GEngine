@@ -87,6 +87,18 @@ const runOf = (files) => {
   return run;
 };
 
+test("game.md's on-start runs once, before the first place is entered", () => {
+  const run = runOf([
+    { path: "game.md", text: "---\nstart: here\non-start:\n  - set: { coin: 3 }\n  - gain: bread\n---\n" },
+    { path: "here.md", text: "---\ntype: location\non-enter:\n  - if: has(bread)\n    then:\n      - stats: { coin: 1 }\n---\n" },
+    { path: "coin.md", text: "---\ntype: stat\nstep: 1\n---\n" },
+    { path: "bread.md", text: "---\ntype: item\n---\n" },
+  ]);
+  equal(run.state.items.bread, 1, "given at the start");
+  equal(run.state.stats.coin, 4, `set to 3, then the first place saw the bread: ${JSON.stringify(run.state.stats)} ${JSON.stringify(Engine.problems.list)}`);
+  equal(Engine.problems.list, [], "on-start is a key of game.md");
+});
+
 test("stat defaults: start 0, min 0, no max", async () => {
   equal(Engine.schema.describe("stat", "start").default, 0);
   equal(Engine.schema.describe("stat", "min").default, 0);

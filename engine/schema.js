@@ -28,7 +28,7 @@
 
   /* The keys each type of document understands, in the order the editor shows them. */
   const TYPES = {
-    game: ["title", "start", "actions", "on-turn", "results", "theme", "labels"],
+    game: ["title", "start", "on-start", "actions", "on-turn", "results", "theme", "labels"],
     location: ["adjacent", "exits", "access", "blocked", "hidden", "actions", "on-enter", "on-first-enter", "on-turn"],
     scene: ["choices", "as", "actions", "on-choose", "on-enter", "on-first-enter"],
     item: ["kind", "use-label", "use-if", "on-use", "on-gain", "passive"],

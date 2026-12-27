@@ -647,6 +647,9 @@
       const [start] = this.refs(Engine.START_FILE, "start");
       if (!start) { problems.add("game.md needs a start: the scene or location where the game opens.", "game.md"); return; }
       this.state.log.push({ title: "", turn: 0, lines: [] });
+      /* game.md's on-start: once, before the first place is entered (starting values, what the player starts with). */
+      this.trigger(Engine.START_FILE, "on-start");
+      if (this.state.ended) { this.drain(); return; }
       this.go(start);
       this.drain();
     }

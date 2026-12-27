@@ -30,6 +30,8 @@
   const CARD_TOOL = { game: "card:game", place: "card:place", page: "card:page", item: "card:item", stat: "card:stat", scene: "card:scene", lore: "card:lore" };
 
   const unlocked = (profile) => new Set([...START, ...(profile?.unlocked ?? [])]);
+  /* Every tool unlocked for good (lent ones do not count): then "More tools…" has nothing to show and is left out. */
+  const allUnlocked = (profile) => { const set = unlocked(profile); return LIST.every((tool) => set.has(tool.id)); };
   /* quest: the quest in progress, if any. */
   const offered = (profile, quest) => {
     const set = unlocked(profile);
@@ -57,6 +59,7 @@
     get: (id) => LIST.find((tool) => tool.id === id) ?? null,
     all: () => LIST.map((tool) => tool.id),
     unlocked,
+    allUnlocked,
     offered,
     TIPS,
   };

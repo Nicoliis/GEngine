@@ -102,6 +102,7 @@
     });
   };
 
+  listPin({ id: "on-start", fits: ["game"], tool: "actions", words: "When play begins:", explain: "Once, before the first place: set stats to their starting values, give what the player starts with.", keys: ["on-start"] });
   listPin({ id: "on-enter", fits: ["place", "scene"], tool: "actions", words: "On entering:", explain: "What happens each time the player arrives, or only the first time.", keys: ["on-enter", "on-first-enter"] });
   listPin({ id: "when-used", fits: ["item"], tool: "card:item", words: "When used:", explain: "What happens when the player uses it.", keys: ["on-use"] });
   listPin({ id: "runs-out", fits: ["stat"], tool: "endings", words: "When it runs out:", explain: "What happens when it reaches its lowest value.", keys: ["on-empty"] });

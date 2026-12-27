@@ -4,9 +4,9 @@
    is never stored per game; the author profile only remembers that it was done or skipped once (for the rank).
    Sample text is offered to keep or replace, in a neutral lamplight theme written for this. */
 (() => {
-  /* done(facts), when given, says from the files that the step has been done; a step is also done when a later one is. */
-  const step = (say, target, sample, done) => ({ say, target, ...(sample ? { sample } : {}), ...(done ? { done } : {}) });
-  const some = (keys, f) => keys.some((key) => f.written.includes(key));
+  /* A step: what to do, the control it is about (outlined), and sample text to keep or replace. Steps are only
+     guidance: the author moves through them with Next and Back; the quest itself is done when the files do it. */
+  const step = (say, target, sample) => ({ say, target, ...(sample ? { sample } : {}) });
   const firstOf = (list) => list[0] ?? null;
 
   const CHAPTER = [
@@ -16,8 +16,8 @@
       unlocks: [], uses: ["card:game", "write"],
       steps: [
         step("Tap the game card at the top of the board.", "card:game"),
-        step("Write a title on its top line.", "name", "The Last Lamp", (f) => f.title.trim() !== "" && f.title.trim() !== "Untitled game"),
-        step("Write the opening: what the player reads before they begin.", "text", "The lamps of the old town go out one by one. Tonight, you carry the last flame.", (f) => f.titled),
+        step("Write a title on its top line.", "name", "The Last Lamp"),
+        step("Write the opening: what the player reads before they begin.", "text", "The lamps of the old town go out one by one. Tonight, you carry the last flame."),
       ],
       done: (f) => f.titled,
       tryAt: () => null,
@@ -27,8 +27,8 @@
       explain: "A place is somewhere the player can be. Play has to start somewhere, so the game card says which place comes first.",
       unlocks: [], uses: ["card:place", "write", "card:game"],
       steps: [
-        step("Tap + New card, choose Place, and name it.", "new-card", "Lamp-lit square", (f) => f.locations.length >= 1),
-        step("Write what the player sees there.", "text", "A square of wet cobbles around a cold iron lamp. Streets lead off into the dark.", (f) => some(f.locations, f)),
+        step("Tap + New card, choose Place, and name it.", "new-card", "Lamp-lit square"),
+        step("Write what the player sees there.", "text", "A square of wet cobbles around a cold iron lamp. Streets lead off into the dark."),
         step("Open the game card and pin \"Play starts at\" your new place.", "pin:starts-at"),
       ],
       done: (f) => Boolean(f.start) && f.places.includes(f.start),
@@ -39,9 +39,9 @@
       explain: "A path joins two places. A two-way path can be walked both ways; a one-way path only forwards.",
       unlocks: [], uses: ["paths", "card:place"],
       steps: [
-        step("On your place, tap + Pin and choose \"Leads to\".", "add-pin", null, (f) => f.paths >= 1),
-        step("Tap the blank and choose New… to make a second place.", "pin:leads-to", "Chandler's lane", (f) => f.locations.length >= 2 && f.paths >= 1),
-        step("Flip the new card and write what is there.", "text", "A narrow lane where the candle-makers once worked. One shutter is still open.", (f) => f.locations.filter((key) => f.written.includes(key)).length >= 2),
+        step("On your place, tap + Pin and choose \"Leads to\".", "add-pin"),
+        step("Tap the blank and choose New… to make a second place.", "pin:leads-to", "Chandler's lane"),
+        step("Flip the new card and write what is there.", "text", "A narrow lane where the candle-makers once worked. One shutter is still open."),
       ],
       done: (f) => f.reachable.filter((key) => f.locations.includes(key)).length >= 2 && f.paths >= 1,
       tryAt: ({ facts, path }) => path(facts.reachable.filter((key) => key !== facts.start && facts.locations.includes(key)).pop() ?? facts.start),
@@ -51,9 +51,9 @@
       explain: "An item is something the player carries. Something in the game has to give it: here, an action the player can take in a place.",
       unlocks: ["card:item", "give-take", "actions"], uses: ["write"],
       steps: [
-        step("Tap + New card, choose Item, and name it.", "new-card", "Candle stub", (f) => f.items.length >= 1),
-        step("Write what it looks like.", "text", "A finger of tallow, still smelling of honey.", (f) => some(f.items, f)),
-        step("Open a place, tap + Pin, choose \"Player can\", and make it give the item.", "add-pin", "Take the candle", (f) => f.itemsGiven.length >= 1),
+        step("Tap + New card, choose Item, and name it.", "new-card", "Candle stub"),
+        step("Write what it looks like.", "text", "A finger of tallow, still smelling of honey."),
+        step("Open a place, tap + Pin, choose \"Player can\", and make it give the item.", "add-pin", "Take the candle"),
       ],
       done: (f) => f.itemsGiven.length >= 1,
       tryAt: ({ facts, usedAt }) => usedAt("item", firstOf(facts.itemsGiven), "gives"),
@@ -63,9 +63,9 @@
       explain: "A stat is a number the player keeps an eye on: courage, coins, warmth. Things in the game add to it or take from it.",
       unlocks: ["card:stat", "stat-change"], uses: ["actions", "card:item"],
       steps: [
-        step("Tap + New card, choose Stat, and name it.", "new-card", "Warmth", (f) => f.stats.length >= 1),
+        step("Tap + New card, choose Stat, and name it.", "new-card", "Warmth"),
         step("Pin where it starts and its limits.", "pin:stat-range"),
-        step("Make something change it: an item when used, or something the player can do.", "add-pin", null, (f) => f.statsChanged.length >= 1),
+        step("Make something change it: an item when used, or something the player can do.", "add-pin"),
       ],
       done: (f) => f.statsChanged.length >= 1,
       tryAt: ({ facts, usedAt }) => usedAt("stat", firstOf(facts.statsChanged), "adds") ?? usedAt("stat", firstOf(facts.statsChanged), "sets"),
@@ -75,9 +75,9 @@
       explain: "A scene takes over until the player leaves it. Offer two actions that lead to different things, and the choice matters.",
       unlocks: ["card:scene"], uses: ["actions", "stat-change", "give-take", "paths"],
       steps: [
-        step("Tap + New card, choose Scene, and name it.", "new-card", "The night watchman", (f) => f.scenes.length >= 1),
-        step("Write the moment.", "text", "A watchman with a dark lantern blocks the lane. \"Nobody walks after curfew,\" he says.", (f) => some(f.scenes, f)),
-        step("Pin two \"Player can\" actions that do different things.", "add-pin", "Offer him a light", (f) => f.scenesWithChoice.length >= 1),
+        step("Tap + New card, choose Scene, and name it.", "new-card", "The night watchman"),
+        step("Write the moment.", "text", "A watchman with a dark lantern blocks the lane. \"Nobody walks after curfew,\" he says."),
+        step("Pin two \"Player can\" actions that do different things.", "add-pin", "Offer him a light"),
         step("Lead the player to the scene: a path or a \"go to\" result from a place.", "add-pin"),
       ],
       done: (f) => f.scenesWithChoice.length >= 1,
@@ -88,8 +88,8 @@
       explain: "A place can be locked until something is true, such as carrying an item. The message tells the player what it takes.",
       unlocks: ["conditions"], uses: ["give-take", "card:item", "paths"],
       steps: [
-        step("Open a place and tap + Pin, then choose \"Locked until\".", "add-pin", null, (f) => f.lockedPlaces.length >= 1),
-        step("Choose what opens it, such as carrying an item the game gives.", "pin:locked-until", null, (f) => f.meetableLocks.length >= 1),
+        step("Open a place and tap + Pin, then choose \"Locked until\".", "add-pin"),
+        step("Choose what opens it, such as carrying an item the game gives.", "pin:locked-until"),
         step("Write what the player is told while it is locked.", "pin:locked-until", "The gate is chained. The chain has a lock shaped like a flame."),
       ],
       done: (f) => f.meetableLocks.length >= 1,
@@ -101,7 +101,7 @@
       unlocks: ["endings"], uses: ["actions"],
       steps: [
         step("Open a place the player can reach, tap + Pin, choose \"Player can\".", "add-pin", "Light the last lamp"),
-        step("Add the result \"End the story\" and write its words.", "pin:player-can", "The flame catches. One by one, the streets remember their light.", (f) => f.reachableEndings.length >= 1),
+        step("Add the result \"End the story\" and write its words.", "pin:player-can", "The flame catches. One by one, the streets remember their light."),
       ],
       done: (f) => f.reachableEndings.length >= 1,
       tryAt: ({ facts, path }) => path(firstOf(facts.reachableEndings)?.doc),
@@ -167,14 +167,6 @@
 
   const ALL = [...CHAPTER, ...TEACHING];
 
-  /* Which steps the files show as done (a step is done when a later one is), and the next one to do. */
-  const progress = (quest, facts) => {
-    const own = (quest?.steps ?? []).map((s) => Boolean(s.done?.(facts)));
-    const done = own.map((_, i) => own.slice(i).some(Boolean));
-    if (quest?.done?.(facts)) done.fill(true);
-    const next = done.indexOf(false);
-    return { done, next: next < 0 ? null : next };
-  };
   const get = (id) => ALL.find((quest) => quest.id === id) ?? null;
 
   /* The first chapter quest neither done nor skipped; null once the chapter is complete. */
@@ -219,5 +211,5 @@
   };
 
   Editor.workshop = Editor.workshop ?? {};
-  Editor.workshop.quests = { chapter: CHAPTER, teaching: TEACHING, get, current, chapterComplete, suggest, newlyDone, record, skip, progress };
+  Editor.workshop.quests = { chapter: CHAPTER, teaching: TEACHING, get, current, chapterComplete, suggest, newlyDone, record, skip };
 })();

@@ -65,6 +65,68 @@
     } finally { page.remove(); }
   });
 
+  test("following quest 1: the note never changes with the files; Done ✔ checks them, Not yet or Done, then Next quest", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      app.newGame({ workshop: true });
+      await wait(400);
+      const note = () => d.querySelector("#workshop .ws-note").textContent;
+      const click = (label) => [...d.querySelectorAll("#workshop .ws-note button")].find((b) => b.textContent === label).click();
+      const type = (node, text) => { node.value = text; node.dispatchEvent(new page.win.Event("input", { bubbles: true })); };
+      click("Start");
+      d.querySelector('#workshop .board .ws-card[data-coach="card:game"] .ws-card-button').click();
+      await wait();
+      click("Next step →");
+      type(d.querySelector("#workshop .ws-name"), "The Last Lamp");
+      click("Next step →");
+      const before = note();
+      click("Done ✔");
+      assert(note().includes("Not yet"), `Done before the game does it: Not yet: ${note()}`);
+      assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "not recorded");
+      type(d.querySelector("#workshop .ws-text"), "Tonight, you carry the last flame.");
+      await wait(450);
+      assert(note().includes("Step 3 of 3") && !note().includes("✔ Done"), `the files changed nothing on the note: ${note()}`);
+      assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "nor recorded anything");
+      click("Done ✔");
+      assert(note().includes("✔ Done") && note().includes("Name your game"), `Done ✔ completes it: ${note()}`);
+      assert(d.querySelector('#workshop [data-coach="try-it"]'), "Try it is offered");
+      assert(ws(page).profile.get().questsDone.includes("q1-first-page"), "recorded");
+      assert(before.includes("Step 3 of 3"), "it was on step 3");
+      click("Next quest →");
+      assert(note().includes("Quest 2 of") && note().includes("Start"), `Next quest shows quest 2: ${note()}`);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("the quest log, beside Badges: every quest of the chapter and the teaching quests, done, ready, skipped or not yet", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      app.newGame({ workshop: true });
+      await wait(400);
+      d.querySelector("#workshop .ws-more-toggle").click();
+      const labels = [...d.querySelectorAll("#workshop .ws-more button")].map((b) => b.textContent);
+      equal(labels.indexOf("🏅 Badges") - labels.indexOf("📜 Quests"), 1, `Quests beside Badges: ${labels}`);
+      [...d.querySelectorAll("#workshop .ws-more button")].find((b) => b.textContent === "📜 Quests").click();
+      const log = () => d.querySelector("#workshop .ws-quest-log");
+      const rows = () => [...log().querySelectorAll(".ws-badges > li")];
+      equal(rows().length, ws(page).quests.chapter.length + ws(page).quests.teaching.length);
+      assert(log().textContent.includes("First chapter: 0 of 8 done"), log().textContent);
+      assert(rows()[0].textContent.includes("Quest 1 · The game card") && rows()[0].textContent.includes("Not yet."), rows()[0].textContent);
+      /* The game does quest 1 now: the log says it is ready for Done ✔; Open it follows it on the note. */
+      app.together(["game.md"], () => { const g = app.documents().get("game.md"); g.meta.title = "The Last Lamp"; g.body = "Tonight."; });
+      await wait(450);
+      d.querySelector("#workshop .ws-more-toggle").click();
+      [...d.querySelectorAll("#workshop .ws-more button")].find((b) => b.textContent === "📜 Quests").click();
+      assert(rows()[0].textContent.includes("press Done ✔"), rows()[0].textContent);
+      [...rows()[0].querySelectorAll("button")].find((b) => b.textContent === "Open it").click();
+      const note = () => d.querySelector("#workshop .ws-note").textContent;
+      assert(note().includes("Quest 1 of") && note().includes("Step 1 of 3"), note());
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
   test("quests 1 and 2 by tapping and typing: each is stamped done, recorded, and offers Try it", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
@@ -77,7 +139,12 @@
       type(d.querySelector("#workshop .ws-name"), "The Last Lamp");
       type(d.querySelector("#workshop .ws-text"), "Tonight, you carry the last flame.");
       await wait(450);
-      assert(d.querySelector("#workshop .ws-note").textContent.includes("Done"), `quest 1 stamped: ${d.querySelector("#workshop .ws-note").textContent}`);
+      const press = (label) => [...d.querySelectorAll("#workshop .ws-note button")].find((b) => b.textContent === label).click();
+      press("Start");
+      press("Next step →");
+      press("Next step →");
+      press("Done ✔");
+      assert(d.querySelector("#workshop .ws-note").textContent.includes("✔ Done"), `quest 1 stamped: ${d.querySelector("#workshop .ws-note").textContent}`);
       assert(d.querySelector('#workshop [data-coach="try-it"]'), "Try it is offered");
       assert(ws(page).profile.get().questsDone.includes("q1-first-page"), "recorded in the profile");
 
@@ -98,6 +165,12 @@
       [...d.querySelectorAll(".ws-picker .ws-choice")].find((b) => b.textContent === "Lamp-lit square").click();
       await wait(450);
       equal(app.documents().get("game.md").meta.start, "lamp-lit-square");
+      assert(!ws(page).profile.get().questsDone.includes("q2-somewhere-to-stand"), "quest 2 waits for Done ✔");
+      press("Next quest →");
+      press("Start");
+      press("Next step →");
+      press("Next step →");
+      press("Done ✔");
       assert(ws(page).profile.get().questsDone.includes("q2-somewhere-to-stand"), "quest 2 recorded");
       equal(page.errors, []);
     } finally { page.remove(); }
@@ -131,17 +204,20 @@
       input.value = "Candle stub";
       [...d.querySelectorAll("#workshop .ws-new-card-form button")].find((b) => b.textContent === "Done").click();
       await wait(400);
-      assert(said().includes("Step 2 of 3") && said().includes("Write what it looks like"), `the files moved it on: ${said()}`);
+      assert(said().includes("Step 1 of 3"), `the files do not move the steps on: ${said()}`);
       above("#workshop .ws-sheet");
       click("Next step →");
-      assert(said().includes("Step 3 of 3") && said().includes("Open a place"), `Next shows the next step: ${said()}`);
+      assert(said().includes("Step 2 of 3") && said().includes("Write what it looks like"), `Next shows the next step: ${said()}`);
+      click("Next step →");
+      assert(said().includes("Step 3 of 3") && said().includes("Open a place"), `and the one after: ${said()}`);
       click("← Back");
       assert(said().includes("Step 2 of 3"), `Back shows the step before: ${said()}`);
       const text = d.querySelector("#workshop .ws-text");
       text.value = "A finger of tallow.";
       text.dispatchEvent(new page.win.Event("input", { bubbles: true }));
       await wait(450);
-      assert(said().includes("Step 3 of 3") && said().includes("Open a place"), `the last step is shown, not forgotten: ${said()}`);
+      assert(said().includes("Step 2 of 3"), `writing does not move it either: ${said()}`);
+      click("Next step →");
       assert(d.querySelector('#workshop .ws-coached[data-coach="add-pin"]'), "+ Pin is outlined for the step shown");
       /* Empty parts must never be written out as words: the quest, a collapsed note, a short picker, a lock. */
       const noNull = (where) => { const words = d.querySelector("#workshop").textContent; assert(!/\bnull\b|\bundefined\b/.test(words), `${where}: "null" on screen`); };
@@ -619,6 +695,99 @@
       now().querySelector("summary").click();
       gd.querySelector(".reading").click();
       assert(!now().querySelector("details.more").open, "a tap outside closes it");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("on a PC, dragging the board selects no text, there or where the mouse goes; after it, text can be selected again", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      const d = page.doc, win = page.win;
+      const viewport = d.querySelector("#workshop .ws-viewport");
+      equal(win.getComputedStyle(viewport).userSelect, "none", "the board itself is not selectable");
+      const note = d.querySelector("#workshop .ws-note");
+      const range = d.createRange(); range.selectNodeContents(note); d.getSelection().addRange(range);
+      const box = viewport.getBoundingClientRect(), x = box.left + 20, y = box.bottom - 20;
+      const fire = (type, dx = 0) => viewport.dispatchEvent(new win.PointerEvent(type, { bubbles: true, clientX: x + dx, clientY: y, pointerId: 1, pointerType: "mouse" }));
+      fire("pointerdown");
+      const tryToSelect = () => { const e = new win.Event("selectstart", { bubbles: true, cancelable: true }); note.dispatchEvent(e); return e.defaultPrevented; };
+      assert(tryToSelect(), "no selection starts over the note while the board is held");
+      fire("pointermove", 30);
+      equal(d.getSelection().rangeCount, 0, "what the press began to select is dropped");
+      fire("pointerup", 30);
+      assert(!tryToSelect(), "after letting go, text can be selected");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("the game card: \"When play begins\" sets a value and gives an item; with every tool unlocked, no More tools…", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      ws(page).flip("game.md");
+      await wait();
+      const choose = (label) => [...d.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith(label)).click();
+      const labels = () => [...d.querySelectorAll("#workshop .ws-menu button")].map((b) => b.textContent);
+      d.querySelector("#workshop .ws-add-pin").click();
+      assert(!labels().some((l) => l.startsWith("More tools")), `no More tools…: ${labels()}`);
+      choose("When play begins:");
+      await wait();
+      const pin = () => d.querySelector('#workshop .ws-pin[data-coach="pin:on-start"]');
+      const results = () => pin().querySelector(":scope > .ws-pin-text > .ws-results");
+      results().querySelector(':scope > [data-coach="add-result"]').click();
+      assert(!labels().some((l) => l.startsWith("More tools")), "none among the results either");
+      choose("± An item");
+      await wait();
+      results().querySelector(".ws-line .ws-blank").click();
+      await wait();
+      [...d.querySelectorAll(".ws-picker button")].find((b) => b.textContent.trim() === "Bread").click();
+      await wait(450);
+      results().querySelector(':scope > [data-coach="add-result"]').click();
+      choose("± A stat");
+      await wait();
+      const row = results().querySelectorAll(".ws-line")[1];
+      row.querySelector('.ws-seg[aria-label="Set to"]').click();
+      await wait();
+      results().querySelectorAll(".ws-line")[1].querySelector(".ws-blank").click();
+      await wait();
+      [...d.querySelectorAll(".ws-picker button")].find((b) => /coin/i.test(b.textContent) && !/new/i.test(b.textContent)).click();
+      await wait();
+      const value = results().querySelectorAll(".ws-line")[1].querySelector('[aria-label="Value"]');
+      value.value = "5"; value.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+      await wait(450);
+      equal(app.documents().get("game.md").meta["on-start"], [{ gain: "bread" }, { set: { coin: 5 } }]);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("New game from the welcome screen, with Workshop mode used last, starts from the game card alone (quest 1 first)", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      page.win.confirm = () => true;
+      page.doc.getElementById("new-game").click();
+      await wait(100);
+      equal([...page.win.Editor.app.documents().keys()], ["game.md"]);
+      equal(ws(page).quests.current(ws(page).facts(page.win.Editor.refs, page.win.Editor.app.library(), []), ws(page).profile.get()).id.slice(0, 2), "q1");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("Save ZIP is named after the game: the title changed on the game card changes the file name", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      app.newGame({ workshop: true });
+      await wait(400);
+      equal(app.zipName(), "game.zip", "an untitled game");
+      ws(page).flip("game.md");
+      await wait();
+      const name = d.querySelector("#workshop .ws-name");
+      name.value = "The Last Lamp: Night?";
+      name.dispatchEvent(new page.win.Event("input", { bubbles: true }));
+      await wait(450);
+      equal(app.documents().get("game.md").meta.title, "The Last Lamp: Night?");
+      equal(app.zipName(), "the-last-lamp-night.zip", "no characters a file name cannot hold");
       equal(page.errors, []);
     } finally { page.remove(); }
   });

@@ -9,6 +9,9 @@
   const h = (...args) => Editor.h(...args);
   const W = () => Editor.workshop;
 
+  /* "More tools…" at the end of a list of choices, only while some tool is still locked. */
+  const moreTools = (explain) => (W().tools.allUnlocked(W().profile.get()) ? [] : [{ value: "more", label: "More tools…", explain }]);
+
   const KIND_WORDS = { game: "The game", place: "Place", scene: "Scene", item: "Item", stat: "Stat", lore: "Lore", list: "List", page: "Page", section: "Section", pile: "Pile" };
   const KIND_ICON = { game: "⭐", place: "📍", scene: "🎭", item: "🎒", stat: "📊", lore: "📜", list: "📋", page: "📄", section: "🗺️", pile: "🃏" };
 
@@ -325,7 +328,7 @@
         const words = RESULT_MENU.filter((entry) => offered.has(W().pins.helpers.WORD_TOOL[entry.word]) && !(entry.word === "if" && listPath.length));
         menu(add, "Results", [...words.map((entry) => ({ value: entry.word, label: entry.label,
           explain: entry.word === "if" ? (offered.has("dice") ? "Checked once, when this happens: the place for a dice roll" : "Checked once, when this happens") : entry.explain ?? "" })),
-        { value: "more", label: "More tools…", explain: "Results you have not unlocked yet" }], (word) => {
+        ...moreTools("Results you have not unlocked yet")], (word) => {
           if (word === "more") return env.moreTools();
           listAt(listPath).push({ word, ...(word === "give" ? { amount: 1 } : {}), ...(word === "if" ? { condition: "", then: [], else: [] } : {}) });
           save();
@@ -447,7 +450,7 @@
       add.onclick = () => {
         const offered = env.offered();
         const kinds = Object.keys(CHECK_WORDS).filter((kind) => offered.has(W().pins.helpers.CHECK_TOOL[kind]));
-        menu(add, "Checks", [...kinds.map((kind) => ({ value: kind, label: kind === "compare" && offered.has("dice") ? (part.dice ? "Compare stats, sums or dice rolls" : "Compare stats or sums") : CHECK_WORDS[kind] })), { value: "more", label: "More tools…", explain: "Checks you have not unlocked yet" }], (kind) => {
+        menu(add, "Checks", [...kinds.map((kind) => ({ value: kind, label: kind === "compare" && offered.has("dice") ? (part.dice ? "Compare stats, sums or dice rolls" : "Compare stats or sums") : CHECK_WORDS[kind] })), ...moreTools("Checks you have not unlocked yet")], (kind) => {
           if (kind === "more") return env.moreTools();
           const check = { t: "check", kind, not: false, ...(kind === "carrying" ? { count: 1 } : {}), ...(kind === "compare" ? { op: ">=", left: { t: "stat", name: "" }, right: { t: "number", value: 1 } } : {}) };
           pending.push(check);
@@ -538,7 +541,7 @@
       const addPin = h("button", { type: "button", className: "ws-add-pin", "data-coach": "add-pin" }, "+ Pin");
       addPin.onclick = () => {
         const offers = W().pins.offer(doc, kind, env.offered());
-        menu(addPin, "Pins", [...offers.map((def) => ({ value: def.id, label: def.label, explain: def.explain })), { value: "more", label: "More tools…", explain: "Pins you have not unlocked yet" }], (id) => {
+        menu(addPin, "Pins", [...offers.map((def) => ({ value: def.id, label: def.label, explain: def.explain })), ...moreTools("Pins you have not unlocked yet")], (id) => {
           if (id === "more") return env.moreTools();
           const def = offers.find((d) => d.id === id);
           const holder = {};

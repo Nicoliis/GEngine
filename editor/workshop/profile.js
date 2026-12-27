@@ -1,13 +1,13 @@
-/* The author profile: what this author has unlocked, the quests they have done or skipped, the badges they have
-   earned, and which mode and view they used last. It is about the author, never about a game, so it holds no game
-   content (constitution v1.3.1, Principle V, "Author profile"): only ids, a game's title and a date.
+/* The author profile: what this author has unlocked, the quests they have done or skipped, and which mode and view
+   they used last. It is about the author, never about a game, so it holds no game content (constitution v1.3.1,
+   Principle V, "Author profile"): only ids. Badges belong to a game and are worked out from its files instead.
    One entry per browser, localStorage["editor-profile"], shared by every game and by every tab (the storage event).
    If the browser refuses storage, the profile lives in memory and the author is told once. */
 (() => {
   Editor.workshop = Editor.workshop ?? {};
 
   const KEY = "editor-profile";
-  const fresh = () => ({ v: 1, unlocked: [], questsDone: [], skipped: [], badges: {}, mode: "workshop", view: null });
+  const fresh = () => ({ v: 1, unlocked: [], questsDone: [], skipped: [], mode: "workshop", view: null });
   const tidy = (value) => {
     const base = fresh();
     if (!value || typeof value !== "object" || value.v !== 1) return base;
@@ -16,7 +16,6 @@
       unlocked: Array.isArray(value.unlocked) ? value.unlocked.filter((id) => typeof id === "string") : [],
       questsDone: Array.isArray(value.questsDone) ? value.questsDone.filter((id) => typeof id === "string") : [],
       skipped: Array.isArray(value.skipped) ? value.skipped.filter((id) => typeof id === "string") : [],
-      badges: value.badges && typeof value.badges === "object" ? value.badges : {},
       mode: value.mode === "advanced" ? "advanced" : "workshop",
       view: value.view === "board" || value.view === "stack" ? value.view : null,
     };
@@ -35,7 +34,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(value)); memory = null; }
     catch {
       memory = structuredClone(value);
-      if (!warned) { warned = true; Editor.app?.say("This browser does not keep your progress: unlocks and badges last until the page is closed."); }
+      if (!warned) { warned = true; Editor.app?.say("This browser does not keep your progress: unlocks and quests done last until the page is closed."); }
     }
   };
 

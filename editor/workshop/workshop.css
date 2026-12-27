@@ -32,19 +32,20 @@
 .ws-quest-number { font-size: .8rem; color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
 .ws-quest-aim { font-size: 1.05rem; font-weight: 600; }
 .ws-quest-done { font-weight: 700; }
+.ws-not-yet { margin: .3rem 0 0; padding: .35rem .5rem; border-radius: 8px; background: color-mix(in srgb, var(--warn) 15%, transparent); }
+.ws-quest-log .ws-badges li { align-items: flex-start; }
+.ws-quest-log .ws-badges p { margin: .15rem 0; }
 .ws-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
 .ws-steps { margin: .3rem 0; padding-left: 1.3rem; }
 .ws-steps li { margin: .25rem 0; }
 .ws-step { background: none; text-align: left; border-radius: 10px; padding: .3em .4em; width: 100%; }
 .ws-sample { font-size: .85rem; font-style: italic; }
-.ws-step-done .ws-step { color: var(--faint); }
 .ws-step-next .ws-step { font-weight: 700; }
 /* The step being followed, one at a time, with Back and Next. */
 .ws-current-step { margin: .35rem 0; padding: .45rem .6rem; background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 10px; }
 .ws-current-step small { color: var(--faint); font-weight: 600; }
 .ws-step-say { font-weight: 700; margin: .15rem 0 .3rem; }
 .ws-hint { font-size: .85rem; color: var(--faint); }
-.ws-why summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--faint); }
 .ws-suggestions { list-style: none; padding: 0; margin: .3rem 0; }
 .ws-suggestions li { padding: .3rem 0; border-top: 1px dashed #0002; }
 
@@ -54,7 +55,7 @@
 
 /* ---------- the board ---------- */
 .ws-viewport, .ws-stack { grid-area: main; min-height: 0; }
-.ws-viewport { position: relative; overflow: hidden; touch-action: none; background-color: var(--cork); background-image: radial-gradient(var(--cork-dot) 1.2px, transparent 1.4px); background-size: 14px 14px; outline-offset: -3px; }
+.ws-viewport { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; background-color: var(--cork); background-image: radial-gradient(var(--cork-dot) 1.2px, transparent 1.4px); background-size: 14px 14px; outline-offset: -3px; }
 .board { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 .ws-strings { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .ws-string { fill: none; stroke: var(--string); stroke-width: 2.2; stroke-linecap: round; opacity: .8; }

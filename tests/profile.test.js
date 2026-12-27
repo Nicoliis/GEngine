@@ -8,7 +8,7 @@
 
   test("a fresh profile starts in Workshop mode with nothing unlocked or earned", () => {
     const value = fresh();
-    equal(value, { v: 1, unlocked: [], questsDone: [], skipped: [], badges: {}, mode: "workshop", view: null });
+    equal(value, { v: 1, unlocked: [], questsDone: [], skipped: [], mode: "workshop", view: null });
   });
 
   test("update keeps what it changed; start over clears it", () => {

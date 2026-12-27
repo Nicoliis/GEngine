@@ -88,8 +88,9 @@
 
   const newGame = ({ workshop = false } = {}) => attempt(() => {
     if (!discard()) return;
-    /* Workshop mode starts from the game card alone: its quests build the rest. */
-    if (workshop) {
+    /* Workshop mode starts from the game card alone: its quests build the rest, from the first one. That is so from
+       the welcome screen too, when Workshop mode is the one used last. */
+    if (workshop || inWorkshop() || Editor.workshop?.profile?.get().mode === "workshop") {
       load([{ path: "game.md", text: "---\ntitle: Untitled game\n---\n" }], null);
       state.saved.clear();
       return;
@@ -464,13 +465,21 @@
     say(`Saved ${writes.length} and removed ${removals.length}.`);
   });
 
+  /* The ZIP is named after the game's title ("The Last Lamp" -> the-last-lamp.zip); game.zip when it has none. */
+  const zipName = () => {
+    const game = [...state.docs.entries()].find(([path]) => isGame(path))?.[1];
+    const title = game && !game.error ? Engine.pick(game.meta, "title") : undefined;
+    const slug = typeof title === "string" && title.trim() && title.trim() !== "Untitled game" ? Editor.slugOf(title).replace(/[^\p{L}\p{N}_.-]+/gu, "") : "";
+    return `${slug || "game"}.zip`;
+  };
   const download = () => {
-    const link = h("a", { href: URL.createObjectURL(Editor.zip(files())), download: "game.zip" });
+    const name = zipName();
+    const link = h("a", { href: URL.createObjectURL(Editor.zip(files())), download: name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     state.saved = new Map(files().map((file) => [file.path, file.text]));
     list();
-    say("Downloaded game.zip.");
+    say(`Downloaded ${name}.`);
   };
 
   /* ---------- problems ---------- */
@@ -659,7 +668,7 @@
   Editor.app = {
     together, createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons, leavePopups,
     /* For Workshop mode (specs/004-workshop-mode/contracts/shell.md): the same operations as the buttons. */
-    save, undo, redo, play, newGame, openFolder, openZip, showMode, inWorkshop,
+    save, undo, redo, play, newGame, zipName, openFolder, openZip, showMode, inWorkshop,
     removeDocument, renameDocument, isDirty, library: () => state.library, current: () => state.current,
     onCheck: (watcher) => { watchers.push(watcher); },
   };

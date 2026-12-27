@@ -1,6 +1,6 @@
-/* Badges: milestones worked out from a game's files (spec US6). They only celebrate: they never block or unlock
-   anything. Once earned, a badge is kept in the author profile with the game's title and the date, so it stays
-   even if the game changes later. */
+/* Badges: milestones of a game, worked out from its files every time, like its health (spec US6). A game has a
+   badge exactly while it meets it: nothing about badges is stored, in the profile or anywhere else. They only
+   celebrate: they never block or unlock anything. */
 (() => {
   const LIST = [
     { id: "first-place", name: "First place", hint: "Make a place for the player to stand in.", earned: (f) => f.locations.length >= 1 },
@@ -44,8 +44,10 @@
   }));
   const ALL = [...LIST, ...LADDERS.flatMap((ladder) => ladder.steps)];
 
-  /* The badges this game meets that the author has not earned yet. */
-  const newlyEarned = (facts, profile) => ALL.filter((badge) => !profile.badges[badge.id] && badge.earned(facts)).map((badge) => badge.id);
+  /* The badges this game has now. */
+  const earnedBy = (facts) => ALL.filter((badge) => badge.earned(facts)).map((badge) => badge.id);
+  /* The badges it has now that it did not have before (a Set of ids): the ones to celebrate. */
+  const newlyEarned = (facts, before = new Set()) => earnedBy(facts).filter((id) => !before.has(id));
 
   Editor.workshop = Editor.workshop ?? {};
   /* Of several badges earned at once, the ones worth a celebration: a single badge, or a ladder's highest new step. */
@@ -56,6 +58,6 @@
 
   Editor.workshop.badges = {
     list: ALL, singles: LIST, ladders: LADDERS, count,
-    get: (id) => ALL.find((badge) => badge.id === id) ?? null, newlyEarned, worthCelebrating,
+    get: (id) => ALL.find((badge) => badge.id === id) ?? null, earnedBy, newlyEarned, worthCelebrating,
   };
 })();
