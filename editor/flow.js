@@ -30,7 +30,7 @@
 
   const h = (...args) => Editor.Controls.h(...args);
   const pretty = (text) => { const words = String(text).replace(/[-_]+/g, " "); return words.charAt(0).toUpperCase() + words.slice(1); };
-  const slugOf = (name) => String(name).trim().toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-").replace(/^\.+/, "");
+  const slugOf = (name) => Editor.slugOf(name);
 
   const controls = {
     /* Tappable options; the chosen one is pressed. Nothing moves on until Next. */

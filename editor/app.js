@@ -37,13 +37,28 @@
     state.saved = new Map(mine.map((file) => [file.path, file.text]));
     state.docs = new Map(mine.map((file) => [file.path, Editor.readDocument(file.text)]));
     Editor.history.clear();
+    Editor.workshop?.opened?.();
     open(start.slice(root.length));
     $("welcome").hidden = true;
-    $("work").hidden = false;
     $("save").textContent = state.folder ? "Save" : "Save ZIP";
     $("save").title = state.folder ? "Save into the folder (Ctrl+S)" : "Download the game as a ZIP (Ctrl+S)";
     check();
+    showMode(Editor.workshop?.profile.get().mode ?? "workshop");
   };
+
+  /* ---------- the two modes: Workshop (editor/workshop/) and the advanced editor ---------- */
+
+  /* Both show the same documents, history and drafts: switching only shows one root and hides the other. */
+  const showMode = (mode) => {
+    const workshop = mode === "workshop" && Boolean(Editor.workshop?.show);
+    Editor.history.flush();
+    $("work").hidden = workshop;
+    $("workshop").hidden = !workshop;
+    Editor.workshop?.profile.update((profile) => { profile.mode = workshop ? "workshop" : "advanced"; });
+    if (workshop) Editor.workshop.show();
+    else { Editor.workshop?.hide?.(); if (state.current && state.docs.has(state.current)) refresh(); }
+  };
+  const inWorkshop = () => !$("workshop").hidden;
 
   const attempt = async (action) => {
     try { say(""); await action(); }
@@ -71,8 +86,14 @@
     load(await walk(handle), handle);
   });
 
-  const newGame = () => attempt(() => {
+  const newGame = ({ workshop = false } = {}) => attempt(() => {
     if (!discard()) return;
+    /* Workshop mode starts from the game card alone: its quests build the rest. */
+    if (workshop) {
+      load([{ path: "game.md", text: "---\ntitle: Untitled game\n---\n" }], null);
+      state.saved.clear();
+      return;
+    }
     load([
       { path: "game.md", text: "---\ntitle: My game\nstart: locations/home\n---\nA new story begins.\n" },
       { path: "locations/home.md", text: "---\nname: Home\ntype: location\nactions:\n  - label: Look around\n    do:\n      - say: Nothing much here yet.\n---\nYou are at home.\n" },
@@ -283,6 +304,7 @@
   /* Open the document where something is used, and show that spot. at: { path, trail, view } */
   Editor.reveal = (at) => {
     if (!at || !state.docs.has(at.path)) return;
+    if (inWorkshop()) showMode("advanced");
     state.focus = at;
     open(at.path, at.view ?? null);
   };
@@ -453,6 +475,7 @@
 
   /* ---------- problems ---------- */
 
+  const watchers = [];
   const check = () => {
     problems.clear();
     let library = null;
@@ -468,6 +491,7 @@
     state.library = library;
     if (library) Editor.refs.build(library);
     const found = problems.list;
+    for (const watcher of watchers) watcher(Editor.refs, library, found);
     $("count").textContent = found.length ? `Problems (${found.length})` : "No problems found";
     $("problem-count").textContent = found.length;
     $("show-problems").classList.toggle("warned", found.length > 0);
@@ -480,7 +504,8 @@
   /* ---------- play test ---------- */
 
   /* The real player in a frame, with its own memory so tests never touch your saved runs. */
-  const play = (fromHere) => attempt(async () => {
+  /* from: true for the open document, a path, or nothing for the start of the game. */
+  const play = (from) => attempt(async () => {
     check();
     if (!state.library) return;
     const dialog = $("test");
@@ -501,8 +526,9 @@
     });
     await game.Engine.do.openFolder(files().map(({ path, text }) => ({ name: path, text: async () => text })));
     await game.Engine.do.newRun();
-    if (!fromHere) return;
-    const key = state.current.replace(/\.(md|txt)$/i, "").replace(/\/index$/i, "").toLowerCase();
+    const path = from === true ? state.current : from;
+    if (!path || !state.docs.has(path)) return;
+    const key = path.replace(/\.(md|txt)$/i, "").replace(/\/index$/i, "").toLowerCase();
     const run = game.Engine.session.run;
     run.go(key);
     run.drain();
@@ -566,8 +592,10 @@
   /* ---------- wiring ---------- */
 
   $("open").onclick = $("open-first").onclick = openFolder;
-  $("new-game").onclick = $("new-first").onclick = newGame;
-  $("open-zip").onclick = $("open-zip-first").onclick = () => { if (discard()) $("pick-zip").click(); };
+  $("new-game").onclick = $("new-first").onclick = () => newGame();
+  $("to-workshop").onclick = $("to-workshop-more").onclick = () => showMode("workshop");
+  const openZip = () => { if (discard()) $("pick-zip").click(); };
+  $("open-zip").onclick = $("open-zip-first").onclick = openZip;
   $("pick-zip").onchange = (event) => attempt(async () => {
     const [file] = event.target.files;
     if (file) load(await Engine.readZip(await file.arrayBuffer()), null);
@@ -628,5 +656,11 @@
     undoButtons(); check(); list();
   };
 
-  Editor.app = { together, createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons, leavePopups };
+  Editor.app = {
+    together, createDocument, open, check, isGame, folderOf, stem, titleOfDoc, documents: () => state.docs, say, undoButtons, leavePopups,
+    /* For Workshop mode (specs/004-workshop-mode/contracts/shell.md): the same operations as the buttons. */
+    save, undo, redo, play, newGame, openFolder, openZip, showMode, inWorkshop,
+    removeDocument, renameDocument, isDirty, library: () => state.library, current: () => state.current,
+    onCheck: (watcher) => { watchers.push(watcher); },
+  };
 })();

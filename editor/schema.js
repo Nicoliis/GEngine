@@ -68,4 +68,7 @@
     fixed: (type) => FIXED[type] ?? [],
     label: (type, key) => words(type, key)[0],
   };
+
+  /* The one rule for a file name made from a name, shared by the quick flows and Workshop mode. */
+  Editor.slugOf = (name) => String(name).trim().toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-").replace(/^\.+/, "");
 })();

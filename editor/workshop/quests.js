@@ -1,0 +1,211 @@
+/* Quests: the first chapter (the tutorial: it builds the author's own game), four teaching quests for the tools
+   that come after it, and suggestions worked out from what the game lacks (spec US3, US7; research R10).
+   A quest is data. It is done exactly when the game's files do what it asks, whichever editor made them so, so it
+   is never stored per game; the author profile only remembers that it was done or skipped once (for the rank).
+   Sample text is offered to keep or replace, in a neutral lamplight theme written for this. */
+(() => {
+  /* done(facts), when given, says from the files that the step has been done; a step is also done when a later one is. */
+  const step = (say, target, sample, done) => ({ say, target, ...(sample ? { sample } : {}), ...(done ? { done } : {}) });
+  const some = (keys, f) => keys.some((key) => f.written.includes(key));
+  const firstOf = (list) => list[0] ?? null;
+
+  const CHAPTER = [
+    {
+      id: "q1-first-page", aim: "Name your game and write its first page.", teaches: "The game card",
+      explain: "The game card holds the title and the first text the player reads, on the title screen.",
+      unlocks: [], uses: ["card:game", "write"],
+      steps: [
+        step("Tap the game card at the top of the board.", "card:game"),
+        step("Write a title on its top line.", "name", "The Last Lamp", (f) => f.title.trim() !== "" && f.title.trim() !== "Untitled game"),
+        step("Write the opening: what the player reads before they begin.", "text", "The lamps of the old town go out one by one. Tonight, you carry the last flame.", (f) => f.titled),
+      ],
+      done: (f) => f.titled,
+      tryAt: () => null,
+    },
+    {
+      id: "q2-somewhere-to-stand", aim: "Give the player somewhere to stand.", teaches: "Places",
+      explain: "A place is somewhere the player can be. Play has to start somewhere, so the game card says which place comes first.",
+      unlocks: [], uses: ["card:place", "write", "card:game"],
+      steps: [
+        step("Tap + New card, choose Place, and name it.", "new-card", "Lamp-lit square", (f) => f.locations.length >= 1),
+        step("Write what the player sees there.", "text", "A square of wet cobbles around a cold iron lamp. Streets lead off into the dark.", (f) => some(f.locations, f)),
+        step("Open the game card and pin \"Play starts at\" your new place.", "pin:starts-at"),
+      ],
+      done: (f) => Boolean(f.start) && f.places.includes(f.start),
+      tryAt: ({ facts, path }) => path(facts.start),
+    },
+    {
+      id: "q3-a-road-out", aim: "Give the player a road out.", teaches: "Paths",
+      explain: "A path joins two places. A two-way path can be walked both ways; a one-way path only forwards.",
+      unlocks: [], uses: ["paths", "card:place"],
+      steps: [
+        step("On your place, tap + Pin and choose \"Leads to\".", "add-pin", null, (f) => f.paths >= 1),
+        step("Tap the blank and choose New… to make a second place.", "pin:leads-to", "Chandler's lane", (f) => f.locations.length >= 2 && f.paths >= 1),
+        step("Flip the new card and write what is there.", "text", "A narrow lane where the candle-makers once worked. One shutter is still open.", (f) => f.locations.filter((key) => f.written.includes(key)).length >= 2),
+      ],
+      done: (f) => f.reachable.filter((key) => f.locations.includes(key)).length >= 2 && f.paths >= 1,
+      tryAt: ({ facts, path }) => path(facts.reachable.filter((key) => key !== facts.start && facts.locations.includes(key)).pop() ?? facts.start),
+    },
+    {
+      id: "q4-something-to-carry", aim: "Give the player something to carry.", teaches: "Items, and things to do",
+      explain: "An item is something the player carries. Something in the game has to give it: here, an action the player can take in a place.",
+      unlocks: ["card:item", "give-take", "actions"], uses: ["write"],
+      steps: [
+        step("Tap + New card, choose Item, and name it.", "new-card", "Candle stub", (f) => f.items.length >= 1),
+        step("Write what it looks like.", "text", "A finger of tallow, still smelling of honey.", (f) => some(f.items, f)),
+        step("Open a place, tap + Pin, choose \"Player can\", and make it give the item.", "add-pin", "Take the candle", (f) => f.itemsGiven.length >= 1),
+      ],
+      done: (f) => f.itemsGiven.length >= 1,
+      tryAt: ({ facts, usedAt }) => usedAt("item", firstOf(facts.itemsGiven), "gives"),
+    },
+    {
+      id: "q5-something-to-watch", aim: "Give the player something to watch.", teaches: "Stats",
+      explain: "A stat is a number the player keeps an eye on: courage, coins, warmth. Things in the game add to it or take from it.",
+      unlocks: ["card:stat", "stat-change"], uses: ["actions", "card:item"],
+      steps: [
+        step("Tap + New card, choose Stat, and name it.", "new-card", "Warmth", (f) => f.stats.length >= 1),
+        step("Pin where it starts and its limits.", "pin:stat-range"),
+        step("Make something change it: an item when used, or something the player can do.", "add-pin", null, (f) => f.statsChanged.length >= 1),
+      ],
+      done: (f) => f.statsChanged.length >= 1,
+      tryAt: ({ facts, usedAt }) => usedAt("stat", firstOf(facts.statsChanged), "adds") ?? usedAt("stat", firstOf(facts.statsChanged), "sets"),
+    },
+    {
+      id: "q6-a-choice-that-matters", aim: "Give the player a choice that matters.", teaches: "Scenes",
+      explain: "A scene takes over until the player leaves it. Offer two actions that lead to different things, and the choice matters.",
+      unlocks: ["card:scene"], uses: ["actions", "stat-change", "give-take", "paths"],
+      steps: [
+        step("Tap + New card, choose Scene, and name it.", "new-card", "The night watchman", (f) => f.scenes.length >= 1),
+        step("Write the moment.", "text", "A watchman with a dark lantern blocks the lane. \"Nobody walks after curfew,\" he says.", (f) => some(f.scenes, f)),
+        step("Pin two \"Player can\" actions that do different things.", "add-pin", "Offer him a light", (f) => f.scenesWithChoice.length >= 1),
+        step("Lead the player to the scene: a path or a \"go to\" result from a place.", "add-pin"),
+      ],
+      done: (f) => f.scenesWithChoice.length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.scenesWithChoice)),
+    },
+    {
+      id: "q7-a-locked-door", aim: "Lock a door behind a key.", teaches: "Conditions",
+      explain: "A place can be locked until something is true, such as carrying an item. The message tells the player what it takes.",
+      unlocks: ["conditions"], uses: ["give-take", "card:item", "paths"],
+      steps: [
+        step("Open a place and tap + Pin, then choose \"Locked until\".", "add-pin", null, (f) => f.lockedPlaces.length >= 1),
+        step("Choose what opens it, such as carrying an item the game gives.", "pin:locked-until", null, (f) => f.meetableLocks.length >= 1),
+        step("Write what the player is told while it is locked.", "pin:locked-until", "The gate is chained. The chain has a lock shaped like a flame."),
+      ],
+      done: (f) => f.meetableLocks.length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.meetableLocks)),
+    },
+    {
+      id: "q8-the-end", aim: "Give the story an end.", teaches: "Endings",
+      explain: "An ending finishes the run, with a title and a last line. Put it somewhere the player can get to.",
+      unlocks: ["endings"], uses: ["actions"],
+      steps: [
+        step("Open a place the player can reach, tap + Pin, choose \"Player can\".", "add-pin", "Light the last lamp"),
+        step("Add the result \"End the story\" and write its words.", "pin:player-can", "The flame catches. One by one, the streets remember their light.", (f) => f.reachableEndings.length >= 1),
+      ],
+      done: (f) => f.reachableEndings.length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.reachableEndings)?.doc),
+    },
+  ];
+
+  const TEACHING = [
+    {
+      id: "t-lore", aim: "Teach the player a secret.", teaches: "Lore and the journal",
+      explain: "Lore is something the player learns. Once taught, it stays in the journal, and conditions can ask whether the player knows it.",
+      unlocks: ["card:lore"], uses: ["actions"],
+      steps: [
+        step("Tap + New card, choose Lore, and write it.", "new-card", "The lamplighters' oath"),
+        step("Make something teach it: a \"Player can\" action with the result \"teach\".", "add-pin", "Read the inscription"),
+      ],
+      done: (f) => f.loreTaught.length >= 1,
+      tryAt: ({ facts, usedAt }) => usedAt("lore", firstOf(facts.loreTaught), "teaches"),
+    },
+    {
+      id: "t-secret", aim: "Hide a place until something is true.", teaches: "Secret places",
+      explain: "A secret place does not show at all until its condition is true, unlike a locked place, which shows but cannot be entered.",
+      unlocks: ["secret"], uses: ["conditions"],
+      steps: [step("Open a place, tap + Pin, choose \"Hidden until\", and choose what reveals it.", "add-pin")],
+      done: (f) => f.secretPlaces.length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.secretPlaces)),
+    },
+    {
+      id: "t-flags", aim: "Remember something, and check it later.", teaches: "Flags",
+      explain: "A flag remembers that something happened in this run. Conditions can check it later: \"only if the watchman was bribed\".",
+      unlocks: ["flags"], uses: ["actions", "conditions"],
+      steps: [
+        step("In a \"Player can\" action, add the result \"remember\" and name what happened.", "add-pin", "bribed-watchman"),
+        step("Somewhere else, use it in a condition: only if it is remembered.", "add-pin"),
+      ],
+      done: (f) => f.flagsSet.some((flag) => f.flagsChecked.includes(flag)),
+      tryAt: () => null,
+    },
+    {
+      id: "t-dice", aim: "Let a roll of the dice decide.", teaches: "Sums and dice rolls",
+      explain: "A check can add a stat and a number, and compare it with a dice roll: \"Nerve + 5 is less than 1d12 − 1\". The dice are rolled again every time it is checked, so the same choice can go either way.",
+      unlocks: ["dice"], uses: ["actions", "conditions", "card:stat"],
+      steps: [
+        step("Open a place with a \"Player can\" action (or add one with + Pin), then tap \"+ only if…\" and choose \"Compare stats, sums or dice rolls\".", "add-pin"),
+        step("On the left, choose a stat, tap ± beside it and add a number: Nerve + 5.", "add-term"),
+        step("On the right, tap ±, choose \"Change it to a dice roll\" and make it 1 d 12. Tap ± again, add a number, set its sign to −, and choose \"is less than\".", "add-term"),
+      ],
+      done: (f) => f.rolls.length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.rolls)),
+    },
+  ];
+
+  const ALL = [...CHAPTER, ...TEACHING];
+
+  /* Which steps the files show as done (a step is done when a later one is), and the next one to do. */
+  const progress = (quest, facts) => {
+    const own = (quest?.steps ?? []).map((s) => Boolean(s.done?.(facts)));
+    const done = own.map((_, i) => own.slice(i).some(Boolean));
+    if (quest?.done?.(facts)) done.fill(true);
+    const next = done.indexOf(false);
+    return { done, next: next < 0 ? null : next };
+  };
+  const get = (id) => ALL.find((quest) => quest.id === id) ?? null;
+
+  /* The first chapter quest neither done nor skipped; null once the chapter is complete. */
+  const current = (facts, profile) => CHAPTER.find((quest) => !quest.done(facts) && !profile.skipped.includes(quest.id)) ?? null;
+  const chapterComplete = (facts, profile) => current(facts, profile) === null;
+
+  /* Suggestions after the chapter: health gaps first, then things not used yet, then tools still locked (≤ 3). */
+  const suggest = (facts, profile, hidden = new Map(), nameOf = (key) => key) => {
+    const out = [];
+    const gap = (id, aim, teaches, done, fingerprint, tryKey) => out.push({
+      id, aim, teaches, explain: "", unlocks: [], uses: [], steps: [], done, fingerprint, tryAt: ({ path }) => path(tryKey),
+    });
+    for (const key of facts.unreachable) gap(`s-unreachable-${key}`, `${nameOf(key)} cannot be reached: lead a path to it.`, "Paths", (f) => !f.unreachable.includes(key), JSON.stringify(facts.unreachable), key);
+    for (const key of facts.deadEnds) gap(`s-dead-end-${key}`, `There is no way onward from ${nameOf(key)}: pin a path out, or an ending.`, "Paths", (f) => !f.deadEnds.includes(key), JSON.stringify(facts.deadEnds), key);
+    if (facts.places.length && !facts.reachableEndings.length) gap("s-no-ending", "The story has no ending the player can reach: give it one.", "Endings", (f) => f.reachableEndings.length > 0, String(facts.endings.length), null);
+    for (const key of facts.statsNever) gap(`s-stat-never-${key}`, `Nothing ever changes ${nameOf(key)}: make something cost it or add to it.`, "Changing stats", (f) => !f.statsNever.includes(key), JSON.stringify(facts.statsNever), key);
+    for (const key of facts.itemsNever) gap(`s-item-never-${key}`, `Nobody gives ${nameOf(key)}: make something give it.`, "Giving and taking", (f) => !f.itemsNever.includes(key), JSON.stringify(facts.itemsNever), key);
+    for (const key of facts.loreNever) gap(`s-lore-never-${key}`, `Nothing teaches ${nameOf(key)}: make something teach it.`, "Lore", (f) => !f.loreNever.includes(key), JSON.stringify(facts.loreNever), key);
+    const open = Editor.workshop.tools.unlocked(profile);
+    for (const quest of TEACHING) if (quest.unlocks.some((id) => !open.has(id)) && !quest.done(facts)) out.push({ ...quest, fingerprint: "locked" });
+    return out.filter((quest) => hidden.get(quest.id) !== quest.fingerprint && !quest.done(facts)).slice(0, 3);
+  };
+
+  /* Quests (chapter and teaching, plus the suggestions given) done now that the profile has not recorded yet.
+     The profile keeps them for good: undoing the change later does not take back the rank or the tools. */
+  const newlyDone = (facts, profile, suggestions = []) => [...ALL, ...suggestions]
+    .filter((quest) => !profile.questsDone.includes(quest.id) && quest.done(facts)).map((quest) => quest.id);
+  /* What recording them changes in the profile: their ids, and the tools they teach. */
+  const record = (profile, ids, suggestions = []) => {
+    for (const id of ids) {
+      if (!profile.questsDone.includes(id)) profile.questsDone.push(id);
+      const quest = get(id) ?? suggestions.find((s) => s.id === id);
+      for (const tool of quest?.unlocks ?? []) if (!profile.unlocked.includes(tool)) profile.unlocked.push(tool);
+    }
+    return profile;
+  };
+  /* Skip, I know this: the quest is passed over and its tools are unlocked. */
+  const skip = (profile, id) => {
+    if (!profile.skipped.includes(id)) profile.skipped.push(id);
+    for (const tool of get(id)?.unlocks ?? []) if (!profile.unlocked.includes(tool)) profile.unlocked.push(tool);
+    return profile;
+  };
+
+  Editor.workshop = Editor.workshop ?? {};
+  Editor.workshop.quests = { chapter: CHAPTER, teaching: TEACHING, get, current, chapterComplete, suggest, newlyDone, record, skip, progress };
+})();

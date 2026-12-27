@@ -1,12 +1,15 @@
 <!--
 Sync Impact Report
-- Version change: 1.1.0 → 1.2.0 (MINOR: a bounded exception added to an existing principle; the
-  principle itself is kept, so this is expanded guidance rather than a redefinition)
+- Version change: 1.3.0 → 1.3.1 (PATCH: the author-profile list names the quests done or skipped,
+  which the writer's rank is counted from. They are ids only, so it is a clarification within the
+  existing exception. Earlier, 1.2.0 → 1.3.0 (MINOR) added the author-profile exception itself)
 - Modified principles:
-  - V. Files Are the Source of Truth: added "Unfinished elements (drafts)" exception
+  - V. Files Are the Source of Truth: added "Author profile" exception; stated that anything about a
+    game (quests, health, badges' conditions) is derived from its files, never stored per game
 - Modified sections:
-  - Development Workflow and Quality Gates: reviews also confirm drafts stay out of saves,
-    checks and play
+  - Technical Constraints → Storage: the author profile joins player saves and unlocks in the browser
+  - Development Workflow and Quality Gates → Reviews: also confirm the author profile holds no game
+    content and stays out of saves, ZIPs, checks and play
 - Added sections: none
 - Removed sections: none
 - Templates checked:
@@ -14,9 +17,9 @@ Sync Impact Report
   - .specify/templates/spec-template.md: ✅ no conflict
   - .specify/templates/tasks-template.md: ✅ no conflict
 - Deferred TODOs: none
-- Effect on open work: specs/002-sharp-quick-editor/plan.md no longer needs its Principle V entry in
-  Complexity Tracking; drafts as planned (research R5) are within the new exception.
-- Known gaps (unchanged from 1.1.0): the editor layout is desktop-first; the player has not been
+- Effect on open work: specs/004-workshop-mode no longer depends on a pending amendment; its
+  author profile (FR-018) is within the new exception.
+- Known gaps (unchanged from 1.2.0): the editor layout is desktop-first; the player has not been
   checked at phone width; start.bat serves on 127.0.0.1 only.
 -->
 
@@ -130,6 +133,18 @@ The game's text files are the only persistent state of a game. Every tool MUST r
   the problems list, the index of references or play test. It MUST be removed once it is finished
   (at which point it becomes a file like any other) or discarded. Finished documents live only in
   the files.
+- **Author profile** is the other exception. The editor MAY keep, per browser, one profile per
+  author shared by all games. It holds only:
+  - the tools the author has unlocked;
+  - the quests the author has completed or skipped (their ids only);
+  - the badges earned, each with the game's title and the date first earned;
+  - the editor mode used last, and the choice between board and stack view.
+
+  The profile MUST hold no game content. It MUST NOT be written to a game folder or included in a
+  ZIP, and MUST NOT affect play, the problems list, the index of references or what any file means.
+  Losing it MUST NOT affect any game: at most it resets what the editor offers and the badges shown.
+- Anything about a particular game (whether a quest is done, how healthy the game is, whether a
+  badge's condition is met) MUST be derived from its files each time, never stored per game.
 - The game file format is a public contract with authors. Breaking it requires:
   - a MAJOR change note in GUIDE.md, and
   - a migration path, or the editor reporting the old form in plain words.
@@ -137,7 +152,8 @@ The game's text files are the only persistent state of a game. Every tool MUST r
 **Rationale**: authors may edit by hand, in the editor, or both. Trust depends on the editor
 never surprising them in their own files. Drafts are allowed because on phones reloads and app
 switches are common and Principle II forbids losing work; keeping them out of the folder means the
-game never sees a half-built element.
+game never sees a half-built element. The author profile is allowed because unlocks and badges are about the
+author, not a game; keeping it free of game content means no game ever depends on it.
 
 ## Technical Constraints
 
@@ -149,7 +165,7 @@ game never sees a half-built element.
 - **Browser features**: writing back to a folder may use browser features available only in
   Chrome and Edge. Every other browser MUST get a working fallback (ZIP download), which is also
   the path on phones.
-- **Storage**: player saves and unlocks stay in the browser. No network calls, accounts or
+- **Storage**: player saves and unlocks, editor drafts and the author profile stay in the browser. No network calls, accounts or
   telemetry.
 - **Performance**: the editor MUST stay responsive with games of at least 200 documents.
   Switching views and updating the problems list MUST feel immediate.
@@ -172,7 +188,8 @@ game never sees a half-built element.
   - messages are in plain words, and the phone layout works before the desktop one (Principle II);
   - nothing is duplicated from the engine (Principle III);
   - tests were added (Principle IV);
-  - no file is rewritten unnecessarily, and drafts stay out of saves, checks and play (Principle V).
+  - no file is rewritten unnecessarily, drafts stay out of saves, checks and play, and the author
+    profile holds no game content and stays out of saves, ZIPs, checks and play (Principle V).
 
 ## Governance
 
@@ -189,4 +206,4 @@ conflicts with a plan, task or habit, the constitution wins until it is amended.
   Known gaps between the codebase and this constitution MUST be tracked as work items, not
   silently accepted.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-24
+**Version**: 1.3.1 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-27

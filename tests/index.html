@@ -16,6 +16,12 @@
   <div id="results"></div>
   <div id="sandbox" hidden></div>
 
+  <!-- A test file that cannot be read would otherwise just be missing from the count: it is reported as a failure. -->
+  <script>
+    globalThis.LOAD_ERRORS = [];
+    addEventListener("error", (event) => { if (event.filename) LOAD_ERRORS.push(`${event.message} (${event.filename.split("/").pop()}:${event.lineno})`); });
+  </script>
+
   <!-- The engine, in the same order as index.html -->
   <script src="../engine/core.js"></script>
   <script src="../engine/metadata.js"></script>
@@ -68,6 +74,21 @@
   <script src="../editor/views/actions.js"></script>
   <script src="../editor/views/map.js"></script>
   <script src="../editor/views/card.js"></script>
+  <!-- Workshop mode's logic without a page: the rest is tested through the editor in a frame -->
+  <script src="../editor/workshop/profile.js"></script>
+  <script src="../editor/workshop/tools.js"></script>
+  <script src="../editor/workshop/layout.js"></script>
+  <script src="../editor/workshop/facts.js"></script>
+  <script src="../editor/workshop/health.js"></script>
+  <script src="../editor/workshop/badges.js"></script>
+  <script src="../editor/workshop/quests.js"></script>
+  <script src="../editor/workshop/pins.js"></script>
+  <script src="../editor/workshop/pins/game.js"></script>
+  <script src="../editor/workshop/pins/paths.js"></script>
+  <script src="../editor/workshop/pins/actions.js"></script>
+  <script src="../editor/workshop/pins/locks.js"></script>
+  <script src="../editor/workshop/pins/items.js"></script>
+  <script src="../editor/workshop/pins/stats.js"></script>
 
   <!-- The runner and the suites -->
   <script src="runner.js"></script>
@@ -89,7 +110,14 @@
   <script src="layout.test.js"></script>
   <script src="history.test.js"></script>
   <script src="lines.test.js"></script>
+  <script src="profile.test.js"></script>
+  <script src="workshop-layout.test.js"></script>
+  <script src="pins.test.js"></script>
+  <script src="facts.test.js"></script>
+  <script src="workshop-ui.test.js"></script>
   <script>
+    group("Test page");
+    test("every script and test file loads", () => equal(LOAD_ERRORS, []));
     Promise.all([Fixtures.game(), Fixtures.broken()]).then(() => Tests.run()).catch((error) => {
       document.getElementById("summary").textContent = `0 passed, 1 failed (fixtures: ${error.message})`;
       globalThis.TEST_RESULT = { passed: 0, failed: 1, done: true };

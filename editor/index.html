@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>EngineHTML editor</title>
   <link rel="stylesheet" href="editor.css">
+  <link rel="stylesheet" href="workshop/workshop.css">
 </head>
 <body>
   <noscript>The editor needs JavaScript.</noscript>
@@ -27,11 +28,13 @@
       <button type="button" class="main" id="save">Save</button>
       <button type="button" id="undo" aria-label="Undo" title="Undo (Ctrl+Z)" disabled>↶</button>
       <button type="button" id="redo" class="wide-only" aria-label="Redo" title="Redo (Ctrl+Y)" disabled>↷</button>
+      <button type="button" id="to-workshop" class="wide-only" title="Workshop: the board, quests and cards">🧷 Workshop</button>
       <span class="grow"></span>
       <button type="button" id="show-problems" class="narrow-only" aria-expanded="false" aria-controls="problems-panel">⚠ <span id="problem-count">0</span></button>
       <button type="button" id="show-more" class="narrow-only" aria-expanded="false" aria-controls="more" aria-label="More">⋯</button>
       <div id="more" class="more">
         <button type="button" id="redo-more" class="narrow-only">↷ Redo</button>
+        <button type="button" id="to-workshop-more" class="narrow-only">🧷 Workshop</button>
         <button type="button" id="open">Open folder</button>
         <button type="button" id="open-zip">Open ZIP</button>
         <button type="button" id="new-game">New game</button>
@@ -71,6 +74,16 @@
       <h2 id="count"></h2>
       <ul id="problems"></ul>
     </aside>
+  </div>
+
+  <!-- Workshop mode (editor/workshop/): the game as a corkboard of cards you write on -->
+  <div id="workshop" hidden>
+    <header class="ws-top" aria-label="Workshop"></header>
+    <section class="ws-note" aria-label="Quest"></section>
+    <div class="ws-viewport" tabindex="0" aria-label="The board: drag to move, pinch or + and − to zoom, 0 to fit"><div class="board"></div></div>
+    <div class="ws-stack" hidden></div>
+    <div class="ws-sheet" hidden></div>
+    <p id="ws-say" class="ws-say" aria-live="polite"></p>
   </div>
 
   <p id="message" role="status"></p>
@@ -139,6 +152,26 @@
   <script src="views/actions.js"></script>
   <script src="views/map.js"></script>
   <script src="views/card.js"></script>
+  <script src="workshop/profile.js"></script>
+  <script src="workshop/tools.js"></script>
+  <script src="workshop/layout.js"></script>
+  <script src="workshop/facts.js"></script>
+  <script src="workshop/health.js"></script>
+  <script src="workshop/badges.js"></script>
+  <script src="workshop/quests.js"></script>
+  <script src="workshop/pins.js"></script>
+  <script src="workshop/pins/game.js"></script>
+  <script src="workshop/pins/paths.js"></script>
+  <script src="workshop/pins/actions.js"></script>
+  <script src="workshop/pins/locks.js"></script>
+  <script src="workshop/pins/items.js"></script>
+  <script src="workshop/pins/stats.js"></script>
+  <script src="workshop/picker.js"></script>
+  <script src="workshop/card.js"></script>
+  <script src="workshop/coach.js"></script>
+  <script src="workshop/celebrate.js"></script>
+  <script src="workshop/board.js"></script>
+  <script src="workshop/workshop.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

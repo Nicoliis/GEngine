@@ -13,6 +13,9 @@
     return node;
   });
 
+  /* replaceChildren would write "null" for an empty part: put only the parts there are, as h() does. */
+  Editor.fill = (node, ...children) => { node.replaceChildren(...children.flat().filter((child) => child !== null && child !== undefined && child !== false)); return node; };
+
   /* The key as the file spells it ("On-Turn"), or the given name if it is not there yet. */
   const keyOf = (map, name) => Object.keys(map).find((key) => norm(key) === norm(name)) ?? name;
   /* Empty values are removed. A new or removed key never changes the order of the others. */

@@ -1,0 +1,204 @@
+/* Workshop mode: a corkboard of index cards, phone first (360 CSS px wide, 44 px targets), widened from 1024 px.
+   Colour never carries meaning alone: every kind also has a symbol and a word, every state a word. */
+
+#workshop {
+  --cork: light-dark(#d9b98c, #3a2f26);
+  --cork-dot: light-dark(#c9a374, #2f261f);
+  --card: light-dark(#fffdf6, #2a2630);
+  --string: light-dark(#b0322f, #ff8f7a);
+  --kind-game: #c8902e; --kind-place: #3f8f5e; --kind-scene: #b0512f; --kind-item: #3b6fb6;
+  --kind-stat: #8c4fb3; --kind-lore: #8a6d2f; --kind-list: #6b7280; --kind-page: #6b7280; --kind-section: #2f7f86; --kind-pile: #6b7280;
+  height: 100dvh; display: grid; grid-template: "top" auto "note" auto "main" minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden; position: relative;
+}
+
+/* ---------- top bar ---------- */
+.ws-top { grid-area: top; display: flex; align-items: center; gap: .35rem; padding: .45rem .5rem; background: var(--panel); box-shadow: var(--shadow); z-index: 40; position: relative; }
+.ws-top > button { padding-inline: .65em; white-space: nowrap; }
+.ws-top .grow { flex: 1; }
+.ws-more { position: absolute; z-index: 30; top: calc(100% + .3rem); right: .5rem; width: min(18rem, 92vw); display: flex; flex-direction: column; gap: .4rem; padding: .7rem; background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px #0005; }
+.ws-more > button, .ws-more-group > button { width: 100%; text-align: left; }
+.ws-more { max-height: calc(100dvh - 4.5rem); overflow: auto; }
+.ws-more-title { margin: .5rem 0 0; padding-top: .5rem; border-top: 1px solid color-mix(in srgb, var(--faint) 30%, transparent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.ws-more-group { display: flex; flex-direction: column; gap: .4rem; }
+.ws-view-choice[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+
+/* ---------- the sticky note ---------- */
+#workshop.following .ws-note { max-height: 38dvh; }
+.ws-note { grid-area: note; position: relative; padding: .55rem .7rem; background: light-dark(#fff3a8, #4a4426); color: var(--ink); border-radius: 4px 4px 14px 4px; box-shadow: 0 2px 0 #0001, 0 8px 18px #0002; z-index: 4; max-height: 45dvh; overflow: auto; }
+.ws-note p { margin: .2rem 0; }
+.ws-note-head { display: flex; gap: .5rem; align-items: center; }
+.ws-note-head .ws-meter { flex: 1; }
+.ws-quest-number { font-size: .8rem; color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.ws-quest-aim { font-size: 1.05rem; font-weight: 600; }
+.ws-quest-done { font-weight: 700; }
+.ws-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
+.ws-steps { margin: .3rem 0; padding-left: 1.3rem; }
+.ws-steps li { margin: .25rem 0; }
+.ws-step { background: none; text-align: left; border-radius: 10px; padding: .3em .4em; width: 100%; }
+.ws-sample { font-size: .85rem; font-style: italic; }
+.ws-step-done .ws-step { color: var(--faint); }
+.ws-step-next .ws-step { font-weight: 700; }
+/* The step being followed, one at a time, with Back and Next. */
+.ws-current-step { margin: .35rem 0; padding: .45rem .6rem; background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 10px; }
+.ws-current-step small { color: var(--faint); font-weight: 600; }
+.ws-step-say { font-weight: 700; margin: .15rem 0 .3rem; }
+.ws-hint { font-size: .85rem; color: var(--faint); }
+.ws-why summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--faint); }
+.ws-suggestions { list-style: none; padding: 0; margin: .3rem 0; }
+.ws-suggestions li { padding: .3rem 0; border-top: 1px dashed #0002; }
+
+/* The health meter: the percentage in words, and a bar. */
+.ws-meter { position: relative; text-align: left; font-weight: 600; background: linear-gradient(90deg, color-mix(in srgb, var(--kind-place) 45%, transparent) var(--health, 0%), var(--soft) var(--health, 0%)); }
+.ws-meter.empty { font-weight: 400; font-style: italic; background: var(--soft); }
+
+/* ---------- the board ---------- */
+.ws-viewport, .ws-stack { grid-area: main; min-height: 0; }
+.ws-viewport { position: relative; overflow: hidden; touch-action: none; background-color: var(--cork); background-image: radial-gradient(var(--cork-dot) 1.2px, transparent 1.4px); background-size: 14px 14px; outline-offset: -3px; }
+.board { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.ws-strings { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.ws-string { fill: none; stroke: var(--string); stroke-width: 2.2; stroke-linecap: round; opacity: .8; }
+.ws-string.string-draw { stroke-dasharray: 6 6; }
+.ws-string.string-choices { stroke-dasharray: 2 5; }
+.ws-string.string-joined { stroke-dasharray: 10 5; }
+.ws-string.lit { stroke-width: 3.5; opacity: 1; }
+.ws-string.dim { opacity: .2; }
+.ws-strings marker path { fill: var(--string); }
+.ws-band { position: absolute; left: 28px; margin: 0; font-size: .85rem; font-weight: 600; color: light-dark(#5b4630, #d9c7b0); }
+
+.ws-card { position: absolute; width: 168px; min-height: 88px; background: var(--card); border-radius: 4px; box-shadow: 0 2px 4px #0002, 0 6px 14px #0002; border-top: 6px solid var(--kind, #888); }
+.board .ws-card { height: 88px; }
+.ws-card::before { content: ""; position: absolute; top: -10px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--string); box-shadow: 0 1px 2px #0005; }
+.ws-card.lit { outline: 3px solid var(--accent); }
+.ws-card.dim { opacity: .55; }
+.ws-card-button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; height: 100%; min-height: 82px; padding: .35rem .55rem; background: none; border-radius: 0 0 4px 4px; text-align: left; overflow: hidden; gap: .05rem; }
+.ws-card-button:hover { background: color-mix(in srgb, var(--kind, #888) 8%, transparent); }
+.ws-card-kind { font-size: .68rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
+.ws-card-title { font-size: .95rem; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ws-card-excerpt { font-size: .74rem; line-height: 1.25; color: var(--faint); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ws-marks { position: absolute; right: -6px; top: -14px; display: flex; gap: .2rem; }
+.ws-mark { font-size: .7rem; padding: .1em .5em; border-radius: 99px; background: var(--accent); color: var(--panel); font-weight: 600; min-height: 0; }
+.ws-mark.bad { background: var(--warn); }
+button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
+.ws-too-small .ws-card-button { cursor: zoom-in; }
+.ws-coached { outline: 3px dashed var(--accent) !important; outline-offset: 3px; animation: ws-pulse 1.4s ease-in-out infinite; }
+@keyframes ws-pulse { 50% { outline-color: transparent; } }
+
+.kind-game { --kind: var(--kind-game); } .kind-place { --kind: var(--kind-place); } .kind-scene { --kind: var(--kind-scene); }
+.kind-item { --kind: var(--kind-item); } .kind-stat { --kind: var(--kind-stat); } .kind-lore { --kind: var(--kind-lore); }
+.kind-list { --kind: var(--kind-list); } .kind-page { --kind: var(--kind-page); } .kind-section { --kind: var(--kind-section); } .kind-pile { --kind: var(--kind-pile); }
+
+.ws-zoom { position: absolute; right: .5rem; bottom: .5rem; display: flex; gap: .3rem; z-index: 3; }
+.ws-zoom button { background: var(--panel); box-shadow: var(--shadow); }
+
+/* ---------- the stack ---------- */
+.ws-stack { overflow: auto; padding: .6rem .6rem 4rem; background: var(--cork); }
+.ws-stack-group h2 { margin: .8rem 0 .5rem; color: light-dark(#4a3826, #e6d6c2); }
+.ws-stack-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; }
+.ws-stack .ws-card { position: relative; width: 100%; }
+.ws-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+.ws-chip { font-size: .85rem; background: var(--panel); }
+
+/* ---------- sheets: full screen on a phone, a side sheet from 1024 px ---------- */
+/* Sheets open in the lower part, under the top bar and the quest, which stay in view; they scroll on their own. */
+.ws-sheet { grid-area: main; position: relative; z-index: 20; min-height: 0; background: var(--panel); overflow: auto; padding: .7rem .8rem 3rem; box-shadow: 0 -4px 30px #0004; }
+.ws-sheet-head { display: flex; align-items: center; gap: .5rem; justify-content: space-between; }
+.ws-sheet-head h2 { margin: .3rem 0; }
+.ws-card-face { border-top: 8px solid var(--kind, #888); padding-top: .4rem; }
+.ws-card-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.ws-kind { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); font-weight: 600; }
+.ws-name { font-size: 1.35rem; font-weight: 700; margin: .5rem 0 .3rem; background: none; border-bottom: 2px dashed color-mix(in srgb, var(--faint) 40%, transparent); border-radius: 0; padding-inline: .1rem; }
+.ws-text { background: repeating-linear-gradient(transparent 0 1.5rem, color-mix(in srgb, var(--accent) 14%, transparent) 1.5rem calc(1.5rem + 1px)); line-height: 1.5rem; border-radius: 6px; min-height: 96px; }
+.ws-pins { display: grid; gap: .6rem; margin: .8rem 0 .5rem; }
+.ws-pin { display: flex; gap: .4rem; align-items: flex-start; padding: .5rem .6rem; background: var(--soft); border-radius: 12px; border-left: 4px solid var(--kind, var(--accent)); }
+.ws-pin-text { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
+.ws-pin.advanced { border-left-color: var(--faint); background: color-mix(in srgb, var(--faint) 10%, var(--soft)); align-items: center; flex-wrap: wrap; }
+.ws-pin.advanced .ws-pin-text { flex-basis: 12rem; }
+.ws-word { font-weight: 600; }
+.ws-new-to-you { flex: 0 0 auto; }
+.ws-explain { flex: 1 1 100%; }
+.ws-note-text { color: var(--faint); }
+.ws-blank { background: var(--panel); border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ws-blank.empty { color: var(--faint); font-weight: 400; font-style: italic; }
+.ws-blank-text { flex: 1 1 12rem; }
+.ws-blank-number { width: 2rem !important; flex: 0 0 auto; }
+.ws-choice-group { display: inline-flex; flex-wrap: wrap; gap: .25rem; }
+.ws-seg[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+.ws-results, .ws-condition { flex: 1 1 100%; width: 100%; }
+.ws-lines, .ws-checks { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .35rem; }
+.ws-line, .ws-check { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .3rem .4rem; background: var(--panel); border-radius: 10px; }
+.ws-line.unfinished, .ws-check.unfinished { outline: 2px dashed color-mix(in srgb, var(--warn) 50%, transparent); }
+.ws-and { font-style: italic; color: var(--faint); }
+.ws-op { flex: 0 1 auto; }
+.ws-amount { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; max-width: 100%; }
+.ws-dice { display: inline-flex; align-items: center; gap: .2rem; }
+.ws-sign { min-width: 44px; font-weight: 700; }
+.ws-add-term { background: none; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
+.ws-amount + .ws-menu, .ws-check > .ws-menu { flex: 1 1 100%; }
+.ws-x { margin-left: auto; background: none; color: var(--faint); }
+.ws-add, .ws-add-pin { background: none; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+.ws-add-pin { width: 100%; font-weight: 600; }
+.ws-menu { display: grid; gap: .3rem; margin: .4rem 0; padding: .5rem; background: var(--panel); border-radius: 14px; box-shadow: 0 10px 30px #0003; width: 100%; }
+.ws-menu button { display: flex; flex-direction: column; align-items: flex-start; text-align: left; border-radius: 12px; }
+.ws-menu small { color: var(--faint); }
+.ws-tip { margin: .8rem 0; padding: .4rem .7rem; background: var(--soft); border-radius: 12px; }
+.ws-tip summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.ws-card-menu { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1rem; }
+
+.ws-kinds { display: grid; gap: .5rem; }
+.ws-kind-choice { display: grid; grid-template-columns: 2rem 1fr; text-align: left; border-radius: 14px; border-left: 6px solid var(--kind, var(--faint)); padding: .5rem .7rem; }
+.ws-kind-choice strong { grid-column: 2; }
+.ws-kind-choice small { grid-column: 2; color: var(--faint); }
+.ws-kind-choice > span { grid-row: span 2; font-size: 1.3rem; }
+.ws-new-card-form { display: grid; gap: .6rem; }
+.ws-tools, .ws-badges, .ws-health { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.ws-tools li, .ws-health li { padding: .6rem .7rem; background: var(--soft); border-radius: 12px; }
+.ws-tools p, .ws-health p { margin: .2rem 0; }
+.ws-badges li { display: flex; gap: .5rem; align-items: baseline; padding: .5rem .7rem; border-radius: 12px; background: var(--soft); }
+.ws-badges li.outline { background: none; border: 2px dashed color-mix(in srgb, var(--faint) 40%, transparent); }
+.ws-ladders p { margin: .2rem 0; }
+.ws-steps { list-style: none; padding: 0; margin: .3rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem; }
+.ws-steps li { padding: .1rem .45rem; border-radius: 999px; font-size: .8rem; background: none; border: 1px solid color-mix(in srgb, var(--faint) 50%, transparent); color: var(--faint); }
+.ws-steps li.earned { background: var(--accent); border-color: var(--accent); color: var(--panel); font-weight: 600; }
+.ws-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ws-rank { font-size: 1.2rem; font-weight: 700; }
+
+/* ---------- the picker ---------- */
+/* The picker also opens in the lower part, over the card, from the bottom; it scrolls on its own. */
+.ws-picker[open] { grid-area: main; position: relative; z-index: 25; align-self: end; display: block; width: 100%; max-width: none; max-height: 100%; overflow: auto; margin: 0; border: 0; border-radius: 20px 20px 0 0; padding: .8rem; background: var(--panel); color: var(--ink); box-shadow: 0 -10px 50px #0006; }
+.ws-choices { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
+.ws-choice-row { display: flex; gap: .4rem; }
+.ws-choice { flex: 1; text-align: left; font-weight: 600; border-radius: 12px; }
+.ws-uses-toggle { font-size: .8rem; color: var(--faint); }
+.ws-uses { margin: .2rem 0 .3rem 1rem; padding-left: 1rem; color: var(--faint); font-size: .85rem; }
+.ws-new { display: flex; gap: .4rem; margin-top: .4rem; }
+.ws-new-toggle { width: 100%; margin-top: .4rem; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: none; }
+.ws-empty { color: var(--faint); }
+
+/* ---------- celebrations ---------- */
+.ws-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ws-stamp { position: absolute; right: .8rem; top: .4rem; z-index: 6; font-weight: 800; font-size: 1.1rem; color: var(--warn); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 3px solid var(--warn); border-radius: 10px; padding: .1em .6em; rotate: -8deg; animation: ws-stamp .6s cubic-bezier(.2, 1.6, .4, 1); transition: transform .4s ease-in, opacity .4s; }
+.ws-stamp.leaving { opacity: 0; }
+.ws-stamp.still { animation: none; transition: none; }
+@keyframes ws-stamp { from { scale: 2.2; opacity: 0; } to { scale: 1; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .ws-stamp, .ws-coached { animation: none; transition: none; }
+}
+
+/* ---------- from 1024 px: the board fills the window, the note floats, a card opens beside the board ---------- */
+@media (min-width: 1024px) {
+  #workshop { grid-template: "top" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
+  .ws-note { grid-area: main; align-self: start; justify-self: start; width: 23rem; margin: .8rem; max-height: calc(100% - 1.6rem); }
+  .ws-note-toggle { display: none; }
+  .ws-sheet { justify-self: end; width: 420px; }
+  .ws-picker[open] { justify-self: end; width: 420px; }
+  /* Following a quest: the quest is its own row, not floating over the board. */
+  #workshop.following { grid-template: "top" auto "note" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
+  #workshop.following .ws-note { grid-area: note; justify-self: stretch; width: auto; margin: .4rem .5rem 0; max-height: 34dvh; }
+  .ws-stack { padding: 1rem 1rem 4rem 25rem; }
+  .ws-stack-group { max-width: 40rem; }
+}
+@media (max-width: 1023.98px) {
+  .ws-top { gap: .25rem; padding: .4rem; }
+  .ws-top > button { padding-inline: .5em; }
+}
