@@ -24,7 +24,7 @@
   const LADDERS = [
     { id: "places", name: "Map maker", what: "reachable places", hint: (n) => `Let the player reach ${n} places.`, count: (f) => f.reachable.length, at: BIG },
     { id: "actions", name: "Many hands", what: "actions", hint: (n) => `Give the player ${n} things to do.`, count: (f) => f.actionCount ?? 0, at: BIG },
-    { id: "lore", name: "Loremaster", what: "pieces of lore", hint: (n) => `Write ${n} lore entries.`, count: (f) => f.lore.length, at: BIG },
+    { id: "lore", name: "Chronicler", what: "pieces of lore", hint: (n) => `Write ${n} lore entries.`, count: (f) => f.lore.length, at: BIG },
     { id: "paths", name: "String puller", what: "paths between places", hint: (n) => `Join places with ${n} paths.`, count: (f) => f.paths, at: BIG },
     { id: "decisions", name: "Forking paths", what: "branching decisions", hint: (n) => `Make ${n} things happen only if, otherwise something else.`, count: (f) => f.decisionCount ?? 0, at: MID },
     { id: "items", name: "Collector", what: "items", hint: (n) => `Make ${n} items.`, count: (f) => f.items.length, at: MID },
