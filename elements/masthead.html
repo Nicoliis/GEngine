@@ -1,25 +1,51 @@
-<!-- MASTHEAD: strip at the top while playing. -->
+<!-- MASTHEAD: strip at the top while playing. Author view, a new run and closing the game sit behind ⋯, so the
+     strip is only the game's title and one button. -->
 <style>
-  & { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem max(1rem, (100% - 72.5rem) / 2); background: var(--panel); border-bottom: 1px solid var(--line); }
-  .title { flex: 1 1 8rem; font-weight: 700; }
+  & { display: flex; align-items: center; gap: .5rem; padding: .5rem max(1rem, (100% - 72.5rem) / 2); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .title { flex: 1 1 8rem; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .more { position: relative; flex: none; }
+  .more > summary { list-style: none; display: grid; place-items: center; min-width: 44px; padding: 0 .6rem; font-size: 1.25rem; line-height: 1;
+    background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; transition: background-color .12s, border-color .12s; }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary:hover, .more[open] > summary { border-color: var(--accent); background: var(--tint); }
+  .more > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .menu { position: absolute; right: 0; top: calc(100% + .35rem); z-index: 30; display: grid; gap: .35rem; min-width: 12rem; padding: .5rem;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius, 12px); box-shadow: 0 12px 40px #0006; }
+  /*.menu button { min-height: 44px; padding: .4em .8em; }*/
   [aria-pressed="true"] { background: var(--tint); border-color: var(--accent); }
 </style>
 
 <template>
   <span class="title">${session.library.title}</span>
-  <button type="button" class="small" data-do="author" aria-pressed="${session.author ? "true" : "false"}">Author view</button>
-  <button type="button" class="small" data-do="new">${label("new-run")}</button>
-  <button type="button" class="small" data-do="close">${label("leave")}</button>
+  <details class="more">
+    <summary aria-label="${label("menu")}" title="${label("menu")}">⋯</summary>
+    <div class="menu">
+      <button type="button" data-do="author" aria-pressed="${session.author ? "true" : "false"}">Author view</button>
+      <button type="button" data-do="new">${label("new-run")}</button>
+      <button type="button" data-do="close">${label("leave")}</button>
+    </div>
+  </details>
 </template>
 
 <script>
+  /* The menu closes after a choice, on a tap outside it, and with Escape (focus goes back to ⋯). */
+  const shut = (target) => { const menu = target.closest("details"); if (menu) menu.open = false; };
+  addEventListener("click", (event) => {
+    for (const menu of document.querySelectorAll('[data-element="masthead"] details[open]')) if (!menu.contains(event.target)) menu.open = false;
+  });
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    for (const menu of document.querySelectorAll('[data-element="masthead"] details[open]')) { menu.open = false; menu.querySelector("summary").focus(); }
+  });
+
   element({
     events: {
-      "click [data-do=author]": () => Engine.do.toggleAuthor(),
-      "click [data-do=new]": () => {
+      "click [data-do=author]": (event, target) => { shut(target); Engine.do.toggleAuthor(); },
+      "click [data-do=new]": (event, target) => {
+        shut(target);
         if (Engine.session.run.state.ended || confirm("Abandon this run and start another?")) Engine.do.newRun();
       },
-      "click [data-do=close]": () => Engine.do.closeGame(),
+      "click [data-do=close]": (event, target) => { shut(target); Engine.do.closeGame(); },
     },
   });
 </script>

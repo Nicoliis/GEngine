@@ -4,7 +4,7 @@
 
   /* Words of the interface. A game replaces any of them with "labels:" in game.md. */
   const LABELS = {
-    "begin": "Begin", "continue": "Continue", "new-run": "New run", "leave": "Close game",
+    "begin": "Begin", "continue": "Continue", "new-run": "New run", "leave": "Close game", "menu": "Menu",
     "stats": "Condition", "inventory": "Carried", "empty-inventory": "Nothing yet.", "tools": "Tools", "consumables": "Consumables",
     "use": "Use", "read": "Read", "back": "Back", "journal": "Journal", "chronicle": "What happened",
     "exits": "Ways onward", "visited": "visited", "inaccessible": "You cannot go there.", "the-end": "The end", "unlocked": "Unlocked",
@@ -34,7 +34,8 @@
     if (session.run?.state.begun) store.set(slot("run"), session.run.state);
     if (session.library) store.set(slot("profile"), session.profile);
     UI.render();
-    if (place() !== before) scrollTo(0, 0);
+    /* Somewhere new (a place, a scene, a page, the ending): the page and its scrolling parts start at the top. */
+    if (place() !== before) { scrollTo(0, 0); dispatchEvent(new Event("engine:moved")); }
   };
 
   const open = async (files) => {

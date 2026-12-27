@@ -33,7 +33,7 @@
   hr::before { content: "· · ·"; }
 
   button, input { font: inherit; color: inherit; }
-  button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: .45em .9em; cursor: pointer; text-align: left; transition: background-color .12s, border-color .12s; }
+  button { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-align: left; transition: background-color .12s, border-color .12s; }
   button:hover:not(:disabled) { border-color: var(--accent); background: var(--tint); }
   button:disabled { cursor: default; color: var(--faint); background: none; border-style: dashed; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -48,7 +48,7 @@
   .label { font: 700 .72rem/1.3 var(--label); letter-spacing: .09em; text-transform: uppercase; color: var(--faint); margin: 0 0 .6rem; }
 
   /* A numbered option: used by choices, actions and exits. The number is the key to press. */
-  .option { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; width: 100%; padding: .55em .7em; line-height: 1.4; }
+  .option { display: grid; grid-template-columns: auto 1fr; gap: .7rem; align-items: start; width: 100%; line-height: 1.4; }
   .option .number { display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; background: var(--panel); font-size: .75rem; color: var(--faint); font-variant-numeric: tabular-nums; }
   .option:hover:not(:disabled) .number { border-color: var(--accent); color: var(--accent); }
   .option .reason { display: block; font-size: .875rem; color: var(--faint); }

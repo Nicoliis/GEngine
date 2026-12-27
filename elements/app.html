@@ -28,7 +28,7 @@
 
   /* A region that scrolls on its own, and says so when there is more */
   .scroller { position: relative; display: flex; flex-direction: column; min-height: 0; }
-  [data-scroll] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.1rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent; }
+  [data-scroll] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem .6rem; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--accent) 55%, transparent) transparent; }
   .scroller::before, .scroller::after { content: ""; position: absolute; left: 0; right: .75rem; height: 2.75rem; pointer-events: none; opacity: 0; transition: opacity .15s; }
   .scroller::before { top: 0; background: linear-gradient(var(--panel), transparent); }
   .scroller::after { bottom: 0; background: linear-gradient(transparent, var(--panel) 85%); }
@@ -39,7 +39,7 @@
   .more-below > .cue.down, .more-above > .cue.up { display: block; }
 
   .reading { flex: 1 1 0; }
-  .reading [data-scroll] { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }
+  /*.reading [data-scroll] { padding: 1.5rem clamp(1rem, 4vw, 2.5rem); }*/
   .reading [data-scroll] > * { max-width: 46rem; margin-inline: auto; }
   .dock { flex: 0 1 auto; max-height: 45%; border-top: 1px solid var(--line); }
   .dock [data-scroll] { padding-block: .75rem; display: grid; gap: .75rem; align-content: start; }
@@ -211,6 +211,9 @@
     queued = true;
     requestAnimationFrame(() => { queued = false; markScrollers(); markNews(); });
   };
+  /* Somewhere new: what is read and what can be done start from the top, wherever the last place was scrolled to */
+  const toTop = () => { for (const box of document.querySelectorAll(".reading [data-scroll], .dock [data-scroll]")) box.scrollTo(0, 0); later(); };
+  addEventListener("engine:moved", () => { toTop(); requestAnimationFrame(toTop); });
   addEventListener("resize", later);
   document.addEventListener("scroll", later, true);
   document.addEventListener("toggle", later, true); /* the problems list opening or closing */

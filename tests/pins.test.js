@@ -48,7 +48,7 @@
     const clearing = docs.get("woods/clearing.md");
     const before = JSON.stringify(clearing.meta.actions[0]);
     const instances = pins.of(clearing, "place", {});
-    assert(instances.some((i) => i.advanced && i.key === "actions" && i.index === 0), "the branch is Advanced");
+    assert(instances.some((i) => i.advanced && i.key === "actions" && i.index === 0), "the branch inside a branch is Advanced");
     const market = docs.get("places/market.md");
     const shown = pins.of(market, "place", {});
     assert(shown.some((i) => i.advanced && i.index === 2), "\"Go home\" (a name decided during play) is Advanced");
@@ -111,7 +111,7 @@
     const simple = (text) => pins.isSimple(Editor.condition.read(text));
     assert(simple("has(lantern) and coin >= 2 and flag(met) and knows(the-gate) and visited(road)"), "an and of simple checks");
     assert(simple("not flag(met)"), "a check that is not true");
-    assert(!simple("has(pass) or knows(the-gate)"), "or");
+    assert(simple("has(pass) or knows(the-gate)"), "or, one join for every check");
     assert(!simple("not (has(pass) and coin > 1)"), "a group that is not true");
     assert(!simple("min(coin, 3) > 1"), "a function");
     assert(!simple("at(market)"), "a check pins do not offer");
@@ -127,6 +127,8 @@
     equal(termsOf(check.right).map(({ sign, v }) => [sign, v.t, v.sides ?? v.value]), [[1, "dice", 12], [-1, "number", 1]]);
     equal(termsOf(Editor.condition.read("a - (nerve + 2) > 1").items[0].left), null, "a remembered word is not offered");
     assert(!pins.isSimple(Editor.condition.read("nerve * 2 > 3")), "times is not a sum");
+    for (const join of ["or", "xor", "nand", "nor"]) assert(pins.isSimple(Editor.condition.read(`has(bread) ${join} flag(met)`)), `${join} is a pin`);
+    assert(!pins.isSimple(Editor.condition.read("has(bread) and flag(a) or flag(b)")), "mixed joins stay Advanced");
     assert(!pins.isSimple(Editor.condition.read("count(bread) > 1")), "count() is not offered");
     const built = { t: "check", kind: "compare", not: false, op: "<",
       left: sideOf([{ sign: 1, v: { t: "stat", name: "nerve" } }, { sign: 1, v: { t: "number", value: 5 } }]),
@@ -134,6 +136,20 @@
     equal(Editor.condition.write({ t: "group", join: "and", not: false, items: [built] }), "nerve + 5 < 1d12 - 1");
     equal(sideOf([{ sign: 1, v: { t: "stat", name: "" } }]).t, "terms", "an unfinished side stays on the card");
     equal(sideOf([{ sign: 1, v: { t: "dice", count: 2, sides: 6 } }]), { t: "dice", count: 2, sides: 6 }, "one term is itself");
+  });
+
+  test("a branch result (\"only if … then … otherwise\") is a line on a card, and is written back as it was", async () => {
+    await load();
+    const { readResults, writeResults } = pins.helpers;
+    const value = [{ stats: { coin: -1 } }, { if: "nerve + 5 < 1d12 - 1", then: [{ gain: "bread" }, { return: true }], else: [{ say: "No luck." }] }];
+    const lines = readResults(value);
+    equal(lines.map((l) => l.word), ["take away", "if"]);
+    equal(lines[1].then.map((l) => l.word), ["give", "leave"]);
+    equal(writeResults(lines, value), value, "unchanged lines keep the value");
+    lines[1].else = [...lines[1].else, { word: "add", stat: "nerve", amount: 1 }];
+    equal(writeResults(lines, value)[1].else, [{ say: "No luck." }, { stats: { nerve: 1 } }]);
+    equal(readResults([{ if: "nerve * 2 > 3", then: [{ say: "x" }] }]), null, "a condition a card cannot show stays Advanced");
+    equal(readResults([{ if: "nerve > 1", then: [{ if: "has(bread)", then: [{ say: "x" }] }] }]), null, "a branch inside a branch stays Advanced");
   });
 
   test("the gate's secret: hidden: not knows(the-gate) reads as \"Hidden until you know The gate\"", async () => {

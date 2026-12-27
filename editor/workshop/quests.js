@@ -1,4 +1,4 @@
-/* Quests: the first chapter (the tutorial: it builds the author's own game), four teaching quests for the tools
+/* Quests: the first chapter (the tutorial: it builds the author's own game), five teaching quests for the tools
    that come after it, and suggestions worked out from what the game lacks (spec US3, US7; research R10).
    A quest is data. It is done exactly when the game's files do what it asks, whichever editor made them so, so it
    is never stored per game; the author profile only remembers that it was done or skipped once (for the rank).
@@ -133,20 +133,32 @@
       explain: "A flag remembers that something happened in this run. Conditions can check it later: \"only if the watchman was bribed\".",
       unlocks: ["flags"], uses: ["actions", "conditions"],
       steps: [
-        step("In a \"Player can\" action, add the result \"remember\" and name what happened.", "add-pin", "bribed-watchman"),
+        step("In a \"Player can\" action, add the result \"± A flag\" (Remember) and name what happened.", "add-pin", "bribed-watchman"),
         step("Somewhere else, use it in a condition: only if it is remembered.", "add-pin"),
       ],
       done: (f) => f.flagsSet.some((flag) => f.flagsChecked.includes(flag)),
       tryAt: () => null,
     },
     {
-      id: "t-dice", aim: "Let a roll of the dice decide.", teaches: "Sums and dice rolls",
-      explain: "A check can add a stat and a number, and compare it with a dice roll: \"Nerve + 5 is less than 1d12 − 1\". The dice are rolled again every time it is checked, so the same choice can go either way.",
-      unlocks: ["dice"], uses: ["actions", "conditions", "card:stat"],
+      id: "t-branch", aim: "Make an outcome depend on something.", teaches: "Only if… otherwise",
+      explain: "A result can go two ways: \"Only if the player carries the lamp, then … otherwise …\". It is checked once, when the player does the action. Results you have already written can be moved into it with ☰.",
+      unlocks: ["branch"], uses: ["actions", "conditions"],
       steps: [
-        step("Open a place with a \"Player can\" action (or add one with + Pin), then tap \"+ only if…\" and choose \"Compare stats, sums or dice rolls\".", "add-pin"),
-        step("On the left, choose a stat, tap ± beside it and add a number: Nerve + 5.", "add-term"),
-        step("On the right, tap ±, choose \"Change it to a dice roll\" and make it 1 d 12. Tap ± again, add a number, set its sign to −, and choose \"is less than\".", "add-term"),
+        step("In a \"Player can\" action, tap \"+ Add a result\" and choose \"Only if… otherwise\".", "add-result"),
+        step("Tap \"+ Choose what it needs…\" and choose what it checks: an item carried, a stat, something remembered…", "add-check"),
+        step("Add a result under \"then:\" and another under \"otherwise:\", or move results already written into them with ☰.", "add-result"),
+      ],
+      done: (f) => (f.decisionCount ?? 0) >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.branches)),
+    },
+    {
+      id: "t-dice", aim: "Let a roll of the dice decide.", teaches: "Sums and dice rolls",
+      explain: "A result can depend on a roll: \"Only if Nerve + 5 is less than 1d12 − 1, then … otherwise …\". The dice are rolled once, each time the player does it, so the same action can go either way. (Dice cannot go in an action's own \"only if\": that is read every time the screen is drawn.)",
+      unlocks: ["dice"], uses: ["actions", "conditions", "branch", "card:stat"],
+      steps: [
+        step("In a \"Player can\" action, tap \"+ Add a result\" and choose \"Only if… otherwise\".", "add-result"),
+        step("Tap \"+ Choose what it needs…\", choose \"Compare stats, sums or dice rolls\", pick a stat and use ± to add a number: Nerve + 5. On the right, tap ± and change it to a dice roll, 1 d 12, then add a number with the sign −.", "add-term"),
+        step("Add a result under \"then:\" and another under \"otherwise:\": what happens when the roll goes each way.", "add-result"),
       ],
       done: (f) => f.rolls.length >= 1,
       tryAt: ({ facts, path }) => path(firstOf(facts.rolls)),

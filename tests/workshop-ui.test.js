@@ -225,7 +225,7 @@
       const pins = [...page.doc.querySelectorAll('#workshop .ws-pin[data-coach="pin:player-can"]')];
       const draft = pins[pins.length - 1];
       draft.querySelector('[data-coach="add-result"]').click();
-      const give = [...page.doc.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith("Give"));
+      const give = [...page.doc.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith("± An item"));
       assert(give, "Give is offered once giving is unlocked");
       give.click();
       await wait();
@@ -335,21 +335,44 @@
     } finally { page.remove(); }
   });
 
-  test("with the dice tool, \"coin + 1 < 1d12 - 1\" is built by tapping on Buy bread's condition", async () => {
+  test("with the dice tool, \"coin + 1 < 1d12 - 1\" is built by tapping, in an \"Only if… otherwise\" result of Buy bread, never in its own condition", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
       const d = page.doc, app = page.win.Editor.app;
       ws(page).profile.unlockAll(ws(page).tools.all());
       ws(page).flip("places/market.md");
       await wait();
-      const check = () => d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"] .ws-check');
-      const sides = () => check().querySelectorAll(".ws-amount");
+      const pin = () => d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"]');
+      const labels = () => [...d.querySelectorAll("#workshop .ws-menu button")].map((b) => b.textContent);
       const choose = (label) => [...d.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith(label)).click();
       const type = (node, text) => { node.value = text; node.dispatchEvent(new page.win.Event("change", { bubbles: true })); };
+      const action = () => app.documents().get("places/market.md").meta.actions[0];
+
+      /* The action's own "only if" is read every time the screen is drawn: sums yes, dice no. */
+      pin().querySelector(":scope > .ws-pin-text > .ws-condition .ws-add-term").click();
+      assert(labels().includes("+ a number"), "a number can be added");
+      assert(!labels().some((l) => /dice/.test(l)), `no dice there: ${labels()}`);
+      d.querySelector("#workshop .ws-menu .ws-menu-close").click();
+
+      /* The branch result: checked once, when the action is done. */
+      pin().querySelector(':scope > .ws-pin-text > .ws-results > [data-coach="add-result"]').click();
+      choose("Only if… otherwise");
+      await wait();
+      const step = () => pin().querySelector(".ws-branch");
+      assert(step(), "a branch row");
+      step().querySelector(".ws-condition .ws-add").click();
+      choose("Compare stats, sums or dice rolls");
+      await wait();
+      const sides = () => step().querySelectorAll(".ws-amount");
+      sides()[0].querySelector(".ws-blank").click();
+      await wait();
+      const coin = [...d.querySelectorAll(".ws-picker button")].find((b) => /coin/i.test(b.textContent) && !/new/i.test(b.textContent));
+      assert(coin, "coin in the picker");
+      coin.click();
+      await wait();
       sides()[0].querySelector(".ws-add-term").click();
       choose("+ a number");
       await wait();
-      equal(app.documents().get("places/market.md").meta.actions[0].if, "coin + 1 >= 1", "left: coin + 1");
       sides()[1].querySelector(".ws-add-term").click();
       choose("Change it to a dice roll");
       await wait();
@@ -360,16 +383,242 @@
       await wait();
       sides()[1].querySelector(".ws-sign").click();
       await wait();
-      const op = check().querySelector(".ws-op");
+      const op = step().querySelector(".ws-op");
       op.value = "<";
       op.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+      await wait();
+      const [then] = step().querySelectorAll(".ws-branch-side .ws-results");
+      then.querySelector(".ws-add").click();
+      choose("Tell the player");
+      await wait();
+      type(step().querySelector(".ws-branch-side .ws-results textarea"), "The baker winks.");
       await wait(450);
-      equal(app.documents().get("places/market.md").meta.actions[0].if, "coin + 1 < 1d12 - 1");
-      assert(!d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"] .ws-pin.advanced'), "still a pin, not Advanced");
-      sides()[1].querySelector(".ws-add-term").click();
-      [...d.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent === "Remove 1").click();
+      equal(action().if, "coin >= 1", "the action's own condition is unchanged");
+      equal(action().do[2], { if: "coin + 1 < 1d12 - 1", then: [{ say: "The baker winks." }] });
+      assert(!pin().querySelector(".ws-pin.advanced"), "still a pin, not Advanced");
+      equal(d.getElementById("show-problems").textContent.trim(), "⚠ 0", "no problem: dice are rolled in a result");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("☰ moves Buy bread's results into an \"Only if… otherwise\" and out again; ± lines switch give/take and + / − / =; the pin's ✕ takes no column", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      ws(page).flip("places/market.md");
+      await wait();
+      const pin = () => d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"]');
+      const choose = (label) => [...d.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith(label)).click();
+      const action = () => app.documents().get("places/market.md").meta.actions[0];
+      const top = () => [...pin().querySelectorAll(":scope > .ws-pin-text > .ws-results > .ws-lines > .ws-line")];
+
+      assert(pin().querySelector(":scope > .ws-pin-text > .ws-pin-x"), "the pin's ✕ is in its sentence");
+      assert(!pin().querySelector(":scope > .ws-x"), "not in a column of its own");
+
+      /* The stat line: Coin − 1; switched to = it keeps its number, then back. */
+      const coinRow = top()[0];
+      equal([...coinRow.querySelectorAll(".ws-seg")].map((b) => b.getAttribute("aria-label")), ["Add", "Take away", "Set to"]);
+      equal(coinRow.querySelector('.ws-seg[aria-pressed="true"]').textContent, "−");
+      coinRow.querySelector('.ws-seg[aria-label="Set to"]').click();
       await wait(450);
-      equal(app.documents().get("places/market.md").meta.actions[0].if, "coin + 1 < 1d12", "a part removed from the ± menu");
+      equal(action().do[0], { set: { coin: 1 } }, "= keeps the number");
+      top()[0].querySelector('.ws-seg[aria-label="Take away"]').click();
+      await wait(450);
+      equal(action().do[0], { stats: { coin: -1 } });
+      /* The item line: Give, switched to Take. */
+      const breadRow = top()[1];
+      equal([...breadRow.querySelectorAll(".ws-seg")].map((b) => b.textContent), ["Give", "Take"]);
+
+      /* A branch, then both results moved into its "then" with the ☰ menu, keeping what they say. */
+      pin().querySelector(':scope > .ws-pin-text > .ws-results > [data-coach="add-result"]').click();
+      choose("Only if… otherwise");
+      await wait();
+      const branch = () => pin().querySelector(".ws-branch");
+      branch().querySelector('[data-coach="add-check"]').click();
+      choose("Carries an item");
+      await wait();
+      branch().querySelector(".ws-check .ws-blank").click();
+      await wait();
+      [...d.querySelectorAll(".ws-picker button")].find((b) => b.textContent.trim() === "Bread").click();
+      await wait(450);
+      equal(action().do[2], { if: "has(bread)" }, "the branch is saved once it checks something");
+      for (let n = 0; n < 2; n++) {
+        top()[0].querySelector(".ws-drag").click();
+        choose('Into "then"');
+        await wait(450);
+      }
+      equal(action().do, [{ if: "has(bread)", then: [{ stats: { coin: -1 } }, { gain: "bread" }] }]);
+      /* And one of them out again, below the branch. */
+      branch().querySelector('.ws-branch-side .ws-line .ws-drag').click();
+      equal([...d.querySelectorAll("#workshop .ws-menu button")].map((b) => b.textContent).slice(0, 4), ["Move down", 'To "otherwise"', "Out of the branch, above it", "Out of the branch, below it"]);
+      choose("Out of the branch, below it");
+      await wait(450);
+      equal(action().do, [{ if: "has(bread)", then: [{ gain: "bread" }] }, { stats: { coin: -1 } }]);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("dragging ☰ moves a result: Give bread dropped above Coin − 1", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      ws(page).flip("places/market.md");
+      await wait();
+      const rows = [...d.querySelectorAll('#workshop .ws-pin[data-coach="pin:player-can"] > .ws-pin-text > .ws-results > .ws-lines > .ws-line')];
+      rows[0].scrollIntoView({ block: "center" });
+      const handle = rows[1].querySelector(".ws-drag"), from = handle.getBoundingClientRect(), to = rows[0].getBoundingClientRect();
+      const fire = (type, x, y) => handle.dispatchEvent(new page.win.PointerEvent(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1 }));
+      fire("pointerdown", from.x + 5, from.y + 5);
+      fire("pointermove", to.x + 40, to.y + 8);
+      fire("pointermove", to.x + 40, to.y + 4);
+      assert(rows[0].classList.contains("ws-drop-before"), "the drop place is shown");
+      fire("pointerup", to.x + 40, to.y + 4);
+      await wait(450);
+      equal(app.documents().get("places/market.md").meta.actions[0].do, [{ gain: "bread" }, { stats: { coin: -1 } }]);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("a branch's check keeps working when a save does not happen (the # comments question answered No)", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      app.documents().get("places/market.md").head = "# a comment\ntype: location";
+      page.win.confirm = () => false;
+      ws(page).flip("places/market.md");
+      await wait();
+      const choose = (label) => [...d.querySelectorAll("#workshop .ws-menu button")].find((x) => x.textContent.startsWith(label)).click();
+      const pin = () => d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"]');
+      pin().querySelector(':scope > .ws-pin-text > .ws-results > [data-coach="add-result"]').click();
+      choose("Only if… otherwise");
+      await wait();
+      pin().querySelector('.ws-branch [data-coach="add-check"]').click();
+      choose("Compare");
+      await wait();
+      pin().querySelector(".ws-branch .ws-amount .ws-blank").click();
+      await wait();
+      [...d.querySelectorAll(".ws-picker button")].find((b) => /coin/i.test(b.textContent) && !/new/i.test(b.textContent)).click();
+      await wait(300);
+      equal(page.errors, [], "no error after choosing the stat");
+      equal(app.documents().get("places/market.md").meta.actions[0].do.length, 2, "nothing written: the author said No");
+    } finally { page.remove(); }
+  });
+
+  test("at 360 px \"Tell the player\" is on one line with ☰ ✕, and its text box on the next, full width", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      ws(page).flip("places/market.md");
+      await wait();
+      const pin = [...d.querySelectorAll('#workshop .ws-pin[data-coach="pin:player-can"]')][1];
+      const row = [...pin.querySelectorAll(".ws-line")].find((li) => li.querySelector("textarea"));
+      const word = row.querySelector(".ws-word").getBoundingClientRect(), box = row.querySelector("textarea").getBoundingClientRect();
+      const tools = row.querySelector(".ws-line-tools").getBoundingClientRect(), line = row.getBoundingClientRect();
+      assert(box.top >= word.bottom - 1, "the text box is under the word");
+      assert(Math.abs(tools.top - word.top) < 24, "☰ ✕ beside the word");
+      assert(box.width > line.width * 0.85, `the text box takes the width: ${Math.round(box.width)} of ${Math.round(line.width)}`);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("the word between checks is a button: and, or, xor, nand, nor, written as the engine reads it", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const d = page.doc, app = page.win.Editor.app;
+      ws(page).profile.unlockAll(ws(page).tools.all());
+      ws(page).flip("places/market.md");
+      await wait();
+      const pin = () => d.querySelector('#workshop .ws-pin[data-coach="pin:player-can"]');
+      const condition = () => pin().querySelector(":scope > .ws-pin-text > .ws-condition");
+      const choose = (label) => [...d.querySelectorAll("#workshop .ws-menu button")].find((b) => b.querySelector("strong")?.textContent === label || b.textContent.startsWith(label)).click();
+      const action = () => app.documents().get("places/market.md").meta.actions[0];
+      condition().querySelector('[data-coach="add-check"]').click();
+      choose("Carries an item");
+      await wait();
+      condition().querySelectorAll(".ws-check")[1].querySelector(".ws-blank").click();
+      await wait();
+      [...d.querySelectorAll(".ws-picker button")].find((b) => b.textContent.trim() === "Bread").click();
+      await wait(450);
+      equal(action().if, "coin >= 1 and has(bread)");
+      condition().querySelector(".ws-and").click();
+      equal([...d.querySelectorAll("#workshop .ws-menu strong")].map((n) => n.textContent), ["and", "or", "xor", "nand", "nor"]);
+      choose("or");
+      await wait(450);
+      equal(action().if, "coin >= 1 or has(bread)");
+      equal(condition().querySelector(".ws-and").textContent, "or");
+      condition().querySelector(".ws-and").click();
+      choose("xor");
+      await wait(450);
+      equal(action().if, "coin >= 1 xor has(bread)");
+      assert(!pin().querySelector(".ws-pin.advanced"), "still a pin");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("play test: going somewhere new starts the text and the actions from the top", async () => {
+    const page = await editorPage({ width: 1280, height: 900 });
+    try {
+      await page.win.Editor.app.play();
+      const frame = page.doc.querySelector("#test-frame iframe");
+      const game = frame.contentWindow, gd = frame.contentDocument;
+      for (let i = 0; i < 40 && !gd.querySelector(".reading [data-scroll]"); i++) await wait();
+      const boxes = () => [...gd.querySelectorAll(".reading [data-scroll], .dock [data-scroll]")];
+      const run = () => game.Engine.session.run;
+      const exit = () => run().options().findIndex((o) => o.kind === "exit" && o.enabled) + 1;
+      /* Play on until there are places to go, so the actions column shows. */
+      for (let i = 0; i < 6 && !(exit() && boxes().length === 2 && boxes()[1].clientHeight > 0); i++) {
+        await game.Engine.do.take(run().options().findIndex((o) => o.enabled) + 1);
+        await wait(80);
+      }
+      equal(boxes().length, 2, "the text and the actions");
+      for (const box of boxes()) { box.style.paddingBottom = "3000px"; box.scrollTop = 400; }
+      assert(boxes().every((box) => box.scrollTop > 0), `both scrolled down: ${boxes().map((b) => `${b.scrollTop}/${b.scrollHeight}/${b.clientHeight}`)}`);
+      const n = exit();
+      assert(n > 0, "an exit to take");
+      await game.Engine.do.take(n);
+      await wait(100);
+      equal(boxes().map((box) => box.scrollTop), [0, 0], "both back at the top");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("play test at 360 × 640: Author view, New run and Close game sit behind ⋯ in the top strip", async () => {
+    const page = await editorPage({ width: 360, height: 640 });
+    try {
+      await page.win.Editor.app.play();
+      const frame = page.doc.querySelector("#test-frame iframe");
+      const game = frame.contentWindow, gd = frame.contentDocument;
+      for (let i = 0; i < 40 && !gd.querySelector('[data-element="masthead"] summary'); i++) await wait();
+      const strip = gd.querySelector('[data-element="masthead"]');
+      const more = strip.querySelector("details.more");
+      equal(strip.querySelector("summary").getAttribute("aria-label"), "Menu");
+      assert(!more.open, "closed at first");
+      equal([...strip.querySelectorAll("button")].filter((b) => b.checkVisibility()).length, 0, "no buttons showing in the strip itself");
+      const box = strip.querySelector("summary").getBoundingClientRect();
+      assert(box.width >= 44 && box.height >= 44, `⋯ is ${Math.round(box.width)}×${Math.round(box.height)}`);
+      strip.querySelector("summary").click();
+      assert(more.open, "open");
+      equal([...more.querySelectorAll("button")].map((b) => b.textContent), ["Author view", "New run", "Close game"]);
+      for (const b of more.querySelectorAll("button")) assert(b.getBoundingClientRect().height >= 44, `${b.textContent} is 44 px tall`);
+      const menu = more.querySelector(".menu").getBoundingClientRect();
+      assert(menu.left >= 0 && menu.right <= gd.documentElement.clientWidth + 1, "the menu fits the screen");
+      more.querySelector('[data-do="author"]').click();
+      await wait(80);
+      assert(game.Engine.session.author, "author view on");
+      /* Author view draws the screen again: look the strip up afresh. */
+      const now = () => gd.querySelector('[data-element="masthead"]');
+      assert(!now().querySelector("details.more").open, "closed after a choice");
+      now().querySelector("summary").click();
+      assert(now().querySelector("details.more").open, "open again");
+      now().querySelector("summary").dispatchEvent(new game.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      assert(!now().querySelector("details.more").open, "Escape closes it");
+      now().querySelector("summary").click();
+      gd.querySelector(".reading").click();
+      assert(!now().querySelector("details.more").open, "a tap outside closes it");
       equal(page.errors, []);
     } finally { page.remove(); }
   });

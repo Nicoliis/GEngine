@@ -131,8 +131,10 @@
     };
     const meetable = (text) => {
       const tree = Editor.condition?.read(text);
-      if (!tree || tree.t !== "group" || tree.not || (tree.join !== "and" && tree.items.length > 1)) return false;
-      return tree.items.length > 0 && tree.items.every((item) => item.t === "check" && obtainable(item));
+      if (!tree || tree.t !== "group" || tree.not || !tree.items.length || !tree.items.every((item) => item.t === "check")) return false;
+      if (tree.items.length === 1 || tree.join === "and") return tree.items.every(obtainable);
+      if (tree.join === "or") return tree.items.some(obtainable);
+      return true; /* xor, nand, nor: met when some checks are not true, which the files can always allow */
     };
     const lockedPlaces = typed("location").filter((doc) => typeof pick(doc.meta, "access") === "string").map((doc) => doc.key);
     const meetableLocks = lockedPlaces.filter((key) => meetable(pick(library.docs.get(key).meta, "access")));
@@ -140,8 +142,10 @@
 
     const branches = docs.filter((doc) => effectLists(doc.meta).some(hasBranch)).map((doc) => doc.key);
     const dice = docs.filter((doc) => effectLists(doc.meta).some(hasDice)).map((doc) => doc.key);
-    /* Conditions that roll dice ("Nerve + 5 < 1d12 - 1"), anywhere in a header: an action's if, access, hidden… */
-    const rolls = docs.filter((doc) => conditionTexts(doc.meta).some((text) => DICE.test(text))).map((doc) => doc.key);
+    /* Branches that roll dice ("only if Nerve + 5 < 1d12 - 1, then … otherwise …"), inside a list of results: the only
+       conditions the engine checks once, when they happen. Dice in an action's "if", a lock or a hidden place are a
+       problem the checker reports, so they do not count. */
+    const rolls = docs.filter((doc) => effectLists(doc.meta).some((list) => conditionTexts(list).some((text) => DICE.test(text)))).map((doc) => doc.key);
     /* Totals for the milestone badges. */
     const actionCount = docs.reduce((sum, doc) => sum + listOf(pick(doc.meta, "actions")).filter(isMap).length, 0);
     const decisionCount = docs.reduce((sum, doc) => sum + effectLists(doc.meta).reduce((n, list) => n + branchCount(list), 0), 0);

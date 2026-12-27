@@ -12,6 +12,7 @@
     await new Promise((done) => frame.addEventListener("load", done, { once: true }));
     const win = frame.contentWindow;
     win.addEventListener("error", (event) => errors.push(event.message));
+    win.addEventListener("unhandledrejection", (event) => errors.push(String(event.reason?.stack ?? event.reason)));
     try { win.localStorage.clear(); } catch { /* no storage */ }
     win.Editor.workshop?.profile?.update((profile) => { profile.mode = mode; });
     win.Editor.load((await Fixtures.game()).map(({ path, text }) => ({ path: `game-example/${path}`, text })), null);

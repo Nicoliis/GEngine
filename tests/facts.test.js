@@ -148,7 +148,10 @@
     assert(!quests.get("t-dice").done(before), "not done yet");
     const square = files.find((f) => f.path === "places/square.md");
     square.text = doc("type: location\nadjacent: lane\nactions:\n  - label: Take the candle\n    if: warmth + 5 < 1d12 - 1\n    do:\n      - gain: candle", "Wet cobbles.");
+    equal(examine(files).rolls, [], "dice in an action's own condition do not count: the engine refuses them there");
+    square.text = doc("type: location\nadjacent: lane\nactions:\n  - label: Take the candle\n    do:\n      - if: warmth + 5 < 1d12 - 1\n        then:\n          - gain: candle\n        else:\n          - say: It slips from your cold fingers.", "Wet cobbles.");
     const after = examine(files);
+    equal(after.problems, 0, "no problem: dice in a result");
     equal(after.rolls, ["places/square"]);
     assert(quests.get("t-dice").done(after), "t-dice is done");
     assert(Editor.workshop.tools.list.some((tool) => tool.id === "dice" && tool.quest === "t-dice"), "the dice tool is taught by t-dice");
@@ -185,6 +188,18 @@
 
   test("of several steps of one ladder earned at once, only the highest is celebrated", () => {
     equal(badges.worthCelebrating(["places-10", "places-25", "places-50", "lore-10", "first-place"]), ["places-50", "lore-10", "first-place"]);
+  });
+
+  test("t-branch teaches \"Only if… otherwise\": suggested while its tool is locked, even when dice are already unlocked", () => {
+    const files = [...build(STEPS.length - 1)];
+    const facts = examine(files);
+    const profile = { ...emptyProfile(), unlocked: Editor.workshop.tools.all().filter((id) => id !== "branch") };
+    const ids = quests.suggest(facts, profile).map((q) => q.id);
+    assert(ids.includes("t-branch"), `t-branch suggested: ${ids}`);
+    assert(Editor.workshop.tools.list.some((tool) => tool.id === "branch" && tool.quest === "t-branch"), "the branch tool is taught by t-branch");
+    const square = files.find((f) => f.path === "places/square.md");
+    square.text = doc("type: location\nadjacent: lane\nactions:\n  - label: Take the candle\n    do:\n      - if: has(candle)\n        then:\n          - say: You already have one.\n        else:\n          - gain: candle", "Wet cobbles.");
+    assert(quests.get("t-branch").done(examine(files)), "done by a branch");
   });
 
 })();

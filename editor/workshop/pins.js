@@ -54,30 +54,41 @@
   const SIMPLE_KINDS = new Set(["carrying", "compare", "flag", "knows", "visited"]);
   const isSimpleCheck = (item) => item.t === "check" && SIMPLE_KINDS.has(item.kind)
     && (item.kind !== "compare" || (Boolean(termsOf(item.left)) && Boolean(termsOf(item.right))));
-  /* One "and" group (or a single check) of carrying, compare (sums of stats, numbers and dice), flag, knows or visited. */
+  /* One group (or a single check) of carrying, compare (sums of stats, numbers and dice), flag, knows or visited,
+     all joined by the same word: and, or, xor, nand or nor. */
   const isSimple = (tree) => Boolean(tree) && tree.t === "group" && !tree.not
-    && (tree.join === "and" || tree.items.length <= 1) && tree.items.every(isSimpleCheck);
+    && Editor.condition.JOINS.includes(tree.join) && tree.items.every(isSimpleCheck);
 
   /* The tool each condition check and each result word needs (contracts/pins.md). */
   const CHECK_TOOL = { carrying: "give-take", compare: "stat-change", flag: "flags", knows: "card:lore", visited: "paths" };
-  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", add: "stat-change", "take away": "stat-change", set: "stat-change", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
+  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", add: "stat-change", "take away": "stat-change", set: "stat-change", if: "branch", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
 
   /* ---------- results a pin can show ---------- */
 
-  /* A list of effects as result lines; null when a line cannot be shown on a card (a branch, or anything locked). */
-  const readResults = (value) => {
-    const lines = Editor.lines.fromEffects(value);
+  /* A list of effects as result lines; null when a line cannot be shown on a card (anything locked, or a branch
+     whose condition or sides a card cannot show). A branch, "Only if … then … otherwise …", is a line of its own:
+     its condition is checked once, when the result happens, so it is the one place dice may be rolled. */
+  const showLines = (lines, inBranch = false) => {
     const out = [];
     for (const line of lines) {
       if (line.locked && isMap(line.entry) && Object.keys(line.entry).length === 1 && norm(Object.keys(line.entry)[0]) === "return") out.push({ word: "leave", entry: line.entry, source: line.source });
-      else if (line.locked || line.word === "if") return null;
+      else if (line.word === "if") {
+        /* One level only: a branch inside a branch is left to an Advanced pin, as it does not fit a phone. */
+        if (inBranch || !isSimple(Editor.condition.read(line.condition))) return null;
+        const then = showLines(line.then ?? [], true), otherwise = showLines(line.else ?? [], true);
+        if (!then || !otherwise) return null;
+        out.push({ ...line, then, else: otherwise });
+      } else if (line.locked) return null;
       else out.push(line);
     }
     return out;
   };
+  const readResults = (value) => showLines(Editor.lines.fromEffects(value));
   /* Result lines back to the effect value; "leave" becomes return: true, kept as written when it was there. */
-  const writeResults = (lines, original) => Editor.lines.toEffects(lines.map((line) => (line.word === "leave"
-    ? { locked: true, entry: line.entry ?? { return: true }, ...(line.source ? { source: line.source } : {}) } : line)), original);
+  const toLines = (lines) => lines.map((line) => (line.word === "leave"
+    ? { locked: true, entry: line.entry ?? { return: true }, ...(line.source ? { source: line.source } : {}) }
+    : line.word === "if" ? { ...line, then: toLines(line.then ?? []), else: toLines(line.else ?? []) } : line));
+  const writeResults = (lines, original) => Editor.lines.toEffects(toLines(lines), original);
 
   /* ---------- names ---------- */
 

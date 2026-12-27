@@ -110,7 +110,7 @@ button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
 .ws-name { font-size: 1.35rem; font-weight: 700; margin: .5rem 0 .3rem; background: none; border-bottom: 2px dashed color-mix(in srgb, var(--faint) 40%, transparent); border-radius: 0; padding-inline: .1rem; }
 .ws-text { background: repeating-linear-gradient(transparent 0 1.5rem, color-mix(in srgb, var(--accent) 14%, transparent) 1.5rem calc(1.5rem + 1px)); line-height: 1.5rem; border-radius: 6px; min-height: 96px; }
 .ws-pins { display: grid; gap: .6rem; margin: .8rem 0 .5rem; }
-.ws-pin { display: flex; gap: .4rem; align-items: flex-start; padding: .5rem .6rem; background: var(--soft); border-radius: 12px; border-left: 4px solid var(--kind, var(--accent)); }
+.ws-pin { display: flex; gap: .4rem; align-items: flex-start; padding: .45rem .45rem .45rem .5rem; background: var(--soft); border-radius: 12px; border-left: 4px solid var(--kind, var(--accent)); }
 .ws-pin-text { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; min-width: 0; }
 .ws-pin.advanced { border-left-color: var(--faint); background: color-mix(in srgb, var(--faint) 10%, var(--soft)); align-items: center; flex-wrap: wrap; }
 .ws-pin.advanced .ws-pin-text { flex-basis: 12rem; }
@@ -127,8 +127,11 @@ button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
 .ws-results, .ws-condition { flex: 1 1 100%; width: 100%; }
 .ws-lines, .ws-checks { list-style: none; margin: .2rem 0; padding: 0; display: grid; gap: .35rem; }
 .ws-line, .ws-check { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding: .3rem .4rem; background: var(--panel); border-radius: 10px; }
+.ws-branch { border-left: 4px solid var(--accent); }
+.ws-branch-side { flex: 1 1 100%; padding-left: .2rem; }
+.ws-branch-side .ws-line, .ws-branch .ws-check { background: var(--soft); }
 .ws-line.unfinished, .ws-check.unfinished { outline: 2px dashed color-mix(in srgb, var(--warn) 50%, transparent); }
-.ws-and { font-style: italic; color: var(--faint); }
+.ws-and { font-style: italic; }
 .ws-op { flex: 0 1 auto; }
 .ws-amount { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .25rem; max-width: 100%; }
 .ws-dice { display: inline-flex; align-items: center; gap: .2rem; }
@@ -136,6 +139,16 @@ button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
 .ws-add-term { background: none; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); font-weight: 700; }
 .ws-amount + .ws-menu, .ws-check > .ws-menu { flex: 1 1 100%; }
 .ws-x { margin-left: auto; background: none; color: var(--faint); }
+.ws-line-tools { margin-left: auto; display: inline-flex; gap: .15rem; }
+/* Long parts get a line of their own under the word, and ☰ ✕ stay on the first line beside it. */
+.ws-line > textarea.ws-blank-text { order: 1; flex: 1 1 100%; }
+.ws-branch > .ws-condition, .ws-branch > .ws-branch-side { order: 1; }
+.ws-line-tools .ws-x { margin-left: 0; }
+.ws-drag { background: none; color: var(--faint); cursor: grab; touch-action: none; }
+.ws-dragging { opacity: .5; }
+.ws-drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.ws-drop-after { box-shadow: 0 3px 0 var(--accent); }
+.ws-drop-into { outline: 2px dashed var(--accent); border-radius: 10px; }
 .ws-add, .ws-add-pin { background: none; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 .ws-add-pin { width: 100%; font-weight: 600; }
 .ws-menu { display: grid; gap: .3rem; margin: .4rem 0; padding: .5rem; background: var(--panel); border-radius: 14px; box-shadow: 0 10px 30px #0003; width: 100%; }

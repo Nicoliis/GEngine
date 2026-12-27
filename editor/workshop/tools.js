@@ -21,7 +21,8 @@
     { id: "card:lore", label: "Lore", explain: "Something the player learns, kept in the journal.", quest: "t-lore" },
     { id: "secret", label: "Secret places", explain: "A place hidden until something is true.", quest: "t-secret" },
     { id: "flags", label: "Flags", explain: "Remember that something happened, and check it later.", quest: "t-flags" },
-    { id: "dice", label: "Sums and dice rolls", explain: "Checks that add stats and numbers, and roll dice: \"Nerve + 5 is less than 1d12 − 1\".", quest: "t-dice" },
+    { id: "branch", label: "Only if… otherwise", explain: "A result that goes two ways: only if something is true, then this, otherwise that.", quest: "t-branch" },
+    { id: "dice", label: "Sums and dice rolls", explain: "Checks that add stats and numbers, and results that roll dice: \"Only if Nerve + 5 is less than 1d12 − 1, then … otherwise …\".", quest: "t-dice" },
   ];
   const START = LIST.filter((tool) => tool.start).map((tool) => tool.id);
 
