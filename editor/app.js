@@ -1,8 +1,17 @@
 /* Opening, the list of documents, saving, problems and play test. */
 (() => {
   const { problems, pick } = Engine;
-  const { h } = Editor.Controls;
   const $ = (id) => document.getElementById(id);
+
+  /* The parts of the page that change with the game are elements (editor/elements/shell/): each replaces its empty
+     placeholder in editor/index.html the first time it is drawn, with the same id, then is updated in place. */
+  const shown = {};
+  const show = (id, name, props) => {
+    if (shown[id]) { shown[id].update(props); return; }
+    const node = Editor.ui.mount(name, props);
+    $(id).replaceWith(node);
+    shown[id] = Editor.ui.instance(node);
+  };
 
   /* docs: path -> document being edited. saved: path -> its text on disk. */
   const state = {
@@ -149,14 +158,24 @@
     const name = doc && pick(doc.meta, "name");
     return typeof name === "string" && name && !name.includes("{{") ? name : Editor.pretty(stem(path));
   };
-  const entry = (path, label = titleOf(path)) => h("button", {
-    type: "button",
-    title: path,
-    className: ["doc", path === state.current && "current", isDirty(path) && "dirty", state.docs.get(path).error && "broken"].filter(Boolean).join(" "),
-    onclick: () => open(path),
-  }, h("span", { className: "icon" }, iconOf(path)), h("span", { className: "label" }, label));
+  /* One document in the list, as editor/elements/shell/doc-entry.html shows it. */
+  const entry = (path, label = titleOf(path)) => ({
+    path, label, icon: iconOf(path), open,
+    cls: ["doc", path === state.current && "current", isDirty(path) && "dirty", state.docs.get(path).error && "broken"].filter(Boolean).join(" "),
+  });
 
   /* Your folders are the categories, as deep as you like. A folder with an index.md is also a document. */
+  const listActions = {
+    toggle: (folder) => toggle(folder),
+    plus: (folder) => Editor.flow.start(null, { folder }),
+    resume: (id) => { closePanels(); Editor.flow.resume(id); },
+    discard: (id) => {
+      const draft = Editor.drafts.list().find((one) => one.id === id);
+      if (!draft || !confirm(`Discard the unfinished ${Editor.flows.WORDS[draft.type] ?? "element"} ${draft.name || ""}? This cannot be undone.`)) return;
+      Editor.drafts.remove(draft.id);
+      list();
+    },
+  };
   const list = () => {
     const filter = $("filter").value.trim().toLowerCase();
     const root = { folders: new Map(), files: [] };
@@ -170,34 +189,26 @@
       at.files.push(path);
     }
     const count = (node) => node.files.length + [...node.folders.values()].reduce((total, child) => total + count(child), 0);
-    const branch = (node, prefix) => [
-      node.files.filter((path) => !prefix || !/^index\.(md|txt)$/i.test(path.split("/").pop())).map((path) => entry(path)),
-      [...node.folders].sort(([a], [b]) => a.localeCompare(b)).map(([name, child]) => {
+    const branch = (node, prefix) => ({
+      files: node.files.filter((path) => !prefix || !/^index\.(md|txt)$/i.test(path.split("/").pop())).map((path) => entry(path)),
+      folders: [...node.folders].sort(([a], [b]) => a.localeCompare(b)).map(([name, child]) => {
         const folder = prefix + name;
         const index = child.files.find((path) => /^index\.(md|txt)$/i.test(path.split("/").pop()));
         const isClosed = !filter && closed.has(folder);
-        return h("div", { className: "folder", style: `--hue: ${hue(folder)}` },
-          h("div", { className: "head" },
-            h("button", { type: "button", className: "name", "aria-expanded": String(!isClosed), onclick: () => toggle(folder) },
-              `${isClosed ? "▸" : "▾"} ${Editor.pretty(name)}`, h("span", { className: "count" }, count(child))),
-            h("button", { type: "button", className: "plus", title: `New element in ${folder}`, "aria-label": `New element in ${folder}`, onclick: () => Editor.flow.start(null, { folder }) }, "+")),
-          !isClosed && h("div", { className: "inside" }, index && entry(index, "About this folder"), branch(child, `${folder}/`)));
+        return {
+          folder, pretty: Editor.pretty(name), hue: hue(folder), closed: isClosed, count: count(child),
+          index: index ? entry(index, "About this folder") : null,
+          inner: isClosed ? { files: [], folders: [] } : branch(child, `${folder}/`),
+        };
       }),
-    ].flat();
+    });
     /* Unfinished elements: kept in this browser until finished or discarded; never part of the game yet. */
-    const drafts = Editor.drafts.list();
-    const draftGroup = drafts.length > 0 && !filter && h("div", { className: "drafts" }, h("h3", {}, "Unfinished"),
-      drafts.map((draft) => h("div", { className: "pair" },
-        h("button", { type: "button", className: "draft", onclick: () => { closePanels(); Editor.flow.resume(draft.id); } },
-          `✎ ${draft.name || "Something new"} `, h("small", {}, `(${Editor.flows.WORDS[draft.type] ?? draft.type})`)),
-        h("button", { type: "button", className: "draft-discard", "aria-label": `Discard ${draft.name || "this unfinished element"}`, onclick: () => {
-          if (!confirm(`Discard the unfinished ${Editor.flows.WORDS[draft.type] ?? "element"} ${draft.name || ""}? This cannot be undone.`)) return;
-          Editor.drafts.remove(draft.id);
-          list();
-        } }, "✕"))));
-    $("list").replaceChildren(...[draftGroup, ...branch(root, "")].filter(Boolean));
-    $("stat-names").replaceChildren(...[...state.docs].filter(([, doc]) => String(pick(doc.meta, "type")) === "stat")
-      .map(([path]) => h("option", { value: stem(path) })));
+    const drafts = filter ? [] : Editor.drafts.list().map((draft) => ({
+      id: draft.id, name: draft.name || "Something new", label: draft.name || "this unfinished element",
+      kind: Editor.flows.WORDS[draft.type] ?? draft.type,
+    }));
+    show("list", "shell/document-list", { tree: branch(root, ""), drafts, actions: listActions });
+    show("stat-names", "shell/stat-names", { names: [...state.docs].filter(([, doc]) => String(pick(doc.meta, "type")) === "stat").map(([path]) => stem(path)) });
   };
 
   /* What a view receives: see specs/001-editor-multi-view/contracts/views.md */
@@ -221,25 +232,14 @@
     const usable = Editor.views.applicable(doc, ctx);
     if (!doc.error) state.lastTabs.set(state.current, usable.map((view) => view.id));
     const ids = doc.error ? state.lastTabs.get(state.current) ?? ["text", "header"] : usable.map((view) => view.id);
-    const bar = $("tabs");
-    bar.onkeydown = (event) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-      const enabled = [...bar.querySelectorAll(".tab:not(:disabled)")];
-      const at = enabled.indexOf(document.activeElement);
-      const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: enabled.length - 1 }[event.key];
-      const target = enabled[(next + enabled.length) % enabled.length];
-      if (target) { event.preventDefault(); choose(target.id.slice(4)); }
-    };
-    bar.replaceChildren(...ids.map((id) => {
-      const view = Editor.views.get(id);
-      const enabled = usable.includes(view);
-      return h("button", {
-        type: "button", role: "tab", id: `tab-${id}`, className: "tab",
-        "aria-selected": String(id === state.view), "aria-controls": "form", tabIndex: id === state.view ? 0 : -1,
-        disabled: !enabled, title: enabled ? "" : `Fix the header first: ${doc.error}`,
-        onclick: () => choose(id),
-      }, view.label);
-    }));
+    show("tabs", "shell/tabs", {
+      choose: (id) => choose(id),
+      tabs: ids.map((id) => {
+        const view = Editor.views.get(id);
+        const enabled = usable.includes(view);
+        return { id, label: view.label, enabled, selected: id === state.view, title: enabled ? "" : `Fix the header first: ${doc.error}` };
+      }),
+    });
   };
   const choose = (id) => {
     state.view = id;
@@ -474,7 +474,7 @@
   };
   const download = () => {
     const name = zipName();
-    const link = h("a", { href: URL.createObjectURL(Editor.zip(files())), download: name });
+    const link = Editor.ui.mount("shell/download", { href: URL.createObjectURL(Editor.zip(files())), name });
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     state.saved = new Map(files().map((file) => [file.path, file.text]));
@@ -506,8 +506,10 @@
     $("show-problems").classList.toggle("warned", found.length > 0);
     $("show-problems").setAttribute("aria-label", found.length ? `${found.length} problems` : "No problems");
     /* Each problem opens its document at the spot it is about, in the view that edits it. */
-    $("problems").replaceChildren(...found.map(({ message, where, at }) => h("li", {},
-      state.docs.has(where) ? h("button", { type: "button", onclick: () => Editor.reveal({ path: where, trail: at?.trail ?? [], view: at ? Editor.refs.viewOf(at.trail) : null }) }, where) : where, " ", message)));
+    show("problems", "shell/problems", {
+      found: found.map(({ message, where, at }) => ({ message, where, at, open: state.docs.has(where) })),
+      reveal: ({ where, at }) => Editor.reveal({ path: where, trail: at?.trail ?? [], view: at ? Editor.refs.viewOf(at.trail) : null }),
+    });
   };
 
   /* ---------- play test ---------- */
@@ -518,7 +520,7 @@
     check();
     if (!state.library) return;
     const dialog = $("test");
-    const frame = h("iframe", { title: "Play test", src: "../index.html" });
+    const frame = Editor.ui.mount("shell/play-frame", {});
     const loaded = new Promise((done) => frame.addEventListener("load", done, { once: true }));
     $("test-frame").replaceChildren(frame);
     dialog.showModal();
@@ -645,7 +647,10 @@
   $("undo").onclick = undo;
   $("redo").onclick = redo;
 
-  Editor.load = load;
+  /* Called before the visual elements are loaded (a test right after a reload), opening waits for them. */
+  let ready = false;
+  Editor.ready.then(() => { ready = true; }, () => {});
+  Editor.load = (...args) => (ready ? load(...args) : Editor.ready.then(() => load(...args)));
   Editor.state = state;
   /* For the tests: the same operations the buttons perform, without the questions. */
   Editor.test = {

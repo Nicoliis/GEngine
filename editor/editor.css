@@ -51,18 +51,6 @@ nav, main, aside { background: var(--panel); border-radius: 22px; box-shadow: va
 
 /* The list: your folders, each with its own colour */
 nav { grid-area: list; display: flex; flex-direction: column; gap: .7rem; }
-#list { flex: 1; overflow: auto; scrollbar-width: thin; }
-.doc { display: flex; gap: .5rem; width: 100%; text-align: left; background: none; border-radius: 10px; padding: .2em .5em; }
-.doc .label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.doc.current { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); font-weight: 600; }
-.doc.dirty::after { content: "●"; margin-left: auto; color: var(--accent); font-size: .7em; align-self: center; }
-.doc.broken { color: var(--warn); }
-.folder { margin-top: .4rem; }
-.head { display: flex; align-items: center; gap: .25rem; }
-.head .name { flex: 1; display: flex; gap: .4rem; align-items: center; text-align: left; font-weight: 700; border-radius: 10px; background: hsl(var(--hue) 70% 55% / .16); }
-.head .count { margin-left: auto; font-weight: 400; font-size: .75rem; color: var(--faint); }
-.head .plus { background: none; width: 2rem; padding-inline: 0; }
-.inside { margin-left: .5rem; padding: .2rem 0 0 .4rem; border-left: 3px solid hsl(var(--hue) 65% 55% / .4); }
 
 /* The page being written */
 main { grid-area: form; display: flex; flex-direction: column; }
@@ -130,10 +118,6 @@ dialog::backdrop { background: #1a102866; }
 iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; }
 
 /* Views of the document: one tab each */
-.tabs { display: flex; gap: .3rem; margin: .5rem 0 0; padding-bottom: .5rem; border-bottom: 2px solid var(--soft); }
-.tab { background: none; color: var(--faint); font-weight: 600; }
-.tab[aria-selected=true] { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); color: var(--ink); }
-.tab:disabled { opacity: .45; cursor: not-allowed; }
 .text-view { height: 100%; display: flex; flex-direction: column; }
 .text-view .whole { flex: 1; min-height: 60vh; }
 .page > section.first { margin-top: 0; }
@@ -213,7 +197,6 @@ label.check, .check { min-height: 44px; }
   main { padding: .6rem; border-radius: 18px; }
   main > .bar { flex-wrap: nowrap; overflow: hidden; }
   #path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
   #form { padding: .6rem .1rem 2rem; }
   .row, .verb { grid-template-columns: 1fr; }
   .row > small { grid-column: 1; }
@@ -261,11 +244,6 @@ label.check, .check { min-height: 44px; }
 .add-line { justify-self: start; }
 
 /* The document list: unfinished elements first */
-.drafts { display: grid; gap: .2rem; margin-bottom: .6rem; padding: .4rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
-.drafts h3 { margin: .1rem .3rem .2rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
-.drafts .pair { flex-wrap: nowrap; }
-.drafts .draft { flex: 1; text-align: left; background: none; border-radius: 10px; }
-.draft-discard { background: none; color: var(--faint); }
 .limits { display: grid; gap: .8rem; }
 .limit { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 600; }
 .step-bar { gap: .35rem; }

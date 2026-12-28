@@ -1,0 +1,32 @@
+<!-- TABS: the views of the open document. A view that does not apply is off, and says why. The arrow keys, Home and
+     End move between the tabs that are on. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .tabs { display: flex; gap: .3rem; margin: .5rem 0 0; padding-bottom: .5rem; border-bottom: 2px solid var(--soft); }
+  .tab { background: none; color: var(--faint); font-weight: 600; }
+  .tab[aria-selected=true] { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); color: var(--ink); }
+  .tab:disabled { opacity: .45; cursor: not-allowed; }
+  @media (max-width: 1023.98px) {
+    .tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  }
+</style>
+
+<template>
+  <div id="tabs" class="tabs" role="tablist" aria-label="Views of this document">${props.tabs.map((tab) => html`<button type="button" role="tab" id="tab-${tab.id}" class="tab" aria-selected="${String(tab.selected)}" aria-controls="form" tabindex="${tab.selected ? 0 : -1}" ?disabled="${!tab.enabled}" title="${tab.title}" data-view="${tab.id}">${tab.label}</button>`)}</div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .tab": (event, target, el) => el.props.choose(target.dataset.view),
+      keydown: (event, target, el) => {
+        if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+        const enabled = [...el.root.querySelectorAll(".tab:not(:disabled)")];
+        const at = enabled.indexOf(document.activeElement);
+        const next = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: enabled.length - 1 }[event.key];
+        const tab = enabled[(next + enabled.length) % enabled.length];
+        if (tab) { event.preventDefault(); el.props.choose(tab.dataset.view); }
+      },
+    },
+  });
+</script>

@@ -1,0 +1,20 @@
+<!-- DOCUMENT ENTRY: one document in the list: its icon and name; the open one, a changed one and one whose header
+     cannot be read are marked. A tap opens it. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .doc { display: flex; gap: .5rem; width: 100%; text-align: left; background: none; border-radius: 10px; padding: .2em .5em; }
+  .doc .label { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .doc.current { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); font-weight: 600; }
+  .doc.dirty::after { content: "●"; margin-left: auto; color: var(--accent); font-size: .7em; align-self: center; }
+  .doc.broken { color: var(--warn); }
+</style>
+
+<template>
+  <button type="button" title="${props.path}" class="${props.cls}"><span class="icon">${props.icon}</span><span class="label">${props.label}</span></button>
+</template>
+
+<script>
+  element({
+    events: { click: (event, target, el) => el.props.open(el.props.path) },
+  });
+</script>

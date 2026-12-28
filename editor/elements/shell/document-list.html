@@ -1,0 +1,24 @@
+<!-- DOCUMENT LIST: every document of the game, in your folders as deep as they go, with the unfinished elements kept
+     in this browser on top (to finish or discard). -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  #list { flex: 1; overflow: auto; scrollbar-width: thin; }
+  .drafts { display: grid; gap: .2rem; margin-bottom: .6rem; padding: .4rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+  .drafts h3 { margin: .1rem .3rem .2rem; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); }
+  .drafts .pair { flex-wrap: nowrap; }
+  .drafts .draft { flex: 1; text-align: left; background: none; border-radius: 10px; }
+  .draft-discard { background: none; color: var(--faint); }
+</style>
+
+<template>
+  <div id="list">${props.drafts.length > 0 && html`<div class="drafts"><h3>Unfinished</h3>${props.drafts.map((draft) => html`<div class="pair"><button type="button" class="draft" data-id="${draft.id}">✎ ${draft.name} <small>(${draft.kind})</small></button><button type="button" class="draft-discard" aria-label="Discard ${draft.label}" data-id="${draft.id}">✕</button></div>`)}</div>`}${props.tree.files.map((entry) => part("shell/doc-entry", entry, entry.path))}${props.tree.folders.map((folder) => part("shell/folder", { folder, actions: props.actions }, folder.folder))}</div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .draft": (event, target, el) => el.props.actions.resume(target.dataset.id),
+      "click .draft-discard": (event, target, el) => el.props.actions.discard(target.dataset.id),
+    },
+  });
+</script>

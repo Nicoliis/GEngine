@@ -7,4 +7,7 @@ Editor.ELEMENTS = [
   "controls/names", "controls/chips", "controls/condition",
   "fields/sentence", "fields/field", "fields/number", "fields/name-picker", "fields/amount", "fields/lines",
   "seekers/seeker",
+  /* the page around the views */
+  "shell/doc-entry", "shell/folder", "shell/document-list", "shell/stat-names", "shell/tabs", "shell/problems",
+  "shell/play-frame", "shell/download",
 ];

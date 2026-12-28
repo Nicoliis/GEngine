@@ -1,0 +1,25 @@
+<!-- FOLDER: a folder of the game in the list: its name (▾ open, ▸ closed) and how many documents it holds, "+" for a
+     new element in it, and inside it its "About this folder" document, its documents and its own folders. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .folder { margin-top: .4rem; }
+  .head { display: flex; align-items: center; gap: .25rem; }
+  .head .name { flex: 1; display: flex; gap: .4rem; align-items: center; text-align: left; font-weight: 700; border-radius: 10px; background: hsl(var(--hue) 70% 55% / .16); }
+  .head .count { margin-left: auto; font-weight: 400; font-size: .75rem; color: var(--faint); }
+  .head .plus { background: none; width: 2rem; padding-inline: 0; }
+  .inside { margin-left: .5rem; padding: .2rem 0 0 .4rem; border-left: 3px solid hsl(var(--hue) 65% 55% / .4); }
+</style>
+
+<template>
+  <div class="folder" style="--hue: ${f.hue}"><div class="head"><button type="button" class="name" aria-expanded="${String(!f.closed)}">${f.closed ? "▸" : "▾"} ${f.pretty}<span class="count">${f.count}</span></button><button type="button" class="plus" title="New element in ${f.folder}" aria-label="New element in ${f.folder}">+</button></div>${!f.closed && html`<div class="inside">${f.index && part("shell/doc-entry", f.index, f.index.path)}${f.inner.files.map((entry) => part("shell/doc-entry", entry, entry.path))}${f.inner.folders.map((sub) => part("shell/folder", { folder: sub, actions: props.actions }, sub.folder))}</div>`}</div>
+</template>
+
+<script>
+  element({
+    data: (props) => ({ f: props.folder }),
+    events: {
+      "click .head .name": (event, target, el) => el.props.actions.toggle(el.props.folder.folder),
+      "click .head .plus": (event, target, el) => el.props.actions.plus(el.props.folder.folder),
+    },
+  });
+</script>

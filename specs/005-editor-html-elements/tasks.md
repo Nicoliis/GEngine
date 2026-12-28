@@ -283,28 +283,31 @@ order or a style rule takes only that file (SC-004).
   - *Done note*: `controls.js` stays in `NOT_YET_MOVED` until T065, because `Editor.h` lives there until then. Classes still used by screens not moved yet (`.chip`, `.picker`, `.amount-part`, `.line`, `.row`…) stay in `editor.css`; rules used by one element only moved word for word into `<style global>` in the element, so the cascade does not change.
 ### Area 2: Shell (`editor/app.js`)
 
-- [ ] T032 [P] [US2] Move the document list in `editor/app.js` `list()` into `shell/document-list`, with
+- [X] T032 [P] [US2] Move the document list in `editor/app.js` `list()` into `shell/document-list`, with
   `shell/folder` as a part:
   - folders with ▸/▾, count and "+", the "About this folder" entry, and documents with `title=<path>` and
     class `doc`;
   - the "Unfinished" drafts group with ✎ and ✕, with the same `confirm` text;
   - the filter;
   - `list()` becomes `el.update(...)` on one mounted instance in `#list`.
-- [ ] T033 [P] [US2] Move the `#stat-names` datalist options in `editor/app.js` into `shell/stat-names`, mounted
+  - *Done note*: plus `shell/doc-entry`, used at the top of the list and inside folders. Each shell element replaces its empty placeholder in `editor/index.html` the first time it is drawn, keeping its id.
+- [X] T033 [P] [US2] Move the `#stat-names` datalist options in `editor/app.js` into `shell/stat-names`, mounted
   in place of the empty `<datalist id="stat-names">` in `editor/index.html`, keeping the id.
-- [ ] T034 [P] [US2] Move the tab bar in `editor/app.js` `tabs()` into `shell/tabs`, keeping everything it does
+- [X] T034 [P] [US2] Move the tab bar in `editor/app.js` `tabs()` into `shell/tabs`, keeping everything it does
   today:
   - `role="tab"`, ids `tab-<view>`, `aria-selected`, `aria-controls="form"`, roving `tabIndex`, `disabled`
     with the "Fix the header first: …" title;
   - ArrowLeft, ArrowRight, Home and End handled in `events`;
   - after `choose`, focus moves to `#tab-<id>`.
-- [ ] T035 [P] [US2] Move the problems panel and the play-test panel markup built in `editor/app.js` (the
+- [X] T035 [P] [US2] Move the problems panel and the play-test panel markup built in `editor/app.js` (the
   problem list items that open their spot, and the counts) into `shell/problems` and `shell/test-panel`.
   Keep `#count` text such as "No problems found".
-- [ ] T036 [US2] Remove every remaining `h(` from `editor/app.js`. `$("path").textContent`, `hidden` toggles and
+  - *Done note*: the problems list is `shell/problems`. The play-test panel's fixed markup is already in `editor/index.html`; only its iframe was built in code, now `shell/play-frame`. The hidden ZIP link is `shell/download`.
+- [X] T036 [US2] Remove every remaining `h(` from `editor/app.js`. `$("path").textContent`, `hidden` toggles and
   `#message` text stay: they are small changes to existing markup, allowed by Principle VI. Drop `editor/app.js`
   from `NOT_YET_MOVED`. Run the moved-area checkpoint.
 
+  - *Done note*: `Editor.load` now waits for the elements when it is called before they are loaded (a test right after a reload). The 5 known phone-width failures report the same sizes as before the move.
 ### Area 3: Views
 
 - [ ] T037 [P] [US2] Move `editor/views/text.js` into `views/text`, with its `Editor.views.register(...)` in the

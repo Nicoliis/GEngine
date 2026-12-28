@@ -1,0 +1,11 @@
+<!-- PROBLEMS: what the checker found, in plain words. Each problem in a document opens it at the spot it is about, in
+     the view that edits it. -->
+<template>
+  <ul id="problems">${props.found.map((problem, i) => html`<li>${problem.open ? html`<button type="button" data-index="${i}">${problem.where}</button>` : problem.where} ${problem.message}</li>`)}</ul>
+</template>
+
+<script>
+  element({
+    events: { "click button": (event, target, el) => el.props.reveal(el.props.found[target.dataset.index]) },
+  });
+</script>
