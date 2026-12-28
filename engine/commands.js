@@ -9,8 +9,9 @@ Engine.commands = {
   /* Everything in the bag, as a list. */
   all: (run, args, ctx) => {
     const { name, tags } = run.bagRequest(args, ctx);
-    const bag = run.bag(name, ctx);
-    return bag ? run.candidates(bag, tags).map((entry) => run.takeOut(entry, ctx)) : [];
+    const bag = run.bag(name, ctx, tags);
+    /* From a table, every element it can give (nothing is left out). */
+    return bag ? run.candidates(bag, tags).filter((entry) => !entry.nothing).map((entry) => run.takeOut(entry, ctx)) : [];
   },
   /* One specific document. */
   doc: (run, args, ctx) => {

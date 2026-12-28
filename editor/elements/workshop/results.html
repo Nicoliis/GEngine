@@ -27,6 +27,8 @@
         const named = (kind, key, label) => ({ el: "workshop/name-blank", props: { kind, value: line[key], env, label, choose: (r) => change({ [key]: r.name }, r.create) } });
         const text = (value, set, placeholder, long = false) => ({ el: "workshop/text-blank", props: { value, set, placeholder, long } });
         const number = (value, set, label) => ({ el: "workshop/number-blank", props: { value, set, label } });
+        /* An amount is a number, or a value the card or a pull gives ("its price"), spec 006. */
+        const amount = (value, set, label) => ({ el: "workshop/value-blank", props: { value, set, label, allowEmpty: true } });
         const choice = (options, value, set, label) => ({ el: "workshop/choice-blank", props: { options, value, set, label } });
         const bits = [];
         switch (line.word) {
@@ -35,10 +37,11 @@
             named("item", "item"), number(line.amount ?? 1, (amount) => change({ amount }), "How many")); break;
           case "add": case "take away": case "set": bits.push(named("stat", "stat"),
             choice(C().STAT_OPS, line.word, (word) => change((old) => C().restat(old, word)), "Add, take away or set"),
-            line.word === "set" ? number(line.value ?? "", (value) => change({ value }), "Value")
-              : number(line.amount ?? "", (amount) => change({ amount }), "How much")); break;
+            line.word === "set" ? amount(line.value ?? "", (value) => change({ value }), "Value")
+              : amount(line.amount ?? "", (value) => change({ amount: value }), "How much")); break;
           case "remember": case "forget": bits.push(choice(C().FLAG_OPS, line.word, (word) => change({ word }), "Remember or forget"),
             named("flag", "flag", "What is remembered")); break;
+          case "give from": bits.push({ el: "workshop/table-blank", props: { value: line.table, set: (table) => change({ table }), label: "Which table" } }); break;
           case "go": bits.push(named("place", "place")); break;
           case "teach": bits.push(named("lore", "lore")); break;
           case "end": bits.push(text(line.title, (title) => change({ title }), "Title (optional)"), text(line.text, (t) => change({ text: t }), "The last words", true)); break;

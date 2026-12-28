@@ -14,11 +14,11 @@
   /* "More tools…" at the end of a list of choices, only while some tool is still locked. */
   const moreTools = (explain) => (W().tools.allUnlocked(W().profile.get()) ? [] : [{ value: "more", label: "More tools…", explain }]);
 
-  const KIND_WORDS = { game: "The game", place: "Place", scene: "Scene", item: "Item", stat: "Stat", lore: "Lore", list: "List", page: "Page", section: "Section", pile: "Pile" };
-  const KIND_ICON = { game: "⭐", place: "📍", scene: "🎭", item: "🎒", stat: "📊", lore: "📜", list: "📋", page: "📄", section: "🗺️", pile: "🃏" };
+  const KIND_WORDS = { game: "The game", place: "Place", scene: "Scene", item: "Item", stat: "Stat", lore: "Lore", list: "List", page: "Page", section: "Section", pile: "Pile", table: "Table" };
+  const KIND_ICON = { game: "⭐", place: "📍", scene: "🎭", item: "🎒", stat: "📊", lore: "📜", list: "📋", page: "📄", section: "🗺️", table: "🎲", pile: "🃏" };
 
   const RESULT_WORDS = {
-    say: "Tell the player", give: "Give", take: "Take the item", add: "Add", "take away": "Take away", set: "Set",
+    say: "Tell the player", give: "Give", take: "Take the item", "give from": "Give one from a table", add: "Add", "take away": "Take away", set: "Set",
     if: "Only if… otherwise", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", remember: "Remember", forget: "Forget",
   };
   const CHECK_WORDS = { carrying: "Carries an item", compare: "A stat compared with a number", flag: "Something remembered", knows: "Knows a lore entry", visited: "Has been to a place" };
@@ -28,6 +28,11 @@
   const display = (kind, name) => {
     if (!name) return "";
     if (kind === "flag") return name;
+    /* A name a pull stores (spec 006): "foe (pulled)", or "(not found)" when no pull gives it any more. */
+    if (/^\{\{.+\}\}$/.test(String(name).trim())) {
+      const shown = Editor.workshop.stored.shown(String(name).trim(), Editor.workshop.currentCard?.());
+      return shown ? `${shown} (pulled)` : `${String(name).replace(/[{}]/g, "").trim()} (not found)`;
+    }
     const library = Editor.app?.library?.();
     const found = library?.find(String(name), null);
     if (found) return W().board.titleOf(found.path, Editor.app.documents().get(found.path) ?? { meta: found.meta });
@@ -48,6 +53,7 @@
     switch (line.word) {
       case "say": return Boolean(line.text);
       case "give": case "take": return Boolean(line.item);
+      case "give from": return Boolean(line.table);
       case "add": case "take away": return Boolean(line.stat) && line.amount !== "" && line.amount !== undefined;
       case "set": return Boolean(line.stat) && line.value !== "" && line.value !== undefined;
       case "go": return Boolean(line.place);
@@ -66,11 +72,12 @@
     { word: "say", label: "Tell the player" },
     { word: "give", label: "± An item", explain: "Give it to the player, or take it away" },
     { word: "add", label: "± A stat", explain: "Add to it, take from it, or set it" },
+    { word: "give from", label: "Give one from a table…", explain: "Drawn each time this happens: the weights apply" },
     { word: "remember", label: "± A flag", explain: "Remember that something happened, or forget it" },
     { word: "go", label: "Go to" }, { word: "leave", label: "Leave the scene" }, { word: "end", label: "End the story" },
     { word: "teach", label: "Teach" }, { word: "if", label: "Only if… otherwise" },
   ];
-  const ROW_WORDS = { say: "Tell the player", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", if: "Only if" };
+  const ROW_WORDS = { "give from": "Give one from", say: "Tell the player", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", if: "Only if" };
   const ITEM_OPS = [{ value: "give", label: "Give" }, { value: "take", label: "Take" }];
   const STAT_OPS = [{ value: "add", label: "+", aria: "Add" }, { value: "take away", label: "−", aria: "Take away" }, { value: "set", label: "=", aria: "Set to" }];
   const FLAG_OPS = [{ value: "remember", label: "Remember" }, { value: "forget", label: "Forget" }];
@@ -236,8 +243,8 @@
     compare: W().pins.helpers.sideDone(check.left) && W().pins.helpers.sideDone(check.right),
   })[check.kind] ?? false;
 
-  const TERM_NEW = { stat: () => ({ t: "stat", name: "" }), number: () => ({ t: "number", value: 1 }), dice: () => ({ t: "dice", count: 1, sides: 6 }) };
-  const TERM_WORDS = { stat: "a stat", number: "a number", dice: "a dice roll" };
+  const TERM_NEW = { stat: () => ({ t: "stat", name: "" }), number: () => ({ t: "number", value: 1 }), dice: () => ({ t: "dice", count: 1, sides: 6 }), value: () => ({ t: "remembered", name: "" }) };
+  const TERM_WORDS = { stat: "a stat", number: "a number", dice: "a dice roll", value: "a value" };
 
   /* The checks of one condition (editor/elements/workshop/condition.html draws them, and sets model.draw). Unfinished
      checks stay on the card only; the finished ones are saved at once. */
@@ -278,14 +285,17 @@
 
   /* The "±" menu of one side of a comparison: add a stat, a number or (where the check is made once) a dice roll;
      change the only term, or remove one. */
-  const termName = ({ v }) => (v.t === "stat" ? display("stat", v.name) || "the stat" : v.t === "dice" ? `${v.count}d${v.sides}` : String(v.value));
+  const termName = ({ v }) => (v.t === "stat" ? display("stat", v.name) || "the stat" : v.t === "dice" ? `${v.count}d${v.sides}`
+    : v.t === "remembered" ? Editor.workshop.stored.shown(v.name, Editor.workshop.currentCard?.()) ?? v.name : String(v.value));
   const termMenu = (anchor, terms, set, label, dice) => {
     /* Dice only where the check is made once, when something happens (an "Only if… otherwise" result): a condition
        on an action, a lock or a hidden place is read every time the screen is drawn, and the engine refuses dice there. */
-    const kinds = Object.keys(TERM_NEW).filter((kind) => kind !== "dice" || dice);
+    /* A value (its price, foe's strength) is offered when the card or a pull gives one (spec 006). */
+    const values = Editor.workshop.stored.numbers(Editor.workshop.currentCard?.()).length > 0;
+    const kinds = Object.keys(TERM_NEW).filter((kind) => (kind !== "dice" || dice) && (kind !== "value" || values));
     const options = kinds.map((kind) => ({ value: `add:${kind}`, label: `+ ${TERM_WORDS[kind]}`, explain: kind === "dice" ? "Rolled once, when this happens" : "" }));
     if (terms.length === 1) {
-      for (const kind of kinds) if (kind !== terms[0].v.t) options.push({ value: `swap:${kind}`, label: `Change it to ${TERM_WORDS[kind]}` });
+      for (const kind of kinds) if (TERM_NEW[kind]().t !== terms[0].v.t) options.push({ value: `swap:${kind}`, label: `Change it to ${TERM_WORDS[kind]}` });
     } else {
       terms.forEach((term, i) => options.push({ value: `remove:${i}`, label: `Remove ${termName(term)}` }));
     }

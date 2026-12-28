@@ -80,7 +80,8 @@
     const facts = examine(build(1));
     equal(quests.current(facts, emptyProfile()).id, "q2-somewhere-to-stand");
     const profile = quests.skip(emptyProfile(), "q2-somewhere-to-stand");
-    equal(quests.current(facts, profile).id, "q3-a-road-out");
+    equal(quests.current(facts, profile).id, "q2-somewhere-to-stand", "a skip in the profile alone does not pass the quest over in another game");
+    equal(quests.current(facts, profile, ["q2-somewhere-to-stand"]).id, "q3-a-road-out", "skipped while this game is open");
     assert(profile.unlocked.length === 0, "quest 2 teaches no new tool");
     equal(quests.skip(emptyProfile(), "q4-something-to-carry").unlocked, ["card:item", "give-take", "actions"]);
   });

@@ -1,0 +1,47 @@
+<!-- VALUE BLANK: a number typed in place, or a value read instead ("its price", "foe's strength"); 𝑥 switches to a value,
+     and the value's button switches back to a number. A value no card or pull gives says "not found". -->
+<style>
+  & { display: inline-flex; gap: .25rem; align-items: center; }
+  button, input { min-width: 44px; min-height: 44px; }
+  input { width: 4.5rem; }
+</style>
+
+<template>
+  ${named
+    ? html`<span class="ws-value-pick"><button type="button" class="ws-blank${found ? "" : " bad"}" aria-label="${props.label}: ${shown}. Change it">${shown}</button></span>`
+    : html`<span class="ws-value-pick"><input type="text" inputmode="decimal" class="ws-blank-number" .value="${String(props.value ?? "")}" placeholder="0" aria-label="${props.label}">${offer && html`<button type="button" class="ws-seg ws-use-value" aria-label="${props.label}: use a value instead" title="Use a value instead">𝑥</button>`}</span>`}
+</template>
+
+<script>
+  const isNumber = (value) => value === "" || value === undefined || value === null || typeof value === "number" || /^-?\d+(\.\d+)?$/.test(String(value).trim());
+  const choose = async (el) => {
+    const S = Editor.workshop.stored;
+    const from = Editor.workshop.currentCard?.();
+    const items = [
+      { name: "#number", display: "A number", write: "#number", uses: ["Typed in place"] },
+      ...S.numbers(from).map((entry) => ({ name: entry.write, display: entry.label, write: entry.write, uses: [entry.write.includes(".") ? "What the pulled card carries" : "A value of this card"] })),
+    ];
+    const result = await Editor.workshop.pick({ kind: "value", word: "value", title: el.props.label, items, create: null });
+    if (!result?.name) return;
+    el.props.set(result.name === "#number" ? (el.props.fallback ?? 1) : result.name);
+  };
+  element({
+    data: ({ value }) => {
+      const from = Editor.workshop.currentCard?.();
+      const named = !isNumber(value);
+      const label = named ? Editor.workshop.stored.shown(String(value), from) : null;
+      return { named, found: Boolean(label), shown: label ?? `${value} (not found)`, offer: Editor.workshop.stored.numbers(from).length > 0 };
+    },
+    events: {
+      "change input": (event, target, el) => {
+        const text = target.value.trim();
+        const n = Number(text);
+        if (text === "" && el.props.allowEmpty) return el.props.set("");
+        if (text !== "" && Number.isFinite(n)) el.props.set(n);
+        else target.value = String(el.props.value ?? "");
+      },
+      "click .ws-use-value": (event, target, el) => choose(el),
+      "click .ws-value-pick > .ws-blank": (event, target, el) => choose(el),
+    },
+  });
+</script>

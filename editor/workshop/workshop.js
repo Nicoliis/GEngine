@@ -15,7 +15,9 @@
   const state = {
     built: false, camera: null, fitted: false, model: null, placed: null, facts: null, health: null,
     sheet: null, /* { path, view, known } when a card is open; { other: true } for other sheets */
-    drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, shown: undefined, highlight: null,
+    drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, shown: undefined, highlight: null,
+    /* Quests skipped while this game is open: forgotten when another game opens or the page reloads. */
+    skippedNow: new Set(),
     fresh: true, noteOpen: true, keyToPath: new Map(), suggestions: [], writing: false, badges: null,
   };
 
@@ -199,7 +201,12 @@
       if (state.sheet?.path) state.sheet.known = textOf(state.sheet.path);
       refresh();
     },
-    pick: (options) => W.pick(options),
+    /* A blank asking for a place, an item, a lore entry or a scene also offers what pulls store (spec 006). */
+    pick: (options) => W.pick({
+      ...options,
+      extra: options.extra ?? (W.tools.unlocked(profile()).has("tags-pulls") || offered().has("tags-pulls") ? W.stored.forKind(options.kind, state.sheet?.path ?? null)
+        .map((entry) => ({ name: entry.write, write: entry.write, display: `${entry.label} (pulled)`, uses: [`Pulled on ${titleOf(entry.stored.path)}: ${entry.stored.size} can be pulled`] })) : []),
+    }),
     advanced: (at) => { const path = state.sheet?.path; closeSheet({ stay: true }); if (path) Editor.reveal({ path, trail: at.trail, view: at.trail.length ? Editor.refs.viewOf(at.trail) : null }); },
     moreTools: () => moreToolsSheet(),
     close: () => closeSheet(),
@@ -242,7 +249,7 @@
   const CARD_KINDS = [
     ["place", "Place", "Somewhere the player can be"], ["scene", "Scene", "A moment that takes over until the player leaves"],
     ["item", "Item", "Something to carry and use"], ["stat", "Stat", "A number the player watches"],
-    ["lore", "Lore", "Something the player learns"], ["page", "Page", "Plain text: a note, or a choice"],
+    ["lore", "Lore", "Something the player learns"], ["table", "Table", "Some things more often than others"], ["page", "Page", "Plain text: a note, or a choice"],
   ];
   const newCardSheet = (chosen = null) => {
     const open = offered();
@@ -358,7 +365,7 @@
     if (state.step?.quest !== quest.id) state.step = { quest: quest.id, index: 0 };
     return Math.min(state.step.index, quest.steps.length - 1);
   };
-  const goTo = (index) => { state.step.index = index; state.notYet = null; drawNote(); followNext(); };
+  const goTo = (index) => { state.step.index = index; drawNote(); followNext(); };
   let allSteps = false;
 
   /* Where the note starts when a game opens: the first chapter quest its files do not do yet (and not skipped), or
@@ -366,7 +373,7 @@
   const nameOf = (key) => titleOf(pathOfKey(key) ?? `${key}.md`);
   const suggestNow = () => { state.suggestions = W.quests.suggest(state.facts, profile(), state.hidden, nameOf); };
   const settle = () => {
-    state.shown = W.quests.current(state.facts, profile())?.id ?? null;
+    state.shown = W.quests.current(state.facts, profile(), [...state.skippedNow])?.id ?? null;
     if (state.shown) state.suggestions = []; else suggestNow();
   };
   /* Next quest, Skip, Stop: after a chapter quest comes the next one in order (not skipped), whatever the files do;
@@ -374,36 +381,29 @@
   const advance = () => {
     const chapter = W.quests.chapter;
     const from = questOf(state.finished ?? state.started ?? state.shown);
-    Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    Object.assign(state, { finished: null, started: null, step: null });
     W.coach.outline(null);
     if (from && chapter.includes(from)) {
-      const skipped = profile().skipped;
-      state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !skipped.includes(q.id))?.id ?? null;
+      state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !state.skippedNow.has(q.id))?.id ?? null;
     } else if (from && from.id === state.shown) state.shown = null;
     if (!questOf(state.shown)) { state.shown = null; suggestNow(); }
     drawNote();
   };
   const start = (quest) => {
-    Object.assign(state, { finished: null, started: quest.id, step: null, notYet: null, noteOpen: true });
+    Object.assign(state, { finished: null, started: quest.id, step: null, noteOpen: true });
     if (W.quests.chapter.includes(quest)) state.shown = quest.id;
     drawNote();
     followNext();
   };
-  /* Done ✔: the files are checked now. Done: recorded (rank, tools), stamped, Try it offered. Not yet: said so. */
+  /* Done ✔: the author decides when a quest is done, and the files are not checked: recorded (rank, tools), stamped,
+     Try it offered. */
   const finish = (quest) => {
-    if (!quest.done(state.facts)) {
-      state.notYet = quest.id;
-      say(`Not yet: ${quest.aim}`);
-      drawNote();
-      return;
-    }
     W.profile.update((value) => W.quests.record(value, [quest.id], state.suggestions));
     W.celebrate.quest(quest);
-    Object.assign(state, { finished: quest.id, started: null, step: null, notYet: null });
+    Object.assign(state, { finished: quest.id, started: null, step: null });
     W.coach.outline(null);
     drawNote();
   };
-  const notYet = (quest) => state.notYet === quest.id;
 
   /* Following a quest one step at a time, for editor/elements/workshop/note.html. */
   const followPanel = (quest, heading) => {
@@ -416,7 +416,7 @@
       done: last ? () => finish(quest) : null,
       next: last ? null : () => goTo(index + 1),
       allSteps, toggleAll: () => { allSteps = !allSteps; drawNote(); },
-      sample: sample(step), notYet: notYet(quest),
+      sample: sample(step),
       steps: allSteps ? quest.steps.map((other, i) => ({ say: other.say, current: i === index, go: () => goTo(i) })) : null,
     };
   };
@@ -446,6 +446,7 @@
     document.getElementById("workshop").classList.toggle("following", Boolean(followed));
     const skip = (q) => () => {
       W.profile.update((value) => W.quests.skip(value, q.id));
+      state.skippedNow.add(q.id);
       say(`Skipped: ${q.aim}`);
       advance();
     };
@@ -460,7 +461,7 @@
         rank: W.profile.rank(p), allUnlocked: W.tools.allUnlocked(p),
         play: () => Editor.app.play(), again: () => { suggestNow(); drawNote(); },
         list: state.suggestions.map((s) => ({
-          aim: s.aim, notYet: notYet(s),
+          aim: s.aim,
           start: s.steps?.length ? () => start(s) : null,
           go: s.steps?.length ? null : () => { const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null; if (path) reveal(path); },
           done: s.steps?.length ? null : () => finish(s),
@@ -475,7 +476,7 @@
   /* ---------- the quest log: every quest, done, skipped or not yet ---------- */
   const questLog = () => {
     const p = profile(), facts = state.facts;
-    const status = (q) => (q.done(facts) ? (p.questsDone.includes(q.id) ? "done" : "ready") : p.skipped.includes(q.id) ? "skipped" : "missing");
+    const status = (q) => (q.done(facts) ? (p.questsDone.includes(q.id) ? "done" : "ready") : state.skippedNow.has(q.id) ? "skipped" : "missing");
     const WORDS = { done: "Done.", ready: "Your game does this: press Done ✔ on the quest to complete it.", skipped: "Skipped.", missing: "Not yet." };
     const MARK = { done: "✔", ready: "✔", skipped: "⏭", missing: "○" };
     const row = (q, label) => {
@@ -534,7 +535,7 @@
     state.health = W.health(state.facts);
 
     /* The note is set from the files only when a game opens; after that it moves only when the author acts. */
-    if (state.fresh) Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    if (state.fresh) Object.assign(state, { finished: null, started: null, step: null });
     if (state.fresh || (state.shown === undefined)) settle();
     /* Badges: stamped when the game gains one while being edited; not when it is opened with them. */
     const has = new Set(W.badges.earnedBy(state.facts));
@@ -590,9 +591,13 @@
     /* A game was opened: start again from what it already holds. */
     opened: () => {
       closeSheet({ stay: true });
-      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false });
+      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false, skippedNow: new Set() });
     },
     state,
+    /* The card open now, for what is read from it ("its price"). */
+    currentCard: () => state.sheet?.path ?? null,
+    /* Draw the open card again, after a pin changed its own shape (a pull asking for a number, a new tag). */
+    redrawCard: () => state.sheet?.view?.redraw(),
   });
 
   Editor.app?.onCheck?.(() => refresh());

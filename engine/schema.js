@@ -34,6 +34,8 @@
     item: ["kind", "use-label", "use-if", "on-use", "on-gain", "passive"],
     stat: ["start", "min", "max", "display", "index", "on-empty"],
     lore: [],
+    /* A weighted table (spec 007): rows of an element, a tag, another table or nothing, each with a weight. */
+    table: ["entries"],
     "": ["choose-if", "blocked", "on-choose", "entrance"],
   };
   const COMMON = ["name", "type", "step", "tags", "available"];

@@ -125,7 +125,9 @@
     const [check] = tree.items;
     equal(termsOf(check.left).map(({ sign, v }) => [sign, v.t, v.name ?? v.value]), [[1, "stat", "nerve"], [1, "number", 5]]);
     equal(termsOf(check.right).map(({ sign, v }) => [sign, v.t, v.sides ?? v.value]), [[1, "dice", 12], [-1, "number", 1]]);
-    equal(termsOf(Editor.condition.read("a - (nerve + 2) > 1").items[0].left), null, "a remembered word is not offered");
+    /* Since spec 006 a value read by name ("its price", "foe.strength") is a term too. */
+    equal(termsOf(Editor.condition.read("a - (nerve + 2) > 1").items[0].left).map(({ sign, v }) => [sign, v.t, v.name ?? v.value]), [[1, "remembered", "a"], [-1, "stat", "nerve"], [-1, "number", 2]], "a value read by name is a term");
+    equal(termsOf(Editor.condition.read("nerve * 2 > 3").items[0].left), null, "times is still not a sum");
     assert(!pins.isSimple(Editor.condition.read("nerve * 2 > 3")), "times is not a sum");
     for (const join of ["or", "xor", "nand", "nor"]) assert(pins.isSimple(Editor.condition.read(`has(bread) ${join} flag(met)`)), `${join} is a pin`);
     assert(!pins.isSimple(Editor.condition.read("has(bread) and flag(a) or flag(b)")), "mixed joins stay Advanced");

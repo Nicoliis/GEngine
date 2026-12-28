@@ -186,10 +186,12 @@
   const fresh = (el) => {
     let built;
     try { built = build(el); } catch (error) { fail(error); return message(el.name, error.message); }
-    if (built.hidden) { const root = document.createElement("div"); root.hidden = true; return root; }
+    if (built.hidden) { const root = document.createElement("div"); root.hidden = true; el.hiddenByData = true; return root; }
     for (const node of [built.root, ...built.root.querySelectorAll("*")]) setProps(node, node.edProps, null);
     fill(built.root, built.parts);
-    return built.root;
+    /* Built inside a <template>, the node belongs to its inert document until adopted: a link clicked there (the
+       ZIP download) would do nothing. */
+    return document.adoptNode(built.root);
   };
 
   const watch = (el) => {
@@ -288,7 +290,7 @@
     let built;
     try { built = build(el); }
     catch (error) { fail(error); return; }
-    if (built.hidden) { el.root.hidden = true; return; }
+    if (built.hidden) { el.root.hidden = true; el.hiddenByData = true; return; }
     const next = built.root;
     next.dataset.ed = el.name;
     if (el.key !== undefined) next.dataset.key = el.key;
@@ -300,10 +302,13 @@
       instances.delete(old);
       adopt(el, next);
       old.replaceWith(next);
+      el.hiddenByData = false;
       return;
     }
     patch(el.root, next, built.parts, live);
-    if (!next.hasAttribute("hidden")) el.root.hidden = false;
+    /* Shown again only when its own data() had hidden it: a root hidden by other code (a closed sheet) stays hidden. */
+    if (el.hiddenByData && !next.hasAttribute("hidden")) el.root.hidden = false;
+    el.hiddenByData = false;
     /* A node that had to move loses focus in some browsers: give it back, with its cursor. */
     if (live && live.isConnected && document.activeElement !== live) {
       live.focus({ preventScroll: true });

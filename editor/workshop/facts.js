@@ -152,6 +152,65 @@
     const wordCount = docs.reduce((sum, doc) => sum + (String(doc.body ?? "").match(WORD)?.length ?? 0), 0);
     const joined = (refs?.graph?.links ?? []).filter((link) => ["both", "oneway", "joined"].includes(link.kind) && !link.dynamic);
 
+    /* ---------- tags, pulls and values (spec 006) ---------- */
+    const S = Editor.workshop.stored;
+    const tags = {};
+    for (const doc of docs) for (const tag of doc.tags ?? []) (tags[tag] ??= []).push(doc.key);
+    const pulls = [];
+    for (const doc of docs) {
+      const skip = S.reserved(doc.path, doc);
+      for (const [name, value] of Object.entries(doc.meta)) {
+        const pull = skip.has(norm(name)) ? null : S.read(value);
+        if (pull) pulls.push({ name, key: doc.key, path: doc.path, isGame: doc.key === Engine.START_FILE, pull, tags: pull.tags.map(norm) });
+      }
+    }
+    /* Where a stored name is read: {{name}} or {{name.value}} in any text or value, or name.value in a check. */
+    const rawOf = (doc) => `${JSON.stringify(doc.meta)}\n${doc.body ?? ""}`;
+    const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const pullUses = pulls.filter((p) => docs.some((doc) => {
+      const own = doc.key === p.key;
+      if (!p.isGame && !own) return new RegExp(`\\{\\{\\s*${escape(p.key.split("/").pop())}\\.${escape(p.name)}\\b`, "i").test(rawOf(doc));
+      const text = own ? rawOf({ ...doc, meta: Object.fromEntries(Object.entries(doc.meta).filter(([k]) => k !== p.name)) }) : rawOf(doc);
+      return new RegExp(`\\{\\{\\s*${escape(p.name)}\\s*(\\}\\}|\\.)|(^|[^\\w.-])${escape(p.name)}\\.[\\w-]+`, "i").test(text);
+    })).map((p) => p.name);
+    /* A card's own value read by its own checks or results. */
+    const valuesRead = docs.filter((doc) => {
+      const values = Object.keys(S.ownValues(doc.path, doc));
+      if (!values.length) return false;
+      const rest = JSON.stringify(Object.fromEntries(Object.entries(doc.meta).filter(([k]) => !values.includes(k))));
+      return values.some((name) => new RegExp(`(^|[^\\w.-])${escape(name)}([^\\w-]|$)`).test(rest.replace(/"[^"]*":/g, ":")));
+    }).map((doc) => doc.key);
+    /* A name blank that reads a pulled name no pull gives any more (spec 006 FR-012): counted with the problems. */
+    const knownNames = new Set([...pulls.filter((p) => p.isGame).map((p) => norm(p.name)), ...Object.keys(library?.docs.get(Engine.START_FILE)?.meta ?? {}).map(norm),
+      ...(refs?.entities?.("value") ?? []).map((entity) => norm(entity.name))]);
+    const unknownRefs = [];
+    for (const doc of docs) {
+      const own = new Set([...pulls.filter((p) => p.key === doc.key).map((p) => norm(p.name)), ...Object.keys(S.ownValues(doc.path, doc)).map(norm)]);
+      const visit = (value) => {
+        if (typeof value === "string") {
+          const match = /^\{\{\s*([\w-]+)(?:\.([\w-]+))?\s*\}\}$/.exec(value.trim());
+          if (!match) return;
+          const [, first, second] = match;
+          const card = second && library?.find(first, doc.key);
+          const fine = knownNames.has(norm(first)) || own.has(norm(first)) || (card && pulls.some((p) => p.key === card.key && norm(p.name) === norm(second))) || (!second && library?.find(first, doc.key));
+          if (!fine) unknownRefs.push({ message: `"${value.trim()}" is not stored by any pull any more.`, where: doc.path });
+        } else if (Array.isArray(value)) value.forEach(visit);
+        else if (isMap(value)) Object.values(value).forEach(visit);
+      };
+      for (const [key, value] of Object.entries(doc.meta)) if (Engine.schema.isEffects(key) || norm(key) === "actions") visit(value);
+    }
+    const allProblems = [...problems, ...unknownRefs];
+
+    /* ---------- weighted tables (spec 007) ---------- */
+    const tableDocs = typed("table");
+    const tables = tableDocs.map((doc) => doc.key);
+    /* A table with at least two rows that weigh differently: some things are rarer than others. */
+    const weightedTables = tableDocs.filter((doc) => new Set(Engine.tableRows(doc).map((row) => row.weight)).size >= 2).map((doc) => doc.key);
+    /* A table something takes from: a pull's source, or any draw command naming it. */
+    const tableUses = tableDocs.filter((table) => pulls.some((p) => p.pull.source && library?.find(p.pull.source, p.key)?.key === table.key)
+      || docs.some((doc) => doc.key !== table.key && [...rawOf(doc).matchAll(/\/(?:drawfrom|drawuniquefrom|all)\(\s*([^,()=\s"]+)/gi)].some((m) => library?.find(m[1], doc.key)?.key === table.key)))
+      .map((doc) => doc.key);
+
     return {
       documents: docs.length, start, titled, title: typeof title === "string" ? title : "",
       written: docs.filter((doc) => String(doc.body ?? "").trim() !== "").map((doc) => doc.key),
@@ -163,7 +222,9 @@
       endings, reachableEndings, lockedPlaces, meetableLocks, secretPlaces,
       flagsSet, flagsChecked, unlocks, draws, dice, rolls, branches, paths: joined.length,
       actionCount, decisionCount, wordCount,
-      problems: problems.length, problemList: problems,
+      problems: allProblems.length, problemList: allProblems,
+      tags, pulls, pullUses, valuesRead, unknownRefs,
+      tables, weightedTables, tableUses,
     };
   }
 

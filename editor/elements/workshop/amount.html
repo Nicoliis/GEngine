@@ -3,6 +3,7 @@
 <template>
   <span class="ws-amount" role="group" aria-label="${props.label}">${terms.map((term) => html`${term.sign && html`<button type="button" class="ws-seg ws-sign" aria-label="${term.sign.label}" data-act="${term.sign.id}">${term.sign.text}</button>`}${term.stat ? part("workshop/name-blank", term.stat)
     : term.number ? part("workshop/number-blank", term.number)
+    : term.value ? part("workshop/value-blank", term.value)
     : term.dice ? html`<span class="ws-dice"><span class="ws-word">roll</span>${part("workshop/number-blank", term.dice.count)}<span class="ws-word">d</span>${part("workshop/number-blank", term.dice.sides)}</span>` : ""}`)}${more && html`<button type="button" class="ws-seg ws-add-term" data-coach="add-term" aria-label="Add to ${props.label}: a stat, a number${props.dice ? " or a dice roll" : ""}" data-act="${more}">±</button>`}</span>
 </template>
 
@@ -18,13 +19,15 @@
             sign: i > 0 && { label: term.sign < 0 ? "minus (tap for plus)" : "plus (tap for minus)", text: term.sign < 0 ? "−" : "+", id: el.act(() => replace(i, { sign: -term.sign })) },
             stat: v.t === "stat" && { kind: "stat", value: v.name, env, choose: (r) => { if (r.create) env.pendingCreate = r.create; replace(i, { v: { t: "stat", name: r.name } }); } },
             number: v.t === "number" && { value: v.value, set: (value) => replace(i, { v: { t: "number", value } }), label: `${label}: a number` },
+            /* A value read by name: the card's own (its price) or a pulled card's (foe's strength), spec 006. */
+            value: v.t === "remembered" && { value: v.name, label: `${label}: a value`, set: (next) => replace(i, { v: typeof next === "number" ? { t: "number", value: next } : { t: "remembered", name: next } }) },
             dice: v.t === "dice" && {
               count: { value: v.count, set: (count) => replace(i, { v: { ...v, count: whole(count, 1, v.count) } }), label: "How many dice" },
               sides: { value: v.sides, set: (sides) => replace(i, { v: { ...v, sides: whole(sides, 2, v.sides) } }), label: "Sides on each die" },
             },
           };
         }),
-        more: env.offered().has("dice") ? String(el.act(() => Editor.workshop.card.termMenu(el.root, terms, set, label, dice))) : "",
+        more: env.offered().has("dice") || ((env.offered().has("values") || env.offered().has("tags-pulls")) && Editor.workshop.stored.numbers(Editor.workshop.currentCard?.()).length > 0) ? String(el.act(() => Editor.workshop.card.termMenu(el.root, terms, set, label, dice))) : "",
       };
     },
   });

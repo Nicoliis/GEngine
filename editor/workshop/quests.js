@@ -163,14 +163,61 @@
       done: (f) => f.rolls.length >= 1,
       tryAt: ({ facts, path }) => path(firstOf(facts.rolls)),
     },
+    /* Spec 006: tags and pulls, and the values a card carries. */
+    {
+      id: "t-pulls", aim: "Let chance decide who you meet.", teaches: "Tags and pulling",
+      explain: "Tag a few cards alike (\"foe\"), then pull one of them into a name on the game card: each run meets a different one, and any text can say which with + Insert.",
+      unlocks: ["tags-pulls"], uses: ["card:item", "card:page"],
+      steps: [
+        step("Make two or three small cards of one kind with + New card: the ones chance will choose from.", "new-card", "A wolf"),
+        step("On each of them, + Pin › Tags, and give them the same tag.", "add-tag", "foe"),
+        step("On the game card, + Pin › Pull from…: \"one, never twice\" of the elements with that tag, and store it into a name.", "pull-source", "foe"),
+        step("On a place, tap + Insert in its text and choose that name: the text now says which one was pulled.", "insert"),
+      ],
+      done: (f) => {
+        const shared = Object.entries(f.tags ?? {}).filter(([, keys]) => keys.length >= 2).map(([tag]) => tag);
+        return (f.pulls ?? []).some((p) => p.tags.some((tag) => shared.includes(tag)) && (f.pullUses ?? []).includes(p.name));
+      },
+      tryAt: ({ facts, path }) => {
+        const used = (facts.pulls ?? []).find((p) => (facts.pullUses ?? []).includes(p.name));
+        return used ? path(used.key) : null;
+      },
+    },
+    {
+      id: "t-values", aim: "Give something a price.", teaches: "Values",
+      explain: "A card can carry numbers of its own, such as a price. Its own checks and results read them (\"only if Coin is at least its price\"), and so does whoever pulls it.",
+      unlocks: ["values"], uses: ["actions", "conditions", "stat-change"],
+      steps: [
+        step("On a place or a page, + Pin › Values, add \"price\" and give it a number.", "add-value", "price"),
+        step("In a \"Player can\" action of the same card, make it need something: Coin is at least, then ± › a value › its price.", "add-check"),
+        step("Add a result that takes away its price from Coin: + Add a result › ± A stat, then 𝑥 › its price.", "add-result"),
+      ],
+      done: (f) => (f.valuesRead ?? []).length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.valuesRead ?? [])),
+    },
+    /* Spec 007: weighted tables. */
+    {
+      id: "t-tables", aim: "Make some things rarer than others.", teaches: "Tables",
+      explain: "A table lists what can come out, each with a weight: a row that weighs 5 comes out five times as often as one that weighs 1. A whole tag can be one row (its cards share the weight), and so can nothing at all. Pull from it, or give one from it each time something happens.",
+      unlocks: ["tables"], uses: ["card:item", "give-take"],
+      steps: [
+        step("+ New card › Table: the things that can come out.", "new-card", "Chest"),
+        step("On it, + element (or + tag) a few times, then type a bigger weight for the common ones: the chance is shown beside each.", "add-row"),
+        step("Where something happens, + Add a result › Give one from a table…, and choose it. (Or + Pin › Pull from… › A table…)", "add-result"),
+      ],
+      done: (f) => (f.weightedTables ?? []).some((key) => (f.tableUses ?? []).includes(key)),
+      tryAt: ({ facts, path }) => path(firstOf((facts.weightedTables ?? []).filter((key) => (facts.tableUses ?? []).includes(key)))),
+    },
   ];
 
   const ALL = [...CHAPTER, ...TEACHING];
 
   const get = (id) => ALL.find((quest) => quest.id === id) ?? null;
 
-  /* The first chapter quest neither done nor skipped; null once the chapter is complete. */
-  const current = (facts, profile) => CHAPTER.find((quest) => !quest.done(facts) && !profile.skipped.includes(quest.id)) ?? null;
+  /* The first chapter quest neither done by the game's files nor skipped while this game is open; null once the
+     chapter is complete. A skip belongs to the moment, not to the author: reopening the game offers the quest again
+     (skipped: the ids skipped in this session of this game). */
+  const current = (facts, profile, skipped = []) => CHAPTER.find((quest) => !quest.done(facts) && !skipped.includes(quest.id)) ?? null;
   const chapterComplete = (facts, profile) => current(facts, profile) === null;
 
   /* Suggestions after the chapter: health gaps first, then things not used yet, then tools still locked (≤ 3). */
@@ -203,7 +250,8 @@
     }
     return profile;
   };
-  /* Skip, I know this: the quest is passed over and its tools are unlocked. */
+  /* Skip, I know this: the quest's tools are unlocked, and the profile counts it for the rank. Which quest the note
+     shows next is the caller's (workshop.js keeps the skips of the game open now, and forgets them when it closes). */
   const skip = (profile, id) => {
     if (!profile.skipped.includes(id)) profile.skipped.push(id);
     for (const tool of get(id)?.unlocks ?? []) if (!profile.unlocked.includes(tool)) profile.unlocked.push(tool);

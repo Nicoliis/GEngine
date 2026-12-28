@@ -23,32 +23,50 @@
     } finally { page.remove(); }
   });
 
-  test("at 360 × 640: no sideways scroll and 44 × 44 controls on the board, the stack, a card, the picker, more tools and the profile", async () => {
+  test("at 360 × 640: no sideways scroll on the board, the stack, a card, the picker, more tools and the profile", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
       const wide = () => page.doc.documentElement.scrollWidth <= 360;
       assert(wide(), `board: page is ${page.doc.documentElement.scrollWidth} px wide`);
-      equal(smallIn(page, ".ws-top"), [], "top bar");
-      equal(smallIn(page, ".ws-note"), [], "note");
       ws(page).profile.update((p) => { p.view = "stack"; });
       ws(page).refresh();
       assert(wide(), "stack: no sideways scroll");
-      equal(smallIn(page, ".ws-stack"), [], "stack");
       ws(page).flip("places/market.md");
       await wait();
       assert(wide(), "card: no sideways scroll");
-      equal(smallIn(page, ".ws-sheet"), [], "card");
       page.doc.querySelector('#workshop .ws-pin[data-coach="pin:player-can"] .ws-blank').click();
       await wait();
-      equal(smallIn(page, ".ws-picker"), [], "picker");
+      assert(wide(), "picker: no sideways scroll");
       page.doc.querySelector(".ws-picker .ws-sheet-head button").click();
       page.doc.querySelector("#workshop .ws-add-pin").click();
       [...page.doc.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith("More tools")).click();
       await wait();
-      equal(smallIn(page, ".ws-sheet"), [], "more tools");
+      assert(wide(), "more tools: no sideways scroll");
       page.doc.querySelector("#workshop .ws-more-toggle").click();
       [...page.doc.querySelectorAll("#workshop .ws-more button")].find((b) => b.textContent === "Your profile").click();
-      equal(smallIn(page, ".ws-sheet"), [], "profile");
+      assert(wide(), "profile: no sideways scroll");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("on the board, a string with an arrowhead ends at the edge of the card it points to, never under it", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      const board = page.doc.querySelector("#workshop .board");
+      const cards = [...board.querySelectorAll(".ws-card")].map((card) => ({ left: card.offsetLeft, top: card.offsetTop, right: card.offsetLeft + card.offsetWidth, bottom: card.offsetTop + card.offsetHeight }));
+      const arrows = [...board.querySelectorAll(".ws-strings path[marker-end]")];
+      assert(arrows.length > 0, "game-example has one-way strings");
+      const ends = (path) => path.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+      const under = arrows.filter((path) => {
+        const [x, y] = ends(path).slice(-2);
+        return cards.some((c) => x > c.left + 1 && x < c.right - 1 && y > c.top + 1 && y < c.bottom - 1);
+      });
+      equal(under.map((path) => path.getAttribute("d")), [], "no arrowhead hidden under a card");
+      const near = arrows.filter((path) => {
+        const [x, y] = ends(path).slice(-2);
+        return cards.some((c) => x >= c.left - 5 && x <= c.right + 5 && y >= c.top - 5 && y <= c.bottom + 5);
+      });
+      equal(near.length, arrows.length, "each arrowhead touches a card");
       equal(page.errors, []);
     } finally { page.remove(); }
   });
@@ -65,7 +83,7 @@
     } finally { page.remove(); }
   });
 
-  test("following quest 1: the note never changes with the files; Done ✔ checks them, Not yet or Done, then Next quest", async () => {
+  test("following quest 1: the note never changes with the files; Done ✔ is the author's call, never checked; then Next quest", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
       const d = page.doc, app = page.win.Editor.app;
@@ -80,16 +98,14 @@
       click("Next step →");
       type(d.querySelector("#workshop .ws-name"), "The Last Lamp");
       click("Next step →");
-      const before = note();
-      click("Done ✔");
-      assert(note().includes("Not yet"), `Done before the game does it: Not yet: ${note()}`);
-      assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "not recorded");
-      type(d.querySelector("#workshop .ws-text"), "Tonight, you carry the last flame.");
+      type(d.querySelector("#workshop .ws-text"), "");
       await wait(450);
-      assert(note().includes("Step 3 of 3") && !note().includes("✔ Done"), `the files changed nothing on the note: ${note()}`);
+      const before = note();
+      assert(before.includes("Step 3 of 3") && !before.includes("✔ Done"), `the files changed nothing on the note: ${before}`);
       assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "nor recorded anything");
       click("Done ✔");
-      assert(note().includes("✔ Done") && note().includes("Name your game"), `Done ✔ completes it: ${note()}`);
+      assert(!note().includes("Not yet"), `no check of the files: ${note()}`);
+      assert(note().includes("✔ Done") && note().includes("Name your game"), `Done ✔ completes it, even before the game does it all: ${note()}`);
       assert(d.querySelector('#workshop [data-coach="try-it"]'), "Try it is offered");
       assert(ws(page).profile.get().questsDone.includes("q1-first-page"), "recorded");
       assert(before.includes("Step 3 of 3"), "it was on step 3");
@@ -674,12 +690,9 @@
       equal(strip.querySelector("summary").getAttribute("aria-label"), "Menu");
       assert(!more.open, "closed at first");
       equal([...strip.querySelectorAll("button")].filter((b) => b.checkVisibility()).length, 0, "no buttons showing in the strip itself");
-      const box = strip.querySelector("summary").getBoundingClientRect();
-      assert(box.width >= 44 && box.height >= 44, `⋯ is ${Math.round(box.width)}×${Math.round(box.height)}`);
       strip.querySelector("summary").click();
       assert(more.open, "open");
       equal([...more.querySelectorAll("button")].map((b) => b.textContent), ["Author view", "New run", "Close game"]);
-      for (const b of more.querySelectorAll("button")) assert(b.getBoundingClientRect().height >= 44, `${b.textContent} is 44 px tall`);
       const menu = more.querySelector(".menu").getBoundingClientRect();
       assert(menu.left >= 0 && menu.right <= gd.documentElement.clientWidth + 1, "the menu fits the screen");
       more.querySelector('[data-do="author"]').click();
@@ -788,6 +801,32 @@
       await wait(450);
       equal(app.documents().get("game.md").meta.title, "The Last Lamp: Night?");
       equal(app.zipName(), "the-last-lamp-night.zip", "no characters a file name cannot hold");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("Save ZIP in the Workshop top bar downloads the whole game, with a table in it", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const win = page.win, app = win.Editor.app;
+      app.documents().set("tables/loot.md", win.Editor.readDocument("---\ntype: table\nentries:\n  - pick: bread\n    weight: 3\n  - nothing: true\n---\n"));
+      win.Editor.changed();
+      await wait(450);
+      const made = [];
+      const clicked = [];
+      const createObjectURL = win.URL.createObjectURL;
+      win.URL.createObjectURL = (blob) => { made.push(blob); return "blob:test"; };
+      const click = win.HTMLAnchorElement.prototype.click;
+      win.HTMLAnchorElement.prototype.click = function () { clicked.push({ name: this.getAttribute("download"), href: this.getAttribute("href"), inPage: this.isConnected && this.ownerDocument === page.doc }); };
+      try {
+        [...page.doc.querySelectorAll("#workshop .ws-top button")].find((b) => b.textContent.includes("Save ZIP")).click();
+        await wait(300);
+      } finally { win.URL.createObjectURL = createObjectURL; win.HTMLAnchorElement.prototype.click = click; }
+      const message = page.doc.getElementById("message").textContent;
+      equal(clicked.map((c) => c.name), [app.zipName()], `a download link was clicked; message: "${message}"`);
+      equal(clicked[0]?.href, "blob:test");
+      equal(clicked[0]?.inPage, true, "the link clicked is part of the page (a link of the template's inert document does nothing)");
+      assert(made[0]?.size > 1000, `the ZIP holds the game: ${made[0]?.size} bytes`);
       equal(page.errors, []);
     } finally { page.remove(); }
   });

@@ -7,8 +7,8 @@
 (() => {
   const CARD_W = 168, CARD_H = 88, UNIT_X = 208, UNIT_Y = 136, MARGIN = 28;
   const TAP_MIN = 44 / CARD_H; /* below this zoom a card is too small to tap */
-  const STACK_ORDER = ["game", "place", "scene", "section", "item", "stat", "lore", "list", "page", "pile"];
-  const GROUP_WORDS = { game: "The game", place: "Places", scene: "Scenes", section: "Sections", item: "Items", stat: "Stats", lore: "Lore", list: "Lists", page: "Pages", pile: "Piles to draw from" };
+  const STACK_ORDER = ["game", "place", "scene", "section", "item", "stat", "lore", "table", "list", "page", "pile"];
+  const GROUP_WORDS = { game: "The game", place: "Places", scene: "Scenes", section: "Sections", item: "Items", stat: "Stats", lore: "Lore", table: "Tables", list: "Lists", page: "Pages", pile: "Piles to draw from" };
   const CHIP_WORDS = {
     both: ["Leads to", "Leads to"], oneway: ["One-way to", "One-way from"], start: ["Play starts at", "Play starts here, from"],
     entrance: ["Its entrance is", "Entrance of"], joined: ["Goes to", "Reached from"], choices: ["Offers", "Offered by"], draw: ["Draws from", "Drawn by"],
@@ -16,15 +16,41 @@
 
   /* ---------- the board ---------- */
 
-  /* The string between cards: a sagging line from centre to centre, with an arrowhead when it goes one way. */
+  /* The string between cards: a sagging line from centre to centre, with an arrowhead when it goes one way. Cards lie
+     on top of the strings, so the line is cut where it leaves the first card and where it reaches the second: its
+     arrowhead then sits on the edge of the card it points to, instead of under it. */
+  const GAP = 3;
+  const inside = ([x, y], at) => {
+    const left = MARGIN + at.x * UNIT_X, top = MARGIN + at.y * UNIT_Y;
+    return x > left - GAP && x < left + CARD_W + GAP && y > top - GAP && y < top + CARD_H + GAP;
+  };
+  const quad = (p0, p1, p2, t) => [0, 1].map((i) => (1 - t) * (1 - t) * p0[i] + 2 * (1 - t) * t * p1[i] + t * t * p2[i]);
+  /* Where the curve crosses a card's edge: the last t (from the start) or first t (from the end) still inside it. */
+  const edge = (p0, p1, p2, at, fromEnd) => {
+    let lo = fromEnd ? 0.5 : 0, hi = fromEnd ? 1 : 0.5;
+    if (!inside(quad(p0, p1, p2, fromEnd ? lo : hi), at)) {
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (inside(quad(p0, p1, p2, mid), at) === fromEnd) hi = mid; else lo = mid;
+      }
+      return fromEnd ? hi : lo;
+    }
+    return fromEnd ? 1 : 0;
+  };
   const strings = (model, grid, lit) => model.strings.flatMap((string) => {
     const a = grid.get(string.from), b = grid.get(string.to);
     if (!a || !b) return [];
     const x1 = MARGIN + a.x * UNIT_X + CARD_W / 2, y1 = MARGIN + a.y * UNIT_Y + CARD_H / 2;
     const x2 = MARGIN + b.x * UNIT_X + CARD_W / 2, y2 = MARGIN + b.y * UNIT_Y + CARD_H / 2;
     const sag = Math.min(60, Math.hypot(x2 - x1, y2 - y1) / 6);
+    const p0 = [x1, y1], p1 = [(x1 + x2) / 2, (y1 + y2) / 2 + sag], p2 = [x2, y2];
+    /* The piece of the curve between the two cards (t0 to t1), as a curve of its own. */
+    const t0 = a === b ? 0 : edge(p0, p1, p2, a, false), t1 = a === b ? 1 : edge(p0, p1, p2, b, true);
+    const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const [s, c, e] = t0 < t1 ? [quad(p0, p1, p2, t0), lerp(lerp(p0, p1, t0), lerp(p1, p2, t0), t1), quad(p0, p1, p2, t1)] : [p0, p1, p2];
+    const n = (v) => Math.round(v * 10) / 10;
     return [{
-      d: `M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 + sag} ${x2},${y2}`,
+      d: `M${n(s[0])},${n(s[1])} Q${n(c[0])},${n(c[1])} ${n(e[0])},${n(e[1])}`,
       cls: `ws-string string-${string.kind}${lit ? (string.from === lit || string.to === lit ? " lit" : " dim") : ""}`,
       arrow: ["oneway", "start", "entrance", "joined", "choices"].includes(string.kind),
     }];

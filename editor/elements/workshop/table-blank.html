@@ -1,0 +1,31 @@
+<!-- TABLE BLANK: a blank for a table ("Give one from [chest]"): a tap offers the game's tables. When the table can also
+     give something that is not an item (a place, a stat…), a note says so: the player gets only items. -->
+<style>
+  & { display: inline-flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+  button { min-height: 44px; }
+  .ws-note { color: var(--warn, #b06000); font-size: .9em; }
+</style>
+
+<template>
+  <span><button type="button" class="ws-blank${shown ? "" : " empty"}" aria-label="${props.label ?? "Choose a table"}${shown ? `: ${shown}` : ""}">${shown || "choose a table…"}</button>${warn && html`<span class="ws-note" role="note">${warn}</span>`}</span>
+</template>
+
+<script>
+  /* Rows of the table that are not items (nothing is fine: then the player simply gets nothing). */
+  const warnOf = (name) => {
+    const library = Editor.app?.library?.();
+    const doc = name && library?.find(name, null);
+    if (!doc || doc.type !== "table") return "";
+    const odd = Engine.tableLeaves(library, library.tableBag(doc)).filter((leaf) => !leaf.nothing && leaf.doc && leaf.doc.type !== "item");
+    return odd.length ? `${odd.length === 1 ? "One row is" : `${odd.length} rows are`} not an item: only items can be given.` : "";
+  };
+  element({
+    data: ({ value }) => ({ shown: value ? Editor.workshop.card.display("table", value) : "", warn: warnOf(value) }),
+    events: {
+      "click button": async (event, target, el) => {
+        const result = await Editor.workshop.tables.pickTable();
+        if (result?.name) el.props.set(result.name);
+      },
+    },
+  });
+</script>

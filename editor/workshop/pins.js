@@ -21,7 +21,8 @@
   /* A side of a comparison as a sum the card can show: terms joined by + or −, each a stat, a number or a dice roll
      ("Nerve + 5", "1d12 − 1"). termsOf(side) -> [{ sign: 1|-1, v }] or null; sideOf(terms) turns them back into the
      condition model's side (one plain term stays itself; a sum becomes a calculation, read by Editor.calculation). */
-  const TERM_KINDS = new Set(["stat", "number", "dice"]);
+  /* remembered: a value read by name, such as a card's own "price" or a pulled "foe.strength" (spec 006). */
+  const TERM_KINDS = new Set(["stat", "number", "dice", "remembered"]);
   const flatten = (tree, sign, out) => {
     if (tree.t !== "group" || (tree.op !== "+" && tree.op !== "-") || !tree.items.length) return false;
     return tree.items.every((item, i) => {
@@ -40,7 +41,7 @@
     const out = [];
     return flatten(side.tree, 1, out) && out[0].sign === 1 ? out : null;
   };
-  const termDone = ({ v }) => (v.t === "stat" ? Boolean(v.name) : v.t === "number" ? Number.isFinite(v.value)
+  const termDone = ({ v }) => (v.t === "stat" || v.t === "remembered" ? Boolean(v.name) : v.t === "number" ? Number.isFinite(v.value)
     : v.t === "dice" ? Number.isInteger(v.count) && v.count >= 1 && Number.isInteger(v.sides) && v.sides >= 2 : false);
   /* Unfinished terms stay as { t: "terms" } on the card until every one is filled in. */
   const sideOf = (terms) => {
@@ -61,7 +62,7 @@
 
   /* The tool each condition check and each result word needs (contracts/pins.md). */
   const CHECK_TOOL = { carrying: "give-take", compare: "stat-change", flag: "flags", knows: "card:lore", visited: "paths" };
-  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", add: "stat-change", "take away": "stat-change", set: "stat-change", if: "branch", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
+  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", "give from": "tables", add: "stat-change", "take away": "stat-change", set: "stat-change", if: "branch", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
 
   /* ---------- results a pin can show ---------- */
 

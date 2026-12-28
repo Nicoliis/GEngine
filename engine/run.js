@@ -111,27 +111,39 @@
 
     /* -- bags -- */
 
+    /* A first argument that is a tag (/drawfrom(tag=foe)) draws from the whole game: the name is then empty. */
     bagRequest(args, ctx) {
-      const [name, ...rest] = args.map((arg) => (isCommand(arg) ? this.resolve(arg, ctx) : this.render(arg, ctx)));
+      const all = args.map((arg) => (isCommand(arg) ? this.resolve(arg, ctx) : this.render(arg, ctx)));
+      const [name, ...rest] = /^tag\s*=/i.test(String(all[0] ?? "")) ? ["", ...all] : all;
       const tags = rest.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => norm(arg.split("=")[1]));
       const count = rest.find((arg) => !/^tag\s*=/i.test(arg));
       return { name: name ?? "", tags, count: count === undefined ? null : this.number(count, ctx) };
     }
 
-    bag(name, ctx) {
+    bag(name, ctx, tags = []) {
+      if (!name && tags.length) return this.library.everything(tags);
       const bag = this.library.bag(name, ctx.self);
       if (!bag) problems.add(`There is no folder or file called "${this.plain(name)}" to draw from.`, this.pathOf(ctx.self));
       return bag;
     }
 
     candidates(bag, tags) {
+      if (bag.table) return this.tableEntries(bag).filter(({ doc }) => !tags.length || (doc && tags.every((tag) => doc.tags.includes(tag))));
       return bag.entries.filter(({ doc }) =>
         doc ? this.isAvailable(doc) && tags.every((tag) => doc.tags.includes(tag)) : !tags.length);
     }
 
+    /* A weighted table as leaves { value, doc, weight } (spec 007): an element row gives its weight; a tag row shares
+       it equally among the available elements carrying the tag; a table row spreads it over that table's own leaves,
+       by their chances; a nothing row is a leaf with no document. Leaves of one element add up. A table reaching
+       itself counts for nothing there (the checker names it). */
+    tableEntries(bag) {
+      return Engine.tableLeaves(this.library, bag, (doc) => this.isAvailable(doc));
+    }
+
     draw(args, ctx, unique) {
       const { name, tags, count } = this.bagRequest(args, ctx);
-      const bag = this.bag(name, ctx);
+      const bag = this.bag(name, ctx, tags);
       if (!bag) return count === null ? "" : [];
       const taken = unique ? (this.state.bags[bag.key] ??= []) : [];
       const left = this.candidates(bag, tags);
@@ -145,9 +157,20 @@
           problems.add(`"${bag.key}" ran out: there was nothing left to draw.`, this.pathOf(ctx.self));
           break;
         }
-        const at = Math.floor(this.random() * left.length);
+        /* Weighted leaves (a table) by their weights; anything else uniformly, as before. */
+        if (unique && left.every((entry) => entry.nothing)) {
+          problems.add(`"${bag.key}" ran out: there was nothing left to draw.`, this.pathOf(ctx.self));
+          break;
+        }
+        let at;
+        if (bag.table) {
+          const total = left.reduce((sum, entry) => sum + entry.weight, 0);
+          let point = this.random() * total;
+          at = left.findIndex((entry) => (point -= entry.weight) < 0);
+          if (at < 0) at = left.length - 1;
+        } else at = Math.floor(this.random() * left.length);
         const entry = left[at];
-        if (unique) { taken.push(entry.value); left.splice(at, 1); }
+        if (unique && !entry.nothing) { taken.push(entry.value); left.splice(at, 1); }
         drawn.push(this.takeOut(entry, ctx));
       }
       return count === null ? drawn[0] ?? "" : drawn;
