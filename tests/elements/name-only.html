@@ -1,0 +1,12 @@
+<!-- TEST: a view added with one file and one list entry: it shows the open document's file name. -->
+<template>
+  <div class="page name-only"><p class="name-only-text">${props.ctx.fileName}</p></div>
+</template>
+
+<script>
+  Editor.views.register({
+    id: "name-only", label: "Name", order: 9,
+    applies: () => true,
+    render: (doc, ctx) => Editor.ui.mount("name-only", { doc, ctx }),
+  });
+</script>

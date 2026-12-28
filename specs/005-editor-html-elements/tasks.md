@@ -444,17 +444,19 @@ FR-012, FR-023, SC-005).
 **Independent Test**: quickstart.md §5. Add `views/name-only` with one file and one list entry, see a "Name" tab
 that updates per document, then remove both.
 
-- [ ] T061 [US3] Add a test to `tests/elements.test.js` that loads a temporary element list containing
+- [X] T061 [US3] Add a test to `tests/elements.test.js` that loads a temporary element list containing
   `tests/elements/name-only.html` (registers a view showing the file name) in an editor frame. It asserts that
   the tab appears and updates when another document opens, with no other file changed.
-- [ ] T062 [US3] Add a test to `tests/elements.test.js` that loads the editor with one listed element missing
+  - *Done note*: in `tests/elements.test.js` with `tests/elements/name-only.html`, loaded into the real editor in a frame with `Editor.ui.load([...], "../tests/elements/")`.
+- [X] T062 [US3] Add a test to `tests/elements.test.js` that loads the editor with one listed element missing
   (name not on disk). It asserts that the message "The editor part "<name>" could not be loaded" is shown where
   it would be mounted, that the rest works, and that `page.errors` has only the logged load error.
-- [ ] T063 [US3] Write the comment above the element list in `editor/index.html`, as the player's `index.html`
+- [X] T063 [US3] Write the comment above the element list in `editor/index.html`, as the player's `index.html`
   does: "Visual elements: editor/elements/<name>.html, one for each name below. Styles apply in this order." Add
   a short header to `editor/elements.js` describing the file shape, the template scope, `?attr`, `.value`,
   `part`, `events`, `mounted` and `removed`, in the style of `engine/ui.js`'s header.
-- [ ] T064 [US3] Add a section "Editor elements" to GUIDE.md, or a maintainer note it links to: where the files
+  - *Done note*: the list's comment is in `editor/element-list.js` (the one list, research R6), and the file shape is described at the top of `editor/elements.js`.
+- [X] T064 [US3] Add a section "Editor elements" to GUIDE.md, or a maintainer note it links to: where the files
   live, the subfolders, the file shape, how to add one (file plus list entry), what stays in .js, and how screen
   baselines are recorded before changing a screen (FR-023).
 
@@ -469,13 +471,14 @@ that updates per document, then remove both.
 **Independent Test**: Searching the editor's .js files finds no piece-by-piece markup and no `Editor.h`. The
 rule test passes with an empty not-yet-moved list.
 
-- [ ] T065 [US4] Remove `Editor.h` and `Editor.fill` from `editor/controls.js`. Remove `h` from the
+- [X] T065 [US4] Remove `Editor.h` and `Editor.fill` from `editor/controls.js`. Remove `h` from the
   `Editor.Controls` export, and remove every `const h = (...args) => …` left in editor files. Make
   `tests/rule.test.js` fail if `NOT_YET_MOVED` is not empty.
-- [ ] T066 [US4] Add a coexistence test to `tests/elements.test.js`: a node built by hand-written code
+- [X] T066 [US4] Add a coexistence test to `tests/elements.test.js`: a node built by hand-written code
   (simulating an unmoved caller) holds a mounted element, and an element holds a `part`. Both redraw
   independently without losing focus, which shows `mount → Node` works in both directions.
-- [ ] T067 [US4] Re-read `specs/003-condition-builder/` and `specs/004-workshop-mode/contracts/shell.md` and
+  - *Done note*: in `tests/elements.test.js`.
+- [X] T067 [US4] Re-read `specs/003-condition-builder/` and `specs/004-workshop-mode/contracts/shell.md` and
   `pins.md`. Where they name a .js file that drew a screen now in `editor/elements/`, add one line pointing to the
   element file. Contracts and behaviour stay as they are.
 

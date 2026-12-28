@@ -8,9 +8,8 @@
   /* The renderer is the one place that turns markup into nodes. */
   const ALLOWED = new Set(["elements.js"]);
 
-  const NOT_YET_MOVED = new Set([
-    "controls.js",
-  ]);
+  /* Empty: the move is complete (spec 005 FR-020). A file listed here may build markup piece by piece. */
+  const NOT_YET_MOVED = new Set([]);
 
   const PATTERNS = [
     [/\bEditor\.h\(/, "Editor.h("],
@@ -66,5 +65,11 @@
       if (!found(await read(`../editor/${src}`)).length) moved.push(src);
     }
     equal(moved, [], "remove these from NOT_YET_MOVED in tests/rule.test.js");
+  });
+
+  test("the move is complete: no editor file may build markup piece by piece, and Editor.h is gone", () => {
+    equal([...NOT_YET_MOVED], []);
+    equal(typeof Editor.h, "undefined");
+    equal(typeof Editor.fill, "undefined");
   });
 })();

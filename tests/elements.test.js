@@ -157,3 +157,59 @@
     } finally { console.error = keep; globalThis.reportError = report; }
   });
 })();
+
+(() => {
+  group("Editor elements: adding one, and one that is broken (spec 005 US3)");
+
+  test("a new view is one file and one entry in the list: it shows, and follows the document opened", async () => {
+    const page = await editorPage();
+    try {
+      await page.win.Editor.ui.load(["name-only"], "../tests/elements/");
+      await openDoc(page, "items/bread.md");
+      page.doc.getElementById("tab-name-only").click();
+      await wait();
+      equal(page.doc.querySelector("#form .name-only-text").textContent, "bread");
+      await openDoc(page, "stats/food.md");
+      page.doc.getElementById("tab-name-only").click();
+      await wait();
+      equal(page.doc.querySelector("#form .name-only-text").textContent, "food");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("an element whose file is missing says so in plain words where it is used, and the editor keeps working", async () => {
+    const page = await editorPage();
+    try {
+      const logged = [];
+      page.win.console.error = (...args) => logged.push(args.map(String).join(" "));
+      await page.win.Editor.ui.load(["nowhere-to-be-found"], "../tests/elements/");
+      const node = page.win.Editor.ui.mount("nowhere-to-be-found", {});
+      assert(node.textContent.includes('The editor part "nowhere-to-be-found" could not be loaded'), node.textContent);
+      assert(logged.some((line) => line.includes("editor/elements/nowhere-to-be-found.html")), "the file is named in the log");
+      await openDoc(page, "items/bread.md");
+      equal(page.doc.querySelector("#form .card-title").textContent.includes("Bread"), true, "the editor still opens documents");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("old code and elements work inside each other: a mounted element in a node made by hand, and a node in an element, each redrawn without losing focus", async () => {
+    await Editor.ready;
+    const box = document.getElementById("sandbox");
+    box.hidden = false;
+    const hand = document.createElement("div");
+    box.replaceChildren(hand);
+    const echo = Editor.ui.mount("test-echo", { text: "inside a hand-made node", child: "part" });
+    hand.append(echo);
+    const field = echo.querySelector(".box");
+    field.focus();
+    Editor.ui.instance(echo).update({ text: "redrawn", child: "part again" });
+    equal(document.activeElement, field, "focus kept in the element inside hand-made code");
+    equal(echo.querySelector(".child").textContent, "part again", "its part follows");
+    const made = document.createElement("span");
+    made.className = "made-by-hand";
+    const holder = Editor.ui.mount("controls/pair", { nodes: [made] });
+    box.append(holder);
+    Editor.ui.instance(holder).update({ nodes: [made] });
+    equal(holder.querySelector(".made-by-hand"), made, "a node given to an element stays the same node");
+  });
+})();

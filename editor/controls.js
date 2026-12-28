@@ -1,21 +1,7 @@
 /* The small controls every view uses, drawn by the elements in editor/elements/controls/. Each edits a value in place
-   and calls Editor.changed(). Editor.h is kept only for the files not moved yet (specs/005-editor-html-elements). */
+   and calls Editor.changed(). Nothing here builds markup: the controls are elements (specs/005-editor-html-elements). */
 (() => {
   const { norm } = Engine;
-
-  const h = (Editor.h = (tag, props = {}, ...children) => {
-    const node = document.createElement(tag);
-    for (const [name, value] of Object.entries(props)) {
-      if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-      else if (name in node && name !== "list") node[name] = value;
-      else node.setAttribute(name, value);
-    }
-    node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
-    return node;
-  });
-
-  /* replaceChildren would write "null" for an empty part: put only the parts there are, as h() does. */
-  Editor.fill = (node, ...children) => { node.replaceChildren(...children.flat().filter((child) => child !== null && child !== undefined && child !== false)); return node; };
 
   /* The key as the file spells it ("On-Turn"), or the given name if it is not there yet. */
   const keyOf = (map, name) => Object.keys(map).find((key) => norm(key) === norm(name)) ?? name;
@@ -66,5 +52,5 @@
     if (result) apply(result);
   }, `Choose from every ${kind} in the game`);
 
-  Editor.Controls = { h, keyOf, put, number, show, row, button, input, area, select, raw, names, condition, chooser, chips, pair, note };
+  Editor.Controls = { keyOf, put, number, show, row, button, input, area, select, raw, names, condition, chooser, chips, pair, note };
 })();

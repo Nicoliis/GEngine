@@ -256,4 +256,11 @@ An element has up to three blocks, all optional. Their opening and closing tags 
 - `data` returning `false` hides the element. Without `data`, the template is always shown.
 - `events` are `"type selector"`, and `update(Engine)` runs before every redraw.
 - `<style global>` applies to the whole page.
+- **The editor's screens** are elements too, in `editor/elements/`, grouped in folders: `controls/` (fields and buttons used everywhere), `fields/`, `seekers/`, `shell/` (the document list, tabs, problems), `views/`, `popups/` (the condition, calculation and steps screens), `flows/` (quick flows) and `workshop/`. The `.js` files of the editor keep what it knows and does, and never build markup themselves (a test checks this).
+- **A new editor element:** create `editor/elements/<folder>/<name>.html` and add `"<folder>/<name>"` to the list in `editor/element-list.js`. A view registers itself from its own `<script>` with `Editor.views.register({ id, label, order, applies, render: (doc, ctx) => Editor.ui.mount("views/<name>", { doc, ctx }) })`. Editor elements work like the player's, with these differences (see the top of `editor/elements.js`):
+  - the template has exactly one root element, and sees `props` (what `Editor.ui.mount(name, props)` was given), `state`, `part(name, props)` to include another element, and `node(n)` to place a node made elsewhere;
+  - `?disabled="${flag}"` writes a boolean attribute only when true, and `.value="${text}"` sets a live value;
+  - a redraw patches the page in place, so the field being typed in keeps its text, cursor and focus; `data-key` keeps an item the same node when a list is reordered;
+  - `data(props, el)` may register a function with `el.act(fn)` and put its number in `data-act`, `data-input` or `data-change`.
+- **Before changing what an editor screen shows**, record its screens as they are: `powershell -ExecutionPolicy Bypass -File tests\record-screens.ps1` writes `tests/baseline/screens.json`, and the tests then check that every screen still shows the same text, names, states and focus order.
 - **A new command** is a function in `engine/commands.js`. **A new effect** is a function in `engine/effects.js`. If the new effect names documents, add it to `DOCUMENT_EFFECTS` in `engine/schema.js`, and a new key with a special meaning to `ROLES` there, so the checker and the editor follow it too.

@@ -6,6 +6,8 @@
 - `editor/popups.js`: the stack;
 - `editor/fields.js`: the one-line fields;
 - `editor/screens/condition.js`, `editor/screens/calculation.js`, `editor/screens/steps.js`: the construction screens.
+  - *Since spec 005*: the pop-up, the screens and the fields are drawn by elements in `editor/elements/popups/` and
+    `editor/elements/fields/`; these files keep what they do and build no markup. This contract is unchanged.
 
 ## Models (no page code; testable alone)
 

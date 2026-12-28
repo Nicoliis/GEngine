@@ -6,7 +6,7 @@ test("three levels: trail, inner Done, Cancel, outermost Done writes once with o
   try {
     const P = page.win.Editor.popup;
     const dialog = page.doc.getElementById("popup");
-    const level = (title, value, onRender) => ({ title, value, describe: (v) => String(v.n), render: (draft, api) => { onRender?.(draft, api); return page.win.Editor.Controls.h("p", {}, `${title} ${draft.n}`); } });
+    const level = (title, value, onRender) => ({ title, value, describe: (v) => String(v.n), render: (draft, api) => { onRender?.(draft, api); const p = page.doc.createElement("p"); p.textContent = `${title} ${draft.n}`; return p; } });
     let apiA, apiB;
     const outer = P.open(level("A", { n: 1 }, (d, api) => { apiA = api; }));
     const b = apiA.open(level("B", { n: 2 }, (d, api) => { apiB = api; }));

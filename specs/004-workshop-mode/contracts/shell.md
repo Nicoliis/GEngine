@@ -2,6 +2,8 @@
 
 How Workshop mode plugs into the existing editor page. Workshop mode depends only on what is listed here. The advanced editor's screens never depend on Workshop mode.
 
+*Since spec 005*: Workshop mode's screens (top bar, note, board, stack, sheets, card, picker, stamp) are drawn by elements in `editor/elements/workshop/`; `editor/workshop/*.js` keep what they do and build no markup. This contract is unchanged.
+
 ## What `editor/app.js` adds to `Editor.app`
 
 | Member | Behaviour |

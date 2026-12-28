@@ -1,6 +1,6 @@
 # Contract: Pins
 
-`Editor.workshop.pins` (`editor/workshop/pins.js`) is a registry, plus the one function that turns a document into the pins on its card.
+`Editor.workshop.pins` (`editor/workshop/pins.js`) is a registry, plus the one function that turns a document into the pins on its card. *Since spec 005*, a pin on the card is drawn by `editor/elements/workshop/pin.html`; this contract is unchanged.
 
 ## Registry
 
