@@ -62,7 +62,7 @@
 
   /* The tool each condition check and each result word needs (contracts/pins.md). */
   const CHECK_TOOL = { carrying: "give-take", compare: "stat-change", flag: "flags", knows: "card:lore", visited: "paths" };
-  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", add: "stat-change", "take away": "stat-change", set: "stat-change", if: "branch", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
+  const WORD_TOOL = { say: "write", give: "give-take", take: "give-take", "give from": "tables", add: "stat-change", "take away": "stat-change", set: "stat-change", if: "branch", go: "paths", leave: "card:scene", end: "endings", teach: "card:lore", remember: "flags", forget: "flags" };
 
   /* ---------- results a pin can show ---------- */
 

@@ -201,6 +201,16 @@
     }
     const allProblems = [...problems, ...unknownRefs];
 
+    /* ---------- weighted tables (spec 007) ---------- */
+    const tableDocs = typed("table");
+    const tables = tableDocs.map((doc) => doc.key);
+    /* A table with at least two rows that weigh differently: some things are rarer than others. */
+    const weightedTables = tableDocs.filter((doc) => new Set(Engine.tableRows(doc).map((row) => row.weight)).size >= 2).map((doc) => doc.key);
+    /* A table something takes from: a pull's source, or any draw command naming it. */
+    const tableUses = tableDocs.filter((table) => pulls.some((p) => p.pull.source && library?.find(p.pull.source, p.key)?.key === table.key)
+      || docs.some((doc) => doc.key !== table.key && [...rawOf(doc).matchAll(/\/(?:drawfrom|drawuniquefrom|all)\(\s*([^,()=\s"]+)/gi)].some((m) => library?.find(m[1], doc.key)?.key === table.key)))
+      .map((doc) => doc.key);
+
     return {
       documents: docs.length, start, titled, title: typeof title === "string" ? title : "",
       written: docs.filter((doc) => String(doc.body ?? "").trim() !== "").map((doc) => doc.key),
@@ -214,6 +224,7 @@
       actionCount, decisionCount, wordCount,
       problems: allProblems.length, problemList: allProblems,
       tags, pulls, pullUses, valuesRead, unknownRefs,
+      tables, weightedTables, tableUses,
     };
   }
 

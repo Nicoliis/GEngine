@@ -25,6 +25,7 @@
           case "results": return { el: "workshop/results", props: { part, env } };
           case "tags": return { el: "workshop/tags-blank", props: { tags: part.tags, add: part.add, remove: part.remove } };
           case "source": return { el: "workshop/source-blank", props: { pull: part.pull, set: part.set } };
+          case "rows": return { el: "workshop/rows-blank", props: { rows: part.rows, hasNothing: part.hasNothing, words: part.words, setWeight: part.setWeight, remove: part.remove, add: part.add, change: part.change } };
           case "values": return { el: "workshop/values-blank", props: { rows: part.rows, add: part.add, set: part.set, remove: part.remove } };
         }
         return {};

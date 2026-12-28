@@ -41,6 +41,7 @@
               : amount(line.amount ?? "", (value) => change({ amount: value }), "How much")); break;
           case "remember": case "forget": bits.push(choice(C().FLAG_OPS, line.word, (word) => change({ word }), "Remember or forget"),
             named("flag", "flag", "What is remembered")); break;
+          case "give from": bits.push({ el: "workshop/table-blank", props: { value: line.table, set: (table) => change({ table }), label: "Which table" } }); break;
           case "go": bits.push(named("place", "place")); break;
           case "teach": bits.push(named("lore", "lore")); break;
           case "end": bits.push(text(line.title, (title) => change({ title }), "Title (optional)"), text(line.text, (t) => change({ text: t }), "The last words", true)); break;

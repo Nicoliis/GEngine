@@ -1,0 +1,28 @@
+<!-- ROWS: a table's rows, one line each: what it is (an element or a table to tap, a tag, or nothing), its weight typed
+     in a box, and its chance beside it ("about 19%"; a tag row "5 share it · about 4% each"); ✕ removes it. Then
+     "+ element", "+ tag", "+ table", "+ nothing". -->
+<style>
+  & { display: flex; flex-direction: column; gap: .4rem; flex: 1 1 100%; }
+  .ws-table-row { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+  .ws-weight { width: 4.5rem; }
+  .ws-chance { color: var(--faint); }
+  button, input { min-width: 44px; min-height: 44px; }
+  .ws-table-adds { display: flex; flex-wrap: wrap; gap: .35rem; }
+</style>
+
+<template>
+  <span class="ws-rows">${props.rows.map((row, i) => html`<span class="ws-table-row">${row.pick !== undefined || row.table !== undefined
+      ? html`<button type="button" class="ws-blank" aria-label="Row ${i + 1}: ${row.label}. Change it" data-change="${i}">${row.label}</button>`
+      : html`<span class="ws-word">${row.label}</span>`}<span class="ws-word">weighs</span><input type="text" inputmode="numeric" class="ws-blank-number ws-weight" .value="${String(row.weight)}" aria-label="Weight of ${row.label}" data-index="${i}"><span class="ws-chance">${row.tag !== undefined && row.count > 0 ? `${row.count} share it · ${props.words(row.each)} each` : props.words(row.chance)}</span><button type="button" class="ws-x" aria-label="Remove the row ${row.label}" data-remove="${i}">✕</button></span>`)}<span class="ws-table-adds"><button type="button" class="ws-seg" data-add="element" data-coach="add-row">+ element</button><button type="button" class="ws-seg" data-add="tag">+ tag</button><button type="button" class="ws-seg" data-add="table">+ table</button>${!props.hasNothing && html`<button type="button" class="ws-seg" data-add="nothing">+ nothing</button>`}</span></span>
+</template>
+
+<script>
+  element({
+    events: {
+      "change .ws-weight": (event, target, el) => { if (!el.props.setWeight(Number(target.dataset.index), target.value)) target.value = String(el.props.rows[target.dataset.index].weight); },
+      "click [data-remove]": (event, target, el) => el.props.remove(Number(target.dataset.remove)),
+      "click [data-add]": (event, target, el) => el.props.add(target.dataset.add),
+      "click [data-change]": (event, target, el) => el.props.change(Number(target.dataset.change)),
+    },
+  });
+</script>

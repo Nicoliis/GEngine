@@ -195,6 +195,19 @@
       done: (f) => (f.valuesRead ?? []).length >= 1,
       tryAt: ({ facts, path }) => path(firstOf(facts.valuesRead ?? [])),
     },
+    /* Spec 007: weighted tables. */
+    {
+      id: "t-tables", aim: "Make some things rarer than others.", teaches: "Tables",
+      explain: "A table lists what can come out, each with a weight: a row that weighs 5 comes out five times as often as one that weighs 1. A whole tag can be one row (its cards share the weight), and so can nothing at all. Pull from it, or give one from it each time something happens.",
+      unlocks: ["tables"], uses: ["card:item", "give-take"],
+      steps: [
+        step("+ New card › Table: the things that can come out.", "new-card", "Chest"),
+        step("On it, + element (or + tag) a few times, then type a bigger weight for the common ones: the chance is shown beside each.", "add-row"),
+        step("Where something happens, + Add a result › Give one from a table…, and choose it. (Or + Pin › Pull from… › A table…)", "add-result"),
+      ],
+      done: (f) => (f.weightedTables ?? []).some((key) => (f.tableUses ?? []).includes(key)),
+      tryAt: ({ facts, path }) => path(firstOf((facts.weightedTables ?? []).filter((key) => (facts.tableUses ?? []).includes(key)))),
+    },
   ];
 
   const ALL = [...CHAPTER, ...TEACHING];

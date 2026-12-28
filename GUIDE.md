@@ -14,10 +14,11 @@ With `start.bat` running, open `http://127.0.0.1:8000/editor/`. The first time, 
 
 **Tools.** You start with places, pages, paths, writing and play test. Each quest unlocks what it teaches (items, things to do and giving at quest 4, stats at 5, scenes at 6, conditions at 7, endings at 8), and while a quest is in progress its tools are lent to you. Lore, secret places, flags, *Only if… otherwise*, and sums and dice rolls each have a quest of their own. In a list of results, **± An item** gives or takes it (switch *Give*/*Take*), **± A stat** adds to it, takes from it or sets it (*+* / *−* / *=*, keeping the number), and **± A flag** remembers or forgets. Checks are joined by one word, shown between them: tap it to choose *and*, *or*, *xor* (exactly one), *nand* (not both) or *nor* (neither); mixing words in one condition is done in the advanced editor. An **Only if… otherwise** result holds a check, then the results for when it is true (*then:*) and when it is not (*otherwise:*). Every result has a **☰** beside its ✕: drag it to move it (into a branch, out of it, up or down), or tap it for the same moves as a menu, so nothing has to be written again. With **sums and dice rolls**, each side of a comparison can be more than one stat or number: tap **±** to add a stat or a number, tap a **+**/**−** to swap it, and **±** again to change or remove a part. Dice rolls are offered only inside an *Only if… otherwise* result, which is checked once, when the player does the action: [Nerve + 5] *is less than* [roll 1 d 12 − 1], *then* …, *otherwise* …. An action's own *only if*, a lock or a hidden place is read again every time the screen is drawn, so the engine refuses dice there. A branch inside a branch is left to the advanced editor. **More tools…**, at the end of every list of choices while anything is still locked, shows what is: **Show me** starts the quest that teaches it, **I know this** unlocks it now. A pin made with a tool you have not unlocked yet says *New to you*. Nothing is ever hidden from a game that already uses it, and the advanced editor is never locked. Lists, draws from bags, remembered values, unlocks across runs, every-turn steps, sections, theme and labels are made in the advanced editor.
 
-**Tags, pulls and values.** Two teaching quests add them: *Let chance decide who you meet* unlocks **Tags and pulling**, *Give something a price* unlocks **Values**.
+**Tags, pulls, tables and values.** Three teaching quests add them: *Let chance decide who you meet* unlocks **Tags and pulling**, *Make some things rarer than others* unlocks **Tables**, *Give something a price* unlocks **Values**.
 
 - **Tags** (**+ Pin › Tags**): words on a card (`tags: foe, night`). **+ tag** offers the tags the game already uses, with how many cards carry each, or a new one; ✕ removes one.
-- **Pull from…** (**+ Pin › Pull from…**, on any card): *Pull* [one · one, never twice · some · some, never twice · all] *of* [elements tagged foe · everything in a folder · a line from a list] *, store into* [a name]. It is written as one value under that name (`foe: /drawuniquefrom(tag=foe)`) and says how many it can pull from now. Stored on the game card, the name is read everywhere (`{{foe}}`); stored on another card, it belongs to that card (its own text reads `{{special}}`, others read `{{market.special}}`).
+- **Pull from…** (**+ Pin › Pull from…**, on any card): *Pull* [one · one, never twice · some · some, never twice · all] *of* [elements tagged foe · everything in a folder · a line from a list · a table] *, store into* [a name]. It is written as one value under that name (`foe: /drawuniquefrom(tag=foe)`) and says how many it can pull from now. Stored on the game card, the name is read everywhere (`{{foe}}`); stored on another card, it belongs to that card (its own text reads `{{special}}`, others read `{{market.special}}`).
+- **Tables** (**+ New card › Table**): a card that gives some things more often than others. Its **Rows** pin lists what can come out, each with a weight typed in its box and its chance beside it (*about 60%*): **+ element** (one card), **+ tag** (every card carrying it, sharing the row's weight: *3 share it · about 10% each*), **+ table** (another table, which gives its own rows by their chances) and **+ nothing** (a chance that nothing comes out, once per table). A weight is a whole number, 0 or more; 0 keeps a row without letting it come out. Pull from it (*Pull … of* [a table], and the pin says *the weights apply*), or add the result **Give one from a table…**, which draws again each time it happens (`gain: /drawfrom(chest)`); it notes rows that are not items, since only items can be given.
 - **Values** (**+ Pin › Values**): numbers and words a card carries (`price: 4`). Its own checks and results read them: in a comparison or an amount, **±** or **𝑥** › *its price*. When a card is pulled, what it carries is read through the name: *foe's strength* (`foe.strength`), offered when every card the pull can draw has that value.
 - **Using what was pulled**: a blank asking for a place, an item, a lore entry or a scene also offers what a pull stores, marked *(pulled)*; **+ Insert** under a card's text puts a pulled name or a value into it. A name no pull gives any more says *(not found)*, and the game health counts it.
 
@@ -116,7 +117,21 @@ WorldName: /drawuniquefrom(world-names)     it is drawn when the run is built
 | `/doc(name)` | One specific document |
 | `/roll(2d6 + 1)` or `/calc(...)` | The result of a calculation |
 
-- A **bag** is a folder (its documents) or a file (its lines, or only the lines starting with `- ` if there are any).
+- A **bag** is a folder (its documents) or a file (its lines, or only the lines starting with `- ` if there are any), or a **table** (below).
+- A **table** (`type: table`) draws some things more often than others. Each row of `entries` is a map with a `weight` (a whole number, 0 or more; 1 when left out) and one of: `pick: sword` (one element), `tag: gem` (every element carrying it, sharing the weight equally), `table: rare-loot` (another table, giving its own rows by their chances) or `nothing: true` (nothing comes out). A row's chance is its weight over the total:
+
+  ```
+  type: table
+  entries:
+    - pick: coin
+      weight: 10
+    - tag: gem
+      weight: 2
+    - nothing: true
+      weight: 5
+  ```
+
+  `/drawfrom(chest)` draws by the weights; `/drawuniquefrom(chest)` never gives the same element twice in a run, and says the table ran out when only *nothing* is left; `/all(chest)` gives every element, without weights. In an effect, `gain: /drawfrom(chest)` draws again each time. The checker names a row that is none of these, a weight that is not a whole number, a name or tag that is not there, a table with nothing to give, and a table that reaches itself.
 - Draw several with a number: `/drawuniquefrom(sections, 2)`. Filter by tag: `/drawfrom(encounters, tag=night)`, which uses `tags: night, water` in the documents.
 - Draw by tag from the whole game: start with the tag instead of a bag, `/drawuniquefrom(tag=foe)` or `/all(tag=foe, tag=night)`. Every document carrying all the tags can come out, except `game.md` and the index documents of folders; if none does, the checker says so.
 - Commands can depend on earlier values: `/drawfrom({{biome}}-names)`.

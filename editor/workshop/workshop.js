@@ -249,7 +249,7 @@
   const CARD_KINDS = [
     ["place", "Place", "Somewhere the player can be"], ["scene", "Scene", "A moment that takes over until the player leaves"],
     ["item", "Item", "Something to carry and use"], ["stat", "Stat", "A number the player watches"],
-    ["lore", "Lore", "Something the player learns"], ["page", "Page", "Plain text: a note, or a choice"],
+    ["lore", "Lore", "Something the player learns"], ["table", "Table", "Some things more often than others"], ["page", "Page", "Plain text: a note, or a choice"],
   ];
   const newCardSheet = (chosen = null) => {
     const open = offered();

@@ -202,6 +202,24 @@
     });
   }
 
+  /* Spec 007: a table card with its Rows pin (weights and chances), its add menu, and a "Give one from" result. */
+  for (const size of ["phone", "desktop"]) {
+    scenario(`workshop/${size}/tables`, size, { mode: "workshop" }, async (h, snap) => {
+      const W = h.E.workshop;
+      W.profile.unlockAll(W.tools.all());
+      const docs = h.E.app.documents();
+      for (const path of ["items/bread.md", "items/lantern.md"]) docs.get(path).meta.tags = "supplies";
+      docs.set("tables/crate.md", h.E.readDocument("---\ntype: table\nentries:\n  - pick: bread\n    weight: 6\n  - tag: supplies\n    weight: 2\n  - nothing: true\n    weight: 2\n---\nWhat a crate holds.\n"));
+      docs.get("game.md").meta.find = "/drawfrom(crate)";
+      h.E.changed();
+      await h.settle(450);
+      W.flip("tables/crate.md"); await h.settle();
+      snap("table-card");
+      W.flip("game.md"); await h.settle();
+      snap("pull-from-table");
+    });
+  }
+
   /* Record mode: the snapshots as JSON, to save as tests/baseline/screens.json. */
   if (recording) test("record: write the snapshots", async () => {
     const merged = only ? { ...(await baseline), ...recorded } : recorded;

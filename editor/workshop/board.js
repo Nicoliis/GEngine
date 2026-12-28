@@ -7,8 +7,8 @@
 (() => {
   const CARD_W = 168, CARD_H = 88, UNIT_X = 208, UNIT_Y = 136, MARGIN = 28;
   const TAP_MIN = 44 / CARD_H; /* below this zoom a card is too small to tap */
-  const STACK_ORDER = ["game", "place", "scene", "section", "item", "stat", "lore", "list", "page", "pile"];
-  const GROUP_WORDS = { game: "The game", place: "Places", scene: "Scenes", section: "Sections", item: "Items", stat: "Stats", lore: "Lore", list: "Lists", page: "Pages", pile: "Piles to draw from" };
+  const STACK_ORDER = ["game", "place", "scene", "section", "item", "stat", "lore", "table", "list", "page", "pile"];
+  const GROUP_WORDS = { game: "The game", place: "Places", scene: "Scenes", section: "Sections", item: "Items", stat: "Stats", lore: "Lore", table: "Tables", list: "Lists", page: "Pages", pile: "Piles to draw from" };
   const CHIP_WORDS = {
     both: ["Leads to", "Leads to"], oneway: ["One-way to", "One-way from"], start: ["Play starts at", "Play starts here, from"],
     entrance: ["Its entrance is", "Entrance of"], joined: ["Goes to", "Reached from"], choices: ["Offers", "Offered by"], draw: ["Draws from", "Drawn by"],

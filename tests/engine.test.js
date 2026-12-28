@@ -270,3 +270,65 @@ test("a pull stored on the game card is read by its name", () => {
   assert(["Bandit", "Ghost", "Wolf"].includes(name), `the foe's name: ${name}`);
   equal(Engine.problems.list, []);
 });
+
+group("Engine: weighted tables (spec 007)");
+
+const tableGame = (rows, extra = []) => [
+  { path: "game.md", text: "---\nstart: camp\n---\n" },
+  { path: "camp.md", text: "---\ntype: location\n---\n" },
+  { path: "loot/ring.md", text: "---\ntype: item\n---\n" },
+  { path: "loot/coin.md", text: "---\ntype: item\ntags: common\n---\n" },
+  { path: "loot/rag.md", text: "---\ntype: item\ntags: common\n---\n" },
+  { path: "loot/locked.md", text: "---\ntype: item\ntags: common\navailable: unlocked(never)\n---\n" },
+  { path: "tables/chest.md", text: `---\ntype: table\nentries:\n${rows}---\n` },
+  ...extra,
+];
+const tableCounts = (files, args, n = 1000) => {
+  const run = Engine.Run.create(Fixtures.library(files), { runs: 0, unlocks: {} }, "weights");
+  run.begin();
+  const seen = {};
+  for (let i = 0; i < n; i++) {
+    const got = String(Engine.commands.drawfrom(run, args, { self: Engine.START_FILE })).replace(Engine.REF, "") || "nothing";
+    seen[got] = (seen[got] ?? 0) + 1;
+  }
+  return seen;
+};
+const nearShare = (seen, key, share, n = 1000) => assert(Math.abs((seen[key] ?? 0) / n - share) <= 0.03, `${key}: ${(seen[key] ?? 0) / n} vs ${share.toFixed(3)} ${JSON.stringify(seen)}`);
+
+test("SC-002: draws from a table follow its weights within 3 points over 1000 draws", () => {
+  const seen = tableCounts(tableGame("  - pick: ring\n    weight: 1\n  - tag: common\n    weight: 10\n  - nothing: true\n    weight: 5\n"), ["chest"]);
+  nearShare(seen, "loot/ring", 1 / 16);
+  nearShare(seen, "loot/coin", 5 / 16, 1000);
+  nearShare(seen, "loot/rag", 5 / 16);
+  nearShare(seen, "nothing", 5 / 16);
+  equal(seen["loot/locked"], undefined, "an element not available yet never comes out; its share goes to the others");
+});
+
+test("a table inside a table splits its row by its own chances; one element reached twice adds up", () => {
+  const files = tableGame("  - table: rare\n    weight: 4\n  - pick: ring\n    weight: 4\n",
+    [{ path: "tables/rare.md", text: "---\ntype: table\nentries:\n  - pick: ring\n    weight: 1\n  - pick: coin\n    weight: 3\n---\n" }]);
+  const seen = tableCounts(files, ["chest"]);
+  nearShare(seen, "loot/ring", 0.5 * 0.25 + 0.5);
+  nearShare(seen, "loot/coin", 0.5 * 0.75);
+});
+
+test("never twice from a table does not repeat and runs out; all gives every element once, in table order; nothing is never in all", () => {
+  const files = tableGame("  - pick: rag\n    weight: 1\n  - pick: ring\n    weight: 9\n  - nothing: true\n    weight: 1\n");
+  const run = runOf(files);
+  const ctx = { self: Engine.START_FILE };
+  equal(drawnKeys(Engine.commands.all(run, ["chest"], ctx)), ["loot/rag", "loot/ring"]);
+  const got = drawnKeys(Engine.commands.drawuniquefrom(run, ["chest", "2"], ctx)).filter(Boolean);
+  equal(new Set(got).size, got.length, `no repeat: ${got}`);
+  Engine.problems.clear();
+  for (let i = 0; i < 6; i++) Engine.commands.drawuniquefrom(run, ["chest"], ctx);
+  assert(Engine.problems.list.some((p) => /ran out/.test(p.message)), "only nothing left: ran out");
+});
+
+test("a give of a draw from a table gives a new thing each time the step runs", () => {
+  const files = tableGame("  - pick: ring\n    weight: 1\n  - pick: coin\n    weight: 1\n  - pick: rag\n    weight: 1\n");
+  const run = runOf(files);
+  for (let i = 0; i < 30; i++) run.perform([{ gain: "/drawfrom(chest)" }], { self: "camp" });
+  const kinds = Object.keys(run.state.items).filter((key) => run.state.items[key] > 0);
+  assert(kinds.length >= 2, `different items given: ${JSON.stringify(run.state.items)}`);
+  equal(Engine.problems.list, []);
+});

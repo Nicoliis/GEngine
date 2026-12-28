@@ -17,7 +17,7 @@
     if (Editor.asList?.(doc)) return "list";
     if (pick(doc.meta, "entrance") !== undefined) return "section";
     const type = String(pick(doc.meta, "type") ?? "").toLowerCase();
-    return { location: "place", scene: "scene", item: "item", stat: "stat", lore: "lore" }[type] ?? "page";
+    return { location: "place", scene: "scene", item: "item", stat: "stat", lore: "lore", table: "table" }[type] ?? "page";
   };
 
   const firstParagraph = (body) => {
@@ -80,7 +80,9 @@
       const target = refs.graph.nodes.get(link.to);
       if (target?.kind === "bag") {
         const bag = target.bag.startsWith("#tags:") ? library?.everything(target.tags) : library?.bag(target.bag, null);
-        if (bag) add(from, pile(bag, target.bag.startsWith("#tags:") ? target.tags : []), "draw");
+        /* A draw from a table goes to the table's own card (spec 007). */
+        if (bag?.table) add(from, byKey.get(bag.key)?.id, "draw");
+        else if (bag) add(from, pile(bag, target.bag.startsWith("#tags:") ? target.tags : []), "draw");
         continue;
       }
       add(from, byKey.get(link.to)?.id, kind);
@@ -117,14 +119,20 @@
         if (!pull) continue;
         const tags = pull.tags.map(Engine.norm);
         const bag = pull.source ? library?.bag(pull.source, card.key) : library?.everything(tags);
-        if (bag) add(card.id, pile(bag, tags), "draw");
+        if (bag?.table) add(card.id, byKey.get(bag.key)?.id, "draw");
+        else if (bag) add(card.id, pile(bag, tags), "draw");
+      }
+      /* A table: a string to everything its rows can give (spec 007). */
+      if (card.kind === "table") {
+        const own = library?.docs.get(card.key);
+        if (own) for (const entry of library.tableBag(own).entries) add(card.id, byKey.get(entry.doc.key)?.id, "draw");
       }
     }
     cards.push(...piles.values());
     return { cards, strings };
   }
 
-  const DRAWER_ORDER = ["item", "stat", "lore", "list", "page", "pile", "scene", "place", "section"];
+  const DRAWER_ORDER = ["item", "stat", "lore", "table", "list", "page", "pile", "scene", "place", "section"];
   const PLACE_KINDS = new Set(["place", "scene", "section"]);
 
   function layout(cards, strings) {

@@ -128,8 +128,17 @@
     }
 
     candidates(bag, tags) {
+      if (bag.table) return this.tableEntries(bag).filter(({ doc }) => !tags.length || (doc && tags.every((tag) => doc.tags.includes(tag))));
       return bag.entries.filter(({ doc }) =>
         doc ? this.isAvailable(doc) && tags.every((tag) => doc.tags.includes(tag)) : !tags.length);
+    }
+
+    /* A weighted table as leaves { value, doc, weight } (spec 007): an element row gives its weight; a tag row shares
+       it equally among the available elements carrying the tag; a table row spreads it over that table's own leaves,
+       by their chances; a nothing row is a leaf with no document. Leaves of one element add up. A table reaching
+       itself counts for nothing there (the checker names it). */
+    tableEntries(bag) {
+      return Engine.tableLeaves(this.library, bag, (doc) => this.isAvailable(doc));
     }
 
     draw(args, ctx, unique) {
@@ -148,9 +157,20 @@
           problems.add(`"${bag.key}" ran out: there was nothing left to draw.`, this.pathOf(ctx.self));
           break;
         }
-        const at = Math.floor(this.random() * left.length);
+        /* Weighted leaves (a table) by their weights; anything else uniformly, as before. */
+        if (unique && left.every((entry) => entry.nothing)) {
+          problems.add(`"${bag.key}" ran out: there was nothing left to draw.`, this.pathOf(ctx.self));
+          break;
+        }
+        let at;
+        if (bag.table) {
+          const total = left.reduce((sum, entry) => sum + entry.weight, 0);
+          let point = this.random() * total;
+          at = left.findIndex((entry) => (point -= entry.weight) < 0);
+          if (at < 0) at = left.length - 1;
+        } else at = Math.floor(this.random() * left.length);
         const entry = left[at];
-        if (unique) { taken.push(entry.value); left.splice(at, 1); }
+        if (unique && !entry.nothing) { taken.push(entry.value); left.splice(at, 1); }
         drawn.push(this.takeOut(entry, ctx));
       }
       return count === null ? drawn[0] ?? "" : drawn;

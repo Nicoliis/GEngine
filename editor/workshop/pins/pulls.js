@@ -121,6 +121,7 @@
       if (!entries.length) notes.push(pull.tags.length ? `Nothing is tagged ${tagWords}${pull.source ? ` in ${pull.source}` : ""} yet.` : `There is nothing in ${pull.source} to pull.`);
       else if (several(pull.how) && entries.length < pull.count) notes.push(`Only ${entries.length} can be pulled, fewer than ${pull.count}.`);
       else notes.push(`${entries.length} can be pulled.`);
+      if (pull.source && library?.find(pull.source, ctx?.path ? Editor.workshop.board.keyOf(ctx.path) : null)?.type === "table") notes.push("The weights apply.");
     }
     return notes.join(" ");
   };

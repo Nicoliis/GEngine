@@ -22,7 +22,7 @@ Editor.ELEMENTS = [
   "flows/stat-limits", "flows/list-lines", "flows/frame",
   /* Workshop mode: the card's writing side */
   "workshop/name-blank", "workshop/text-blank", "workshop/number-blank", "workshop/choice-blank", "workshop/toggle-blank",
-  "workshop/value-blank", "workshop/tags-blank", "workshop/source-blank", "workshop/values-blank",
+  "workshop/rows-blank", "workshop/table-blank", "workshop/value-blank", "workshop/tags-blank", "workshop/source-blank", "workshop/values-blank",
   "workshop/menu", "workshop/amount", "workshop/condition", "workshop/results", "workshop/pin", "workshop/card-face",
   "workshop/card-host",
   /* Workshop mode: the board, the note, the sheets */

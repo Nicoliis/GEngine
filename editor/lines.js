@@ -10,11 +10,13 @@
   /* The words, and the parts each one needs, in order. */
   const WORDS = {
     add: ["stat", "amount"], "take away": ["stat", "amount"], set: ["stat", "value"],
-    give: ["item", "amount"], take: ["item", "amount"], teach: ["lore"],
+    give: ["item", "amount"], take: ["item", "amount"], "give from": ["table"], teach: ["lore"],
     remember: ["flag"], forget: ["flag"], go: ["place"], say: ["text"], end: ["title", "text"],
   };
   const PARTS_OF = (line) => WORDS[line.word] ?? [];
-  const KIND_OF_PART = { stat: "stat", item: "item", lore: "lore", flag: "flag", place: "place" };
+  const KIND_OF_PART = { stat: "stat", item: "item", lore: "lore", flag: "flag", place: "place", table: "table" };
+  /* "gain: /drawfrom(chest)" gives one from a table each time it happens (spec 007): a line "give from". */
+  const DRAW_ONE = /^\/drawfrom\(\s*([^,()=\s]+)\s*\)$/i;
 
   const isName = (value) => typeof value === "string" && value.trim() && !value.includes("{{") && !Engine.isCommand(value);
   const readable = (value) => {
@@ -60,6 +62,7 @@
         return Object.entries(value).map(([stat, v]) => ({ word: "set", stat, value: asAmount(v) }));
       case "gain": case "lose": {
         const word = verb === "gain" ? "give" : "take";
+        if (verb === "gain" && typeof value === "string" && DRAW_ONE.test(value.trim())) return [{ word: "give from", table: value.trim().match(DRAW_ONE)[1] }];
         if (map) return Object.values(value).every(readable) && Object.keys(value).length ? Object.entries(value).map(([item, n]) => ({ word, item, amount: asAmount(n) })) : null;
         if (typeof value === "string" && isName(value)) return [{ word, item: value, amount: 1 }];
         return null;
@@ -122,6 +125,7 @@
           out.push({ [verb]: amount === 1 ? line.item : { [line.item]: amount } });
           break;
         }
+        case "give from": out.push({ gain: `/drawfrom(${line.table})` }); break;
         case "teach": out.push({ learn: line.lore }); break;
         case "remember": out.push({ flag: line.flag }); break;
         case "forget": out.push({ unflag: line.flag }); break;
@@ -182,6 +186,7 @@
       case "set": return `${display("stat", line.stat)} = ${line.value}`;
       case "give": return `gives ${n(line.amount)}${display("item", line.item)}`;
       case "take": return `takes ${n(line.amount)}${display("item", line.item)}`;
+      case "give from": return `gives one from ${display("table", line.table)}`;
       case "teach": return `teaches ${display("lore", line.lore)}`;
       case "remember": return `remembers ${line.flag}`;
       case "forget": return `forgets ${line.flag}`;

@@ -24,12 +24,13 @@
     { id: "branch", label: "Only if… otherwise", explain: "A result that goes two ways: only if something is true, then this, otherwise that.", quest: "t-branch" },
     { id: "dice", label: "Sums and dice rolls", explain: "Checks that add stats and numbers, and results that roll dice: \"Only if Nerve + 5 is less than 1d12 − 1, then … otherwise …\".", quest: "t-dice" },
     { id: "tags-pulls", label: "Tags and pulling", explain: "Tags on cards, and pulling one or more of them into a name, different each run.", quest: "t-pulls" },
+    { id: "tables", label: "Tables", explain: "Cards that give some things more often than others.", quest: "t-tables" },
     { id: "values", label: "Values", explain: "Numbers and words a card carries, read by its own checks and results.", quest: "t-values" },
   ];
   const START = LIST.filter((tool) => tool.start).map((tool) => tool.id);
 
   /* The tool that makes each kind of card. */
-  const CARD_TOOL = { game: "card:game", place: "card:place", page: "card:page", item: "card:item", stat: "card:stat", scene: "card:scene", lore: "card:lore" };
+  const CARD_TOOL = { game: "card:game", place: "card:place", page: "card:page", item: "card:item", stat: "card:stat", scene: "card:scene", lore: "card:lore", table: "tables" };
 
   const unlocked = (profile) => new Set([...START, ...(profile?.unlocked ?? [])]);
   /* Every tool unlocked for good (lent ones do not count): then "More tools…" has nothing to show and is left out. */

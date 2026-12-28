@@ -14,11 +14,11 @@
   /* "More tools…" at the end of a list of choices, only while some tool is still locked. */
   const moreTools = (explain) => (W().tools.allUnlocked(W().profile.get()) ? [] : [{ value: "more", label: "More tools…", explain }]);
 
-  const KIND_WORDS = { game: "The game", place: "Place", scene: "Scene", item: "Item", stat: "Stat", lore: "Lore", list: "List", page: "Page", section: "Section", pile: "Pile" };
-  const KIND_ICON = { game: "⭐", place: "📍", scene: "🎭", item: "🎒", stat: "📊", lore: "📜", list: "📋", page: "📄", section: "🗺️", pile: "🃏" };
+  const KIND_WORDS = { game: "The game", place: "Place", scene: "Scene", item: "Item", stat: "Stat", lore: "Lore", list: "List", page: "Page", section: "Section", pile: "Pile", table: "Table" };
+  const KIND_ICON = { game: "⭐", place: "📍", scene: "🎭", item: "🎒", stat: "📊", lore: "📜", list: "📋", page: "📄", section: "🗺️", table: "🎲", pile: "🃏" };
 
   const RESULT_WORDS = {
-    say: "Tell the player", give: "Give", take: "Take the item", add: "Add", "take away": "Take away", set: "Set",
+    say: "Tell the player", give: "Give", take: "Take the item", "give from": "Give one from a table", add: "Add", "take away": "Take away", set: "Set",
     if: "Only if… otherwise", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", remember: "Remember", forget: "Forget",
   };
   const CHECK_WORDS = { carrying: "Carries an item", compare: "A stat compared with a number", flag: "Something remembered", knows: "Knows a lore entry", visited: "Has been to a place" };
@@ -53,6 +53,7 @@
     switch (line.word) {
       case "say": return Boolean(line.text);
       case "give": case "take": return Boolean(line.item);
+      case "give from": return Boolean(line.table);
       case "add": case "take away": return Boolean(line.stat) && line.amount !== "" && line.amount !== undefined;
       case "set": return Boolean(line.stat) && line.value !== "" && line.value !== undefined;
       case "go": return Boolean(line.place);
@@ -71,11 +72,12 @@
     { word: "say", label: "Tell the player" },
     { word: "give", label: "± An item", explain: "Give it to the player, or take it away" },
     { word: "add", label: "± A stat", explain: "Add to it, take from it, or set it" },
+    { word: "give from", label: "Give one from a table…", explain: "Drawn each time this happens: the weights apply" },
     { word: "remember", label: "± A flag", explain: "Remember that something happened, or forget it" },
     { word: "go", label: "Go to" }, { word: "leave", label: "Leave the scene" }, { word: "end", label: "End the story" },
     { word: "teach", label: "Teach" }, { word: "if", label: "Only if… otherwise" },
   ];
-  const ROW_WORDS = { say: "Tell the player", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", if: "Only if" };
+  const ROW_WORDS = { "give from": "Give one from", say: "Tell the player", go: "Go to", leave: "Leave the scene", end: "End the story", teach: "Teach", if: "Only if" };
   const ITEM_OPS = [{ value: "give", label: "Give" }, { value: "take", label: "Take" }];
   const STAT_OPS = [{ value: "add", label: "+", aria: "Add" }, { value: "take away", label: "−", aria: "Take away" }, { value: "set", label: "=", aria: "Set to" }];
   const FLAG_OPS = [{ value: "remember", label: "Remember" }, { value: "forget", label: "Forget" }];

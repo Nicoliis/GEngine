@@ -1,5 +1,5 @@
 <!-- SOURCE BLANK: where a pull takes from, in words ("elements tagged foe and night", "the folder enemies", "the list
-     names"); a tap offers the ways to choose it. -->
+     names", "the table chest"); a tap offers the ways to choose it. -->
 <style>
   & { min-height: 44px; }
 </style>
@@ -13,9 +13,10 @@
     const bag = Editor.app?.library?.()?.bag(name, null);
     return Boolean(bag && bag.entries.some((entry) => !entry.doc));
   };
+  const isTable = (name) => Editor.app?.library?.()?.find(name, null)?.type === "table";
   const wordsOf = ({ source, tags }) => {
     if (tags.length) return `elements tagged ${tags.join(" and ")}${source ? ` in ${source}` : ""}`;
-    if (source) return isList(source) ? `the list ${source}` : `the folder ${source}`;
+    if (source) return isTable(source) ? `the table ${source}` : isList(source) ? `the list ${source}` : `the folder ${source}`;
     return "";
   };
   /* The folders and the list files of the game, with how many each holds. */
@@ -44,6 +45,9 @@
     } else if (how === "list") {
       const result = await W.pick({ kind: "list", word: "list", title: "Pull a line from a list", items: bags(true), create: null });
       if (result?.name) set({ source: result.name, tags: [] });
+    } else if (how === "table") {
+      const result = await W.tables.pickTable("Pull from a table");
+      if (result?.name) set({ source: result.name, tags: [] });
     } else if (how === "whole") set({ source: null });
   };
   element({
@@ -58,6 +62,7 @@
           ...(pull.tags.length && pull.source ? [{ value: "whole", label: "From the whole game" }] : []),
           { value: "folder", label: "Everything in a folder…" },
           { value: "list", label: "A line from a list…" },
+          { value: "table", label: "A table…", explain: "Some things more often than others: the weights apply" },
         ];
         Editor.workshop.card.menu(el.root, "Pull from", options, (how) => choose(el, how));
       },

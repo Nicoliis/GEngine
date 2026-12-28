@@ -12,8 +12,8 @@
   const recent = new Map(); /* kind -> names, most recent first, for this session */
 
   const WORDS = { place: "place", item: "item", stat: "stat", lore: "lore entry", flag: "flag" };
-  const TYPE = { place: "location", item: "item", stat: "stat", lore: "lore", scene: "scene", page: "" };
-  const FOLDER = { place: "places", scene: "scenes", item: "items", stat: "stats", lore: "lore", page: "pages" };
+  const TYPE = { place: "location", item: "item", stat: "stat", lore: "lore", scene: "scene", page: "", table: "table" };
+  const FOLDER = { place: "places", scene: "scenes", item: "items", stat: "stats", lore: "lore", page: "pages", table: "tables" };
   const USE_WORDS = {
     gives: "Given", takes: "Taken", checks: "Checked", adds: "Changed", sets: "Set", leads: "Leads here", teaches: "Taught",
     links: "Linked", clears: "Forgotten", passive: "Changed while carried", opens: "Opened", closes: "Closed", draws: "Drawn", keeps: "Kept",
