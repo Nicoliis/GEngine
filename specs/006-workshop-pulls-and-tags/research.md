@@ -59,7 +59,7 @@ Phase 0 of [plan.md](plan.md). Decisions follow the clarifications of [spec.md](
 ## R4. Values pin and a card's own values
 
 - **Decision**: One Values pin (single) claims every key that is not a schema key, not a pull (R2), and whose
-  value is a plain number or a plain word (no command, no `{{`). Rows read *name is value*; "+ value" asks a
+  value is a plain number or a plain word (no command or templated name). Rows read *name is value*; "+ value" asks a
   name (the picker offers the value names used by cards of the same kind first) and a number or a word. Names
   refused: schema keys of the kind, `name`, `type`, `step`, `tags`, `available`, and any key a pull or another
   pin claims.
