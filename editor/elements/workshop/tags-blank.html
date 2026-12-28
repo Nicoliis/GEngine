@@ -1,0 +1,19 @@
+<!-- TAGS BLANK: a card's tags as chips, each with ✕, and "+ tag" to add one from the game's tags or a new one. -->
+<style>
+  & { display: inline-flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .ws-tag { display: inline-flex; align-items: center; gap: .2rem; padding-left: .6rem; }
+  button { min-width: 44px; min-height: 44px; }
+</style>
+
+<template>
+  <span class="ws-tags">${props.tags.map((tag, i) => html`<span class="ws-chip ws-tag">${tag}<button type="button" class="ws-x" aria-label="Remove the tag ${tag}" data-remove="${i}">✕</button></span>`)}<button type="button" class="ws-seg ws-add-tag" data-coach="add-tag">+ tag</button></span>
+</template>
+
+<script>
+  element({
+    events: {
+      "click [data-remove]": (event, target, el) => el.props.remove(Number(target.dataset.remove)),
+      "click .ws-add-tag": (event, target, el) => el.props.add(),
+    },
+  });
+</script>

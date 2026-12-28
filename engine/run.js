@@ -111,14 +111,17 @@
 
     /* -- bags -- */
 
+    /* A first argument that is a tag (/drawfrom(tag=foe)) draws from the whole game: the name is then empty. */
     bagRequest(args, ctx) {
-      const [name, ...rest] = args.map((arg) => (isCommand(arg) ? this.resolve(arg, ctx) : this.render(arg, ctx)));
+      const all = args.map((arg) => (isCommand(arg) ? this.resolve(arg, ctx) : this.render(arg, ctx)));
+      const [name, ...rest] = /^tag\s*=/i.test(String(all[0] ?? "")) ? ["", ...all] : all;
       const tags = rest.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => norm(arg.split("=")[1]));
       const count = rest.find((arg) => !/^tag\s*=/i.test(arg));
       return { name: name ?? "", tags, count: count === undefined ? null : this.number(count, ctx) };
     }
 
-    bag(name, ctx) {
+    bag(name, ctx, tags = []) {
+      if (!name && tags.length) return this.library.everything(tags);
       const bag = this.library.bag(name, ctx.self);
       if (!bag) problems.add(`There is no folder or file called "${this.plain(name)}" to draw from.`, this.pathOf(ctx.self));
       return bag;
@@ -131,7 +134,7 @@
 
     draw(args, ctx, unique) {
       const { name, tags, count } = this.bagRequest(args, ctx);
-      const bag = this.bag(name, ctx);
+      const bag = this.bag(name, ctx, tags);
       if (!bag) return count === null ? "" : [];
       const taken = unique ? (this.state.bags[bag.key] ??= []) : [];
       const left = this.candidates(bag, tags);

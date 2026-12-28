@@ -109,6 +109,14 @@
       return { key: doc.key, entries: (bullets.length ? bullets : lines).map((value) => ({ value })) };
     }
 
+    /* The whole game as a bag, for a draw by tag with no folder (/drawfrom(tag=foe)): every document but game.md and
+       the index documents of folders, in path order. Its key names the tags, so "never twice" is kept per set of tags. */
+    everything(tags) {
+      const docs = [...this.docs.values()].filter((doc) => doc.key !== Engine.START_FILE && !doc.isIndex)
+        .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+      return { key: `#tags:${tags.join(",")}`, entries: docs.map((doc) => ({ value: Engine.REF + doc.key, doc })) };
+    }
+
     /* A subfolder with an index.md counts as one entry; without it, its files count one by one. */
     folderBag(folder) {
       const insideIndexed = (key) => {

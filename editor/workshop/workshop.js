@@ -199,7 +199,12 @@
       if (state.sheet?.path) state.sheet.known = textOf(state.sheet.path);
       refresh();
     },
-    pick: (options) => W.pick(options),
+    /* A blank asking for a place, an item, a lore entry or a scene also offers what pulls store (spec 006). */
+    pick: (options) => W.pick({
+      ...options,
+      extra: options.extra ?? (W.tools.unlocked(profile()).has("tags-pulls") || offered().has("tags-pulls") ? W.stored.forKind(options.kind, state.sheet?.path ?? null)
+        .map((entry) => ({ name: entry.write, write: entry.write, display: `${entry.label} (pulled)`, uses: [`Pulled on ${titleOf(entry.stored.path)}: ${entry.stored.size} can be pulled`] })) : []),
+    }),
     advanced: (at) => { const path = state.sheet?.path; closeSheet({ stay: true }); if (path) Editor.reveal({ path, trail: at.trail, view: at.trail.length ? Editor.refs.viewOf(at.trail) : null }); },
     moreTools: () => moreToolsSheet(),
     close: () => closeSheet(),
@@ -593,6 +598,10 @@
       Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false });
     },
     state,
+    /* The card open now, for what is read from it ("its price"). */
+    currentCard: () => state.sheet?.path ?? null,
+    /* Draw the open card again, after a pin changed its own shape (a pull asking for a number, a new tag). */
+    redrawCard: () => state.sheet?.view?.redraw(),
   });
 
   Editor.app?.onCheck?.(() => refresh());

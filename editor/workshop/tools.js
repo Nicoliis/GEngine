@@ -23,6 +23,8 @@
     { id: "flags", label: "Flags", explain: "Remember that something happened, and check it later.", quest: "t-flags" },
     { id: "branch", label: "Only if… otherwise", explain: "A result that goes two ways: only if something is true, then this, otherwise that.", quest: "t-branch" },
     { id: "dice", label: "Sums and dice rolls", explain: "Checks that add stats and numbers, and results that roll dice: \"Only if Nerve + 5 is less than 1d12 − 1, then … otherwise …\".", quest: "t-dice" },
+    { id: "tags-pulls", label: "Tags and pulling", explain: "Tags on cards, and pulling one or more of them into a name, different each run.", quest: "t-pulls" },
+    { id: "values", label: "Values", explain: "Numbers and words a card carries, read by its own checks and results.", quest: "t-values" },
   ];
   const START = LIST.filter((tool) => tool.start).map((tool) => tool.id);
 

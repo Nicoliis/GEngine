@@ -28,6 +28,11 @@
   const display = (kind, name) => {
     if (!name) return "";
     if (kind === "flag") return name;
+    /* A name a pull stores (spec 006): "foe (pulled)", or "(not found)" when no pull gives it any more. */
+    if (/^\{\{.+\}\}$/.test(String(name).trim())) {
+      const shown = Editor.workshop.stored.shown(String(name).trim(), Editor.workshop.currentCard?.());
+      return shown ? `${shown} (pulled)` : `${String(name).replace(/[{}]/g, "").trim()} (not found)`;
+    }
     const library = Editor.app?.library?.();
     const found = library?.find(String(name), null);
     if (found) return W().board.titleOf(found.path, Editor.app.documents().get(found.path) ?? { meta: found.meta });
@@ -236,8 +241,8 @@
     compare: W().pins.helpers.sideDone(check.left) && W().pins.helpers.sideDone(check.right),
   })[check.kind] ?? false;
 
-  const TERM_NEW = { stat: () => ({ t: "stat", name: "" }), number: () => ({ t: "number", value: 1 }), dice: () => ({ t: "dice", count: 1, sides: 6 }) };
-  const TERM_WORDS = { stat: "a stat", number: "a number", dice: "a dice roll" };
+  const TERM_NEW = { stat: () => ({ t: "stat", name: "" }), number: () => ({ t: "number", value: 1 }), dice: () => ({ t: "dice", count: 1, sides: 6 }), value: () => ({ t: "remembered", name: "" }) };
+  const TERM_WORDS = { stat: "a stat", number: "a number", dice: "a dice roll", value: "a value" };
 
   /* The checks of one condition (editor/elements/workshop/condition.html draws them, and sets model.draw). Unfinished
      checks stay on the card only; the finished ones are saved at once. */
@@ -278,14 +283,17 @@
 
   /* The "±" menu of one side of a comparison: add a stat, a number or (where the check is made once) a dice roll;
      change the only term, or remove one. */
-  const termName = ({ v }) => (v.t === "stat" ? display("stat", v.name) || "the stat" : v.t === "dice" ? `${v.count}d${v.sides}` : String(v.value));
+  const termName = ({ v }) => (v.t === "stat" ? display("stat", v.name) || "the stat" : v.t === "dice" ? `${v.count}d${v.sides}`
+    : v.t === "remembered" ? Editor.workshop.stored.shown(v.name, Editor.workshop.currentCard?.()) ?? v.name : String(v.value));
   const termMenu = (anchor, terms, set, label, dice) => {
     /* Dice only where the check is made once, when something happens (an "Only if… otherwise" result): a condition
        on an action, a lock or a hidden place is read every time the screen is drawn, and the engine refuses dice there. */
-    const kinds = Object.keys(TERM_NEW).filter((kind) => kind !== "dice" || dice);
+    /* A value (its price, foe's strength) is offered when the card or a pull gives one (spec 006). */
+    const values = Editor.workshop.stored.numbers(Editor.workshop.currentCard?.()).length > 0;
+    const kinds = Object.keys(TERM_NEW).filter((kind) => (kind !== "dice" || dice) && (kind !== "value" || values));
     const options = kinds.map((kind) => ({ value: `add:${kind}`, label: `+ ${TERM_WORDS[kind]}`, explain: kind === "dice" ? "Rolled once, when this happens" : "" }));
     if (terms.length === 1) {
-      for (const kind of kinds) if (kind !== terms[0].v.t) options.push({ value: `swap:${kind}`, label: `Change it to ${TERM_WORDS[kind]}` });
+      for (const kind of kinds) if (TERM_NEW[kind]().t !== terms[0].v.t) options.push({ value: `swap:${kind}`, label: `Change it to ${TERM_WORDS[kind]}` });
     } else {
       terms.forEach((term, i) => options.push({ value: `remove:${i}`, label: `Remove ${termName(term)}` }));
     }

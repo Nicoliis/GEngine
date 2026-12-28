@@ -64,9 +64,11 @@
       strings.push({ from, to, kind });
     };
     const piles = new Map();
-    const pile = (bag) => {
-      const id = `bag:${bag.key}`;
-      if (!piles.has(id)) piles.set(id, { id, path: null, key: null, kind: "pile", title: `The ${bag.key.split("/").pop().replace(/[-_]+/g, " ")} pile`, excerpt: `${bag.entries.length} to draw from`, marks: [], members: bag.entries.map((entry) => entry.doc?.key).filter(Boolean) });
+    const pile = (bag, tags = []) => {
+      const id = `bag:${bag.key}${tags.length && !bag.key.startsWith("#tags:") ? `#${tags.join(",")}` : ""}`;
+      const entries = tags.length ? bag.entries.filter(({ doc }) => doc && tags.every((tag) => doc.tags.includes(tag))) : bag.entries;
+      const title = bag.key.startsWith("#tags:") ? `Everything tagged ${tags.join(" and ")}` : `The ${bag.key.split("/").pop().replace(/[-_]+/g, " ")} pile${tags.length ? ` (${tags.join(", ")})` : ""}`;
+      if (!piles.has(id)) piles.set(id, { id, path: null, key: null, kind: "pile", title, excerpt: `${entries.length} to draw from`, marks: [], members: entries.map((entry) => entry.doc?.key).filter(Boolean) });
       return id;
     };
 
@@ -77,8 +79,8 @@
       if (!kind || !from) continue;
       const target = refs.graph.nodes.get(link.to);
       if (target?.kind === "bag") {
-        const bag = library?.bag(target.bag, null);
-        if (bag) add(from, pile(bag), "draw");
+        const bag = target.bag.startsWith("#tags:") ? library?.everything(target.tags) : library?.bag(target.bag, null);
+        if (bag) add(from, pile(bag, target.bag.startsWith("#tags:") ? target.tags : []), "draw");
         continue;
       }
       add(from, byKey.get(link.to)?.id, kind);
@@ -101,6 +103,21 @@
           const found = library?.find(text, card.key);
           if (found) add(card.id, byKey.get(found.key)?.id, "choices");
         }
+      }
+    }
+    /* Pulls stored in a card's header (spec 006): a string from the card to the pile it pulls from. */
+    const S = Editor.workshop.stored;
+    for (const card of cards) {
+      if (!card.path || !S) continue;
+      const doc = docs.get(card.path);
+      if (!doc || doc.error) continue;
+      const skip = S.reserved(card.path, doc);
+      for (const [name, value] of Object.entries(doc.meta)) {
+        const pull = skip.has(Engine.norm(name)) ? null : S.read(value);
+        if (!pull) continue;
+        const tags = pull.tags.map(Engine.norm);
+        const bag = pull.source ? library?.bag(pull.source, card.key) : library?.everything(tags);
+        if (bag) add(card.id, pile(bag, tags), "draw");
       }
     }
     cards.push(...piles.values());

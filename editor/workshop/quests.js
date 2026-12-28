@@ -163,6 +163,38 @@
       done: (f) => f.rolls.length >= 1,
       tryAt: ({ facts, path }) => path(firstOf(facts.rolls)),
     },
+    /* Spec 006: tags and pulls, and the values a card carries. */
+    {
+      id: "t-pulls", aim: "Let chance decide who you meet.", teaches: "Tags and pulling",
+      explain: "Tag a few cards alike (\"foe\"), then pull one of them into a name on the game card: each run meets a different one, and any text can say which with + Insert.",
+      unlocks: ["tags-pulls"], uses: ["card:item", "card:page"],
+      steps: [
+        step("Make two or three small cards of one kind with + New card: the ones chance will choose from.", "new-card", "A wolf"),
+        step("On each of them, + Pin › Tags, and give them the same tag.", "add-tag", "foe"),
+        step("On the game card, + Pin › Pull from…: \"one, never twice\" of the elements with that tag, and store it into a name.", "pull-source", "foe"),
+        step("On a place, tap + Insert in its text and choose that name: the text now says which one was pulled.", "insert"),
+      ],
+      done: (f) => {
+        const shared = Object.entries(f.tags ?? {}).filter(([, keys]) => keys.length >= 2).map(([tag]) => tag);
+        return (f.pulls ?? []).some((p) => p.tags.some((tag) => shared.includes(tag)) && (f.pullUses ?? []).includes(p.name));
+      },
+      tryAt: ({ facts, path }) => {
+        const used = (facts.pulls ?? []).find((p) => (facts.pullUses ?? []).includes(p.name));
+        return used ? path(used.key) : null;
+      },
+    },
+    {
+      id: "t-values", aim: "Give something a price.", teaches: "Values",
+      explain: "A card can carry numbers of its own, such as a price. Its own checks and results read them (\"only if Coin is at least its price\"), and so does whoever pulls it.",
+      unlocks: ["values"], uses: ["actions", "conditions", "stat-change"],
+      steps: [
+        step("On a place or a page, + Pin › Values, add \"price\" and give it a number.", "add-value", "price"),
+        step("In a \"Player can\" action of the same card, make it need something: Coin is at least, then ± › a value › its price.", "add-check"),
+        step("Add a result that takes away its price from Coin: + Add a result › ± A stat, then 𝑥 › its price.", "add-result"),
+      ],
+      done: (f) => (f.valuesRead ?? []).length >= 1,
+      tryAt: ({ facts, path }) => path(firstOf(facts.valuesRead ?? [])),
+    },
   ];
 
   const ALL = [...CHAPTER, ...TEACHING];

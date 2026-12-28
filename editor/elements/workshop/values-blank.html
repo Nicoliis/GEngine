@@ -1,0 +1,26 @@
+<!-- VALUES BLANK: the values a card carries, one row each ("price is 4"), with ✕, and "+ value". A value is a number or
+     a word, typed in place. -->
+<style>
+  & { display: flex; flex-direction: column; gap: .35rem; flex: 1 1 100%; }
+  .ws-value-row { display: flex; gap: .4rem; align-items: center; }
+  .ws-value { flex: 1; min-width: 4rem; }
+  button, input { min-width: 44px; min-height: 44px; }
+  .ws-add-value { align-self: flex-start; }
+</style>
+
+<template>
+  <span class="ws-values">${props.rows.map(([name, value]) => html`<span class="ws-value-row"><span class="ws-word">${name}</span><span class="ws-word">is</span><input type="text" class="ws-blank-text ws-value" .value="${String(value)}" aria-label="${name}" data-key="${name}"><button type="button" class="ws-x" aria-label="Remove the value ${name}" data-remove="${name}">✕</button></span>`)}<button type="button" class="ws-seg ws-add-value" data-coach="add-value">+ value</button>${state.problem && html`<small class="ws-note-text" role="status">${state.problem}</small>`}</span>
+</template>
+
+<script>
+  element({
+    events: {
+      "change .ws-value": (event, target, el) => el.props.set(target.dataset.key, target.value),
+      "click [data-remove]": (event, target, el) => el.props.remove(target.dataset.remove),
+      "click .ws-add-value": async (event, target, el) => {
+        el.state.problem = (await el.props.add()) ?? "";
+        el.redraw();
+      },
+    },
+  });
+</script>

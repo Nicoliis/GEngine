@@ -1,0 +1,66 @@
+<!-- SOURCE BLANK: where a pull takes from, in words ("elements tagged foe and night", "the folder enemies", "the list
+     names"); a tap offers the ways to choose it. -->
+<style>
+  & { min-height: 44px; }
+</style>
+
+<template>
+  <button type="button" class="ws-blank${words ? "" : " empty"}" data-coach="pull-source" aria-label="Pulls from: ${words || "nothing chosen yet"}. Change it">${words || "choose where from…"}</button>
+</template>
+
+<script>
+  const isList = (name) => {
+    const bag = Editor.app?.library?.()?.bag(name, null);
+    return Boolean(bag && bag.entries.some((entry) => !entry.doc));
+  };
+  const wordsOf = ({ source, tags }) => {
+    if (tags.length) return `elements tagged ${tags.join(" and ")}${source ? ` in ${source}` : ""}`;
+    if (source) return isList(source) ? `the list ${source}` : `the folder ${source}`;
+    return "";
+  };
+  /* The folders and the list files of the game, with how many each holds. */
+  const bags = (lists) => {
+    const library = Editor.app?.library?.();
+    if (!library) return [];
+    const names = lists
+      ? [...library.docs.values()].filter((doc) => library.fileBag(doc).entries.length >= 2 && Editor.asList?.(Editor.app.documents().get(doc.path) ?? { meta: {}, body: "" })).map((doc) => doc.key)
+      : [...library.folders];
+    return names.sort().map((name) => {
+      const size = library.bag(name, null)?.entries.length ?? 0;
+      return { name, display: `${name} (${size})`, write: name, uses: [`${size} to pull from`] };
+    });
+  };
+  const choose = async (el, how) => {
+    const { pull, set } = el.props;
+    const W = Editor.workshop;
+    if (how === "tag" || how === "more") {
+      const result = await W.pulls.pickTag(how === "tag" ? "Pull elements tagged…" : "Also tagged…");
+      if (!result?.name) return;
+      set(how === "tag" ? { tags: [result.name], source: null } : { tags: [...pull.tags.filter((t) => Engine.norm(t) !== Engine.norm(result.name)), result.name] });
+    } else if (how === "folder" || how === "within") {
+      const result = await W.pick({ kind: "folder", word: "folder", title: how === "folder" ? "Pull from a folder" : "Only in the folder…", items: bags(false), create: null });
+      if (!result?.name) return;
+      set(how === "folder" ? { source: result.name, tags: [] } : { source: result.name });
+    } else if (how === "list") {
+      const result = await W.pick({ kind: "list", word: "list", title: "Pull a line from a list", items: bags(true), create: null });
+      if (result?.name) set({ source: result.name, tags: [] });
+    } else if (how === "whole") set({ source: null });
+  };
+  element({
+    data: ({ pull }) => ({ words: wordsOf(pull) }),
+    events: {
+      click: (event, target, el) => {
+        const { pull } = el.props;
+        const options = [
+          { value: "tag", label: "Elements with a tag…", explain: "Every card carrying a tag, from the whole game" },
+          ...(pull.tags.length ? [{ value: "more", label: "…and also tagged…", explain: "Only cards carrying every tag" }] : []),
+          ...(pull.tags.length && !pull.source ? [{ value: "within", label: "Only in a folder…" }] : []),
+          ...(pull.tags.length && pull.source ? [{ value: "whole", label: "From the whole game" }] : []),
+          { value: "folder", label: "Everything in a folder…" },
+          { value: "list", label: "A line from a list…" },
+        ];
+        Editor.workshop.card.menu(el.root, "Pull from", options, (how) => choose(el, how));
+      },
+    },
+  });
+</script>

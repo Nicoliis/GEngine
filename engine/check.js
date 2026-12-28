@@ -25,6 +25,13 @@ Engine.check = (library) => {
         if (!Engine.commands[command]) return report(`Unknown command in "${text}". Commands: ${commandNames()}.`, trail);
         const target = args[0] ?? "";
         if (["roll", "calc", "doc"].includes(command) || Engine.isCommand(target) || target.includes("{{")) return;
+        /* A draw by tag from the whole game: something must carry every tag. */
+        if (/^tag\s*=/i.test(target)) {
+          const tags = args.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => Engine.norm(arg.split("=")[1]));
+          const found = library.everything(tags).entries.some(({ doc }) => tags.every((tag) => doc.tags.includes(tag)));
+          if (!found) report(`Nothing in the game is tagged "${args.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => arg.split("=")[1].trim()).join(", ")}" to draw from.`, trail);
+          return;
+        }
         if (!library.bag(target, doc.key)) report(`There is no folder or file called "${target}" to draw from.`, trail);
       },
     });

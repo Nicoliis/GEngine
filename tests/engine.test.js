@@ -221,3 +221,52 @@ test("a document named nor is reported, because nor is now a word of conditions"
   const notice = Engine.problems.list.find((p) => p.where === "cases/nor.md");
   equal(notice?.message, `"nor" is now a word of conditions (xor, nand, nor). Rename this document so conditions can name it.`);
 });
+
+group("Engine: pulling from tagged elements across the whole game (spec 006)");
+
+const tagGame = (gameHeader = "") => [
+  { path: "game.md", text: `---\nstart: camp\n${gameHeader}---\n` },
+  { path: "camp.md", text: "---\ntype: location\n---\n" },
+  { path: "foes/wolf.md", text: "---\ntags: foe, night\n---\n" },
+  { path: "foes/bear.md", text: "---\ntags: Foe\n---\n" },
+  { path: "elsewhere/bandit.md", text: "---\ntags: foe, night\n---\n" },
+  { path: "elsewhere/ghost.md", text: "---\ntags: [foe, night]\n---\n" },
+  { path: "rock.md", text: "---\ntags: stone\n---\n" },
+];
+const drawnKeys = (value) => [].concat(value).map((v) => String(v).replace(Engine.REF, ""));
+
+test("a draw whose first argument is a tag takes only documents carrying every tag, from the whole game", () => {
+  const run = runOf(tagGame());
+  const ctx = { self: Engine.START_FILE };
+  equal(drawnKeys(Engine.commands.all(run, ["tag=foe"], ctx)), ["elsewhere/bandit", "elsewhere/ghost", "foes/bear", "foes/wolf"], "every foe, in path order");
+  equal(drawnKeys(Engine.commands.all(run, ["tag=foe", "tag=night"], ctx)), ["elsewhere/bandit", "elsewhere/ghost", "foes/wolf"], "foe and night");
+  equal(drawnKeys(Engine.commands.all(run, ["foes", "tag=night"], ctx)), ["foes/wolf"], "narrowed to a folder, as before");
+  equal(Engine.problems.list, []);
+});
+
+test("never twice: a unique draw by tag does not repeat in a run, and says when it runs out", () => {
+  const run = runOf(tagGame());
+  const ctx = { self: Engine.START_FILE };
+  const got = drawnKeys(Engine.commands.drawuniquefrom(run, ["tag=foe", "4"], ctx));
+  equal(new Set(got).size, 4, `four different: ${got}`);
+  Engine.problems.clear();
+  Engine.commands.drawuniquefrom(run, ["tag=foe"], ctx);
+  assert(Engine.problems.list.some((p) => /ran out/.test(p.message)), "the fifth draw says it ran out");
+});
+
+test("SC-003: ten runs of a unique pull from four tagged documents meet at least three different ones", () => {
+  const met = new Set();
+  for (let seed = 1; seed <= 10; seed++) {
+    const run = Engine.Run.create(Fixtures.library(tagGame()), { runs: 0, unlocks: {} }, `seed-${seed}`);
+    run.begin();
+    met.add(drawnKeys(Engine.commands.drawuniquefrom(run, ["tag=foe"], { self: Engine.START_FILE }))[0]);
+  }
+  assert(met.size >= 3, `met only ${[...met]}`);
+});
+
+test("a pull stored on the game card is read by its name", () => {
+  const run = runOf(tagGame("foe: /drawuniquefrom(tag=foe, tag=night)\n"));
+  const name = run.render("{{foe.name}}", { self: "camp" });
+  assert(["Bandit", "Ghost", "Wolf"].includes(name), `the foe's name: ${name}`);
+  equal(Engine.problems.list, []);
+});

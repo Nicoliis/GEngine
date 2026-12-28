@@ -88,7 +88,8 @@
       const id = `bag:${bag.key}${tags.length ? "#" + tags.join(",") : ""}`;
       if (!next.nodes.has(id)) {
         const members = bag.entries.filter(({ doc }) => doc && tags.every((tag) => doc.tags.includes(tag))).map(({ doc }) => doc.key);
-        next.nodes.set(id, { id, kind: "bag", display: tags.length ? `${bag.key} (${tags.join(", ")})` : bag.key, bag: bag.key, tags, members });
+        const display = bag.key.startsWith("#tags:") ? `Everything tagged ${tags.join(", ")}` : tags.length ? `${bag.key} (${tags.join(", ")})` : bag.key;
+        next.nodes.set(id, { id, kind: "bag", display, bag: bag.key, tags, members });
       }
       return id;
     };
@@ -178,9 +179,11 @@
           if (!["drawfrom", "drawuniquefrom", "all"].includes(name)) return;
           const [target = "", ...rest] = args;
           if (target.includes("{{") || Engine.isCommand(target)) return;
-          const bag = library.bag(target, doc.key);
+          /* A first argument that is a tag draws from the whole game (spec 006). */
+          const wholeGame = /^tag\s*=/i.test(target);
+          const tags = (wholeGame ? args : rest).filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => norm(arg.split("=")[1])).sort();
+          const bag = wholeGame ? library.everything(tags) : library.bag(target, doc.key);
           if (!bag) return;
-          const tags = rest.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => norm(arg.split("=")[1])).sort();
           const bagEntity = entity("bag", bag.key, bag.key);
           bagEntity.facts.members = bag.entries.length;
           use("bag", bag.key, "draws", at(trail, action));

@@ -1,9 +1,12 @@
 /* The picker: a sheet that offers the game's own names for a blank (spec FR-035, research R6). Each name shows how
    many places use it, and can list them before it is chosen (constitution Principle II: show where a thing is used
    before the choice is confirmed). New… asks only a name; for a document, Workshop mode makes it at once, named.
-     Editor.workshop.pick({ kind, title }) -> Promise<{ name, create? } | null>
+     Editor.workshop.pick({ kind, title, items?, extra?, word?, create? }) -> Promise<{ name, create? } | null>
    kind: place | item | stat | lore | flag. create: { path, doc } for a new document, made by the caller together
-   with the pin's change, as one undoable change. */
+   with the pin's change, as one undoable change.
+   A caller may give its own choices instead (spec 006: tags, folders, lists): items [{ name, display, uses, write? }],
+   word (what one of them is called), and create(text) -> result for "New …" (or null for none). extra: choices put
+   first, such as the names a pull stores ("foe (pulled)"). */
 (() => {
   const { pick: field } = Engine;
   const recent = new Map(); /* kind -> names, most recent first, for this session */
@@ -22,14 +25,14 @@
   };
 
   /* Every use of an entity but its own definition, in plain words: "Given in Market (Buy bread)". */
-  const usesOf = (entity) => Object.entries(entity.uses ?? {}).filter(([how]) => how !== "defines")
+  const usesOf = (entity) => (Array.isArray(entity.uses) ? entity.uses : Object.entries(entity.uses ?? {}).filter(([how]) => how !== "defines")
     .flatMap(([how, list]) => list.map((ref) => {
       const path = ref.at?.path;
       const doc = path ? Editor.app?.documents().get(path) : null;
       const where = path ? Editor.app?.titleOfDoc(path, doc) ?? path : "somewhere";
       const verb = entity.kind === "flag" && how === "sets" ? "Remembered" : USE_WORDS[how] ?? how;
       return `${verb} in ${where}${ref.at?.label ? ` (${ref.at.label})` : ""}`;
-    }));
+    })));
 
   /* The folder for a new document of a kind: the one most used by documents of that kind, else the default. */
   const folderFor = (kind) => {
@@ -73,9 +76,10 @@
     return dialog;
   };
 
-  const pick = ({ kind, title }) => new Promise((resolve) => {
+  const pick = ({ kind, title, items, extra = [], word, create: makeOwn }) => new Promise((resolve) => {
     const box = sheet();
-    const entities = (Editor.refs.entities(kind === "place" ? "place" : kind) ?? []).filter((entity) => !entity.dynamic && (kind === "flag" || entity.doc));
+    const own = items ?? (Editor.refs.entities(kind === "place" ? "place" : kind) ?? []).filter((entity) => !entity.dynamic && (kind === "flag" || entity.doc));
+    const entities = [...extra, ...own];
     const order = recent.get(kind) ?? [];
     entities.sort((a, b) => {
       const ra = order.indexOf(a.name), rb = order.indexOf(b.name);
@@ -89,14 +93,16 @@
       box.close();
       resolve(value);
     };
-    const nameOf = (entity) => (kind === "flag" ? entity.display : Editor.workshop.pins.helpers.nameFor(entity.name, Editor.app?.library?.()));
+    const nameOf = (entity) => (entity.write !== undefined ? entity.write : items || kind === "flag" ? entity.display ?? entity.name : Editor.workshop.pins.helpers.nameFor(entity.name, Editor.app?.library?.()));
+    const noun = word ?? WORDS[kind];
     const session = {
-      title: title ?? `Choose a ${WORDS[kind]}`, word: WORDS[kind], entities, filter: "", open: new Set(), fresh: false,
+      title: title ?? `Choose a ${noun}`, word: noun, entities, filter: "", open: new Set(), fresh: false, canCreate: makeOwn !== null,
       finish,
-      choose: (name) => { const entity = entities.find((e) => e.name === name); if (entity) finish({ name: nameOf(entity), key: entity.name }); },
+      choose: (name) => { const entity = entities.find((e) => e.name === name); if (entity) finish({ name: nameOf(entity), key: entity.name, entity }); },
       create: (input) => {
         const text = input.value.trim();
         if (!text) { input.focus(); return; }
+        if (makeOwn) return finish(makeOwn(text));
         if (kind === "flag") return finish({ name: Editor.slugOf(text) });
         const made = newDocument(kind, text);
         finish({ name: Editor.workshop.pins.helpers.nameFor(made.key, Editor.app?.library?.()), key: made.key, create: made });

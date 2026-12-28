@@ -1,8 +1,13 @@
 <!-- CARD FACE: the writing side of a card (spec US2): its name and text written straight onto it, its pins as
      sentences with blanks to tap, "+ Pin", a "How this works" tip, and Play from here, Rename, Delete and the advanced
      editor. "← Board" goes back. -->
+<style>
+  /* + Insert (spec 006): a 44 px target under the text. */
+  .ws-insert { min-height: 44px; align-self: flex-start; }
+</style>
+
 <template>
-  <div class="ws-card-face kind-${c.kind}"><div class="ws-card-head"><button type="button" class="ws-back">← Board</button><span class="ws-kind"><span aria-hidden="true">${c.icon}</span> ${c.words}</span></div><input type="text" class="ws-name" data-coach="name" .value="${c.name}" placeholder="${c.placeholder}" aria-label="${c.isGame ? "Title of the game" : "Name"}"><textarea class="ws-text" data-coach="text" .value="${c.body}" rows="4" placeholder="${c.isGame ? "The first thing the player reads" : "What the player reads here"}" aria-label="Text"></textarea><div class="ws-pins">${c.pins.map((pin) => part("workshop/pin", pin))}</div><button type="button" class="ws-add-pin" data-coach="add-pin">+ Pin</button>${c.tip && html`<details class="ws-tip"><summary>How this works</summary><p>${c.tip.text}</p><p><em>For example: ${c.tip.example}</em></p></details>`}<div class="ws-card-menu"><button type="button" data-coach="play" data-do="play">▶ Play from here</button>${!c.isGame && html`<button type="button" data-do="rename">Rename file</button><button type="button" data-do="remove">Delete</button>`}<button type="button" data-do="advanced">Open in the advanced editor</button></div></div>
+  <div class="ws-card-face kind-${c.kind}"><div class="ws-card-head"><button type="button" class="ws-back">← Board</button><span class="ws-kind"><span aria-hidden="true">${c.icon}</span> ${c.words}</span></div><input type="text" class="ws-name" data-coach="name" .value="${c.name}" placeholder="${c.placeholder}" aria-label="${c.isGame ? "Title of the game" : "Name"}"><textarea class="ws-text" data-coach="text" .value="${c.body}" rows="4" placeholder="${c.isGame ? "The first thing the player reads" : "What the player reads here"}" aria-label="Text"></textarea>${c.insert && html`<button type="button" class="ws-seg ws-insert" data-coach="insert" aria-label="Insert a pulled name or a value into the text">+ Insert</button>`}<div class="ws-pins">${c.pins.map((pin) => part("workshop/pin", pin))}</div><button type="button" class="ws-add-pin" data-coach="add-pin">+ Pin</button>${c.tip && html`<details class="ws-tip"><summary>How this works</summary><p>${c.tip.text}</p><p><em>For example: ${c.tip.example}</em></p></details>`}<div class="ws-card-menu"><button type="button" data-coach="play" data-do="play">▶ Play from here</button>${!c.isGame && html`<button type="button" data-do="rename">Rename file</button><button type="button" data-do="remove">Delete</button>`}<button type="button" data-do="advanced">Open in the advanced editor</button></div></div>
 </template>
 
 <script>
@@ -22,7 +27,7 @@
       const named = Engine.pick(doc.meta, isGame ? "title" : "name");
       const drafts = env.drafts(path);
       for (let i = drafts.length - 1; i >= 0; i--) if (drafts[i].wrote) drafts.splice(i, 1);
-      const ctx = { library: Editor.app.library(), write: (fn) => env.write(path, fn) };
+      const ctx = { library: Editor.app.library(), write: (fn) => env.write(path, fn), path };
       const rerender = () => { el.redraw(); grow(el); };
       Object.assign(el.state, { doc, kind, isGame, ctx, drafts, rerender });
       return {
@@ -35,6 +40,8 @@
             ...drafts.map((draft) => ({ instance: draft.instance, env, rerender })),
           ],
           tip: W().tools.TIPS[kind] ?? null,
+          /* + Insert: what pulls store and the card's own values, into the text (spec 006). */
+          insert: (env.offered().has("tags-pulls") || env.offered().has("values")) && W().stored.texts(path).length > 0,
         },
       };
     },
@@ -55,6 +62,17 @@
         el.props.env.typed(el.props.path);
       },
       "input .ws-text": (event, target, el) => { el.state.doc.body = target.value; grow(el); el.props.env.typed(el.props.path); },
+      "click .ws-insert": (event, target, el) => {
+        const text = el.root.querySelector(".ws-text");
+        const at = [text.selectionStart ?? text.value.length, text.selectionEnd ?? text.value.length];
+        const options = W().stored.texts(el.props.path).map((entry) => ({ value: entry.write, label: entry.label, explain: entry.note }));
+        W().card.menu(target, "Insert into the text", options, (write) => {
+          text.value = text.value.slice(0, at[0]) + write + text.value.slice(at[1]);
+          text.focus();
+          text.setSelectionRange(at[0] + write.length, at[0] + write.length);
+          text.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+      },
       "click .ws-back": (event, target, el) => el.props.env.close(),
       "click .ws-add-pin": (event, target, el) => {
         const { doc, kind, ctx, drafts } = el.state;

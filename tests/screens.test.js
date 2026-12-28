@@ -178,6 +178,30 @@
     });
   }
 
+  /* Spec 006: a card with Tags, Pull from… and Values pins, and the pickers they open. */
+  for (const size of ["phone", "desktop"]) {
+    scenario(`workshop/${size}/pulls`, size, { mode: "workshop" }, async (h, snap) => {
+      const W = h.E.workshop;
+      W.profile.unlockAll(W.tools.all());
+      const docs = h.E.app.documents();
+      docs.get("game.md").meta.visitor = "/drawuniquefrom(tag=wanted)";
+      for (const path of ["items/bread.md", "items/lantern.md"]) docs.get(path).meta.tags = "wanted, small";
+      docs.get("items/bread.md").meta.price = 2;
+      docs.get("items/lantern.md").meta.price = 5;
+      h.E.changed();
+      await h.settle(450);
+      W.flip("game.md"); await h.settle();
+      snap("game-card");
+      await h.click('#workshop .ws-pin[data-coach="pin:pull"] [data-coach="pull-source"]'); snap("source-menu");
+      await h.click("#workshop .ws-menu .ws-menu-close");
+      W.flip("items/bread.md"); await h.settle();
+      snap("item-card");
+      await h.click("#workshop .ws-add-tag"); snap("tag-picker");
+      await h.click(".ws-picker .ws-sheet-head button");
+      await h.click("#workshop .ws-insert"); snap("insert-menu");
+    });
+  }
+
   /* Record mode: the snapshots as JSON, to save as tests/baseline/screens.json. */
   if (recording) test("record: write the snapshots", async () => {
     const merged = only ? { ...(await baseline), ...recorded } : recorded;

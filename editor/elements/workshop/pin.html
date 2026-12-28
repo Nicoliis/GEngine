@@ -23,6 +23,9 @@
           case "toggle": return { el: "workshop/toggle-blank", props: { label: part.label, value: part.value, set: (on) => part.set(on) } };
           case "condition": return { el: "workshop/condition", props: { part, env } };
           case "results": return { el: "workshop/results", props: { part, env } };
+          case "tags": return { el: "workshop/tags-blank", props: { tags: part.tags, add: part.add, remove: part.remove } };
+          case "source": return { el: "workshop/source-blank", props: { pull: part.pull, set: part.set } };
+          case "values": return { el: "workshop/values-blank", props: { rows: part.rows, add: part.add, set: part.set, remove: part.remove } };
         }
         return {};
       });

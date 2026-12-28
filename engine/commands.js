@@ -9,7 +9,7 @@ Engine.commands = {
   /* Everything in the bag, as a list. */
   all: (run, args, ctx) => {
     const { name, tags } = run.bagRequest(args, ctx);
-    const bag = run.bag(name, ctx);
+    const bag = run.bag(name, ctx, tags);
     return bag ? run.candidates(bag, tags).map((entry) => run.takeOut(entry, ctx)) : [];
   },
   /* One specific document. */
