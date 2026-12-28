@@ -1,5 +1,10 @@
 <!-- CONDITION GROUP: its rows with the connection between each two; a nested group is framed, with how it combines and
      "Ungroup"; "+ Add a condition" and "+ Add a group" at the end. -->
+<style global>
+  /* Moved as written from editor/editor.css. */
+  .group-row { background: none; padding: 0; }
+</style>
+
 <template>
   <div class="cond-group${props.parent ? " framed" : ""}">${head && html`<div class="group-head"><button type="button" class="setting" aria-label="${head.label}. Change it" data-act="${head.setting}">${head.label}</button><button type="button" data-act="${head.ungroup}">Ungroup</button></div>`}${rows.map((row) => html`${row.join && html`<button type="button" class="join" aria-label="Connection: ${row.join.join}, ${row.join.short}. Change it" data-act="${row.join.id}"><strong>${row.join.join}</strong> <small>${row.join.short}</small></button>`}${row.group
     ? html`<div class="group-row">${part("popups/condition-group", row.group)}${part("popups/row-tools", row.tools)}</div>`

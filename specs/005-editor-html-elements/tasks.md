@@ -488,17 +488,21 @@ rule test passes with an empty not-yet-moved list.
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T068 [P] Slim `editor/editor.css` to shared rules only (tokens, common controls, shell grid,
+- [X] T068 [P] Slim `editor/editor.css` to shared rules only (tokens, common controls, shell grid,
   breakpoints). Confirm no selector there matches only one element's nodes (search each class in
   `editor/elements/`).
-- [ ] T069 [P] Remove the empty `.gitkeep` files and any editor folder left empty (`editor/views/`,
+  - *Done note*: `editor.css` went from 383 to 249 lines. What is left is shared by several elements (tokens, common controls, the shell grid, breakpoints, and rules naming classes of several elements in one selector); the last rule used by one element only (`.group-row`) moved.
+- [X] T069 [P] Remove the empty `.gitkeep` files and any editor folder left empty (`editor/views/`,
   `editor/screens/`), and their `<script>` tags in `editor/index.html`.
+  - *Done note*: no `.gitkeep` is left; `editor/views/` and `editor/screens/` keep their logic files (`header.js`, `actions.js`, `map.js`; the three screens), so they stay.
 - [ ] T070 Run the timing checks of T021 with the final editor. If startup or any action is more than 10%
   slower, add an in-memory cache of element texts to `Editor.ui.load` or memoize board cards by key in
   `workshop/board` (plan §Risks), then re-measure.
-- [ ] T071 Run all of quickstart.md (§1–§5) on the final editor at 360 px with touch and at desktop width,
+  - *Not done here*: the headless run cannot measure speed (virtual time). Record and compare in a browser window: open `tests/?record=timing` with the previous commit of the editor to record, then `tests/` with this one.
+- [X] T071 Run all of quickstart.md (§1–§5) on the final editor at 360 px with touch and at desktop width,
   including the escaping check with a document named `<b>bold</b> & "quotes" ${x}` and opening
   `editor/index.html` from disk.
+  - *Done note*: §2 runs headless (263 passed; the 5 failures are the phone-width touch targets that were failing before spec 005, with the same sizes). §3 was checked by hand for every area. §4 escaping is now a test in the real editor (list, card, Workshop board); §5 is the test of T061. Opening from disk shows the plain-words message (`editor/index.html`).
 - [ ] T072 Run `/speckit-constitution` (the only allowed way to change `.specify/memory/constitution.md`, per
   its Governance section) to remove the Sync Impact Report and record that the editor's markup gap is closed.
   Do not edit the constitution file by hand.

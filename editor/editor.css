@@ -241,7 +241,6 @@ label.check, .check { min-height: 44px; }
 .framed { padding: .5rem; border: 2px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 16px; background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
 .group-head, .adders { display: flex; flex-wrap: wrap; gap: .3rem; }
 .check-row, .group-row, .calc-row { display: grid; gap: .3rem; padding: .4rem .5rem; border-radius: 14px; background: var(--soft); min-width: 0; }
-.group-row { background: none; padding: 0; }
 .check-row .tools, .group-row .tools, .calc-row .tools { display: flex; flex-wrap: wrap; gap: .2rem; }
 .join { justify-self: start; background: none; border: 2px dashed color-mix(in srgb, var(--accent) 35%, transparent); }
 .segmented .on, .segmented [aria-pressed=true] { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); font-weight: 600; }

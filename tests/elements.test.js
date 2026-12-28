@@ -213,3 +213,28 @@
     equal(holder.querySelector(".made-by-hand"), made, "a node given to an element stays the same node");
   });
 })();
+
+(() => {
+  group("Editor elements: author text in the real editor (spec 005 FR-010)");
+
+  test("a name with markup characters shows as plain text in the list, the card and the Workshop board", async () => {
+    const page = await editorPage();
+    try {
+      const name = `<b>bold</b> & "quotes" \${x} <img src=x onerror=window.BAD=1>`;
+      const doc = page.win.Editor.state.docs.get("items/bread.md");
+      doc.meta.name = name;
+      page.win.Editor.changed();
+      await openDoc(page, "items/bread.md");
+      await wait(400);
+      assert(page.doc.querySelector('#list .doc[title="items/bread.md"]').textContent.includes(name), "the list shows the name as written");
+      assert(page.doc.querySelector("#form .card-title").textContent.includes(name), "the card shows the name as written");
+      page.win.Editor.app.showMode("workshop");
+      await wait(200);
+      const card = page.doc.querySelector('#workshop .ws-card[data-id="items/bread.md"] .ws-card-title');
+      equal(card.textContent, name, "the board shows the name as written");
+      equal(page.doc.querySelectorAll("#list b, #form b, #workshop .board b, #workshop img").length, 0, "no element came from the name");
+      equal(page.win.BAD, undefined);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+})();
