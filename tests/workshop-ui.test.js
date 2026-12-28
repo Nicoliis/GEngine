@@ -65,7 +65,7 @@
     } finally { page.remove(); }
   });
 
-  test("following quest 1: the note never changes with the files; Done ✔ checks them, Not yet or Done, then Next quest", async () => {
+  test("following quest 1: the note never changes with the files; Done ✔ is the author's call, never checked; then Next quest", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
       const d = page.doc, app = page.win.Editor.app;
@@ -80,16 +80,14 @@
       click("Next step →");
       type(d.querySelector("#workshop .ws-name"), "The Last Lamp");
       click("Next step →");
-      const before = note();
-      click("Done ✔");
-      assert(note().includes("Not yet"), `Done before the game does it: Not yet: ${note()}`);
-      assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "not recorded");
-      type(d.querySelector("#workshop .ws-text"), "Tonight, you carry the last flame.");
+      type(d.querySelector("#workshop .ws-text"), "");
       await wait(450);
-      assert(note().includes("Step 3 of 3") && !note().includes("✔ Done"), `the files changed nothing on the note: ${note()}`);
+      const before = note();
+      assert(before.includes("Step 3 of 3") && !before.includes("✔ Done"), `the files changed nothing on the note: ${before}`);
       assert(!ws(page).profile.get().questsDone.includes("q1-first-page"), "nor recorded anything");
       click("Done ✔");
-      assert(note().includes("✔ Done") && note().includes("Name your game"), `Done ✔ completes it: ${note()}`);
+      assert(!note().includes("Not yet"), `no check of the files: ${note()}`);
+      assert(note().includes("✔ Done") && note().includes("Name your game"), `Done ✔ completes it, even before the game does it all: ${note()}`);
       assert(d.querySelector('#workshop [data-coach="try-it"]'), "Try it is offered");
       assert(ws(page).profile.get().questsDone.includes("q1-first-page"), "recorded");
       assert(before.includes("Step 3 of 3"), "it was on step 3");
@@ -788,6 +786,31 @@
       await wait(450);
       equal(app.documents().get("game.md").meta.title, "The Last Lamp: Night?");
       equal(app.zipName(), "the-last-lamp-night.zip", "no characters a file name cannot hold");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("Save ZIP in the Workshop top bar downloads the whole game, with a table in it", async () => {
+    const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
+    try {
+      const win = page.win, app = win.Editor.app;
+      app.documents().set("tables/loot.md", win.Editor.readDocument("---\ntype: table\nentries:\n  - pick: bread\n    weight: 3\n  - nothing: true\n---\n"));
+      win.Editor.changed();
+      await wait(450);
+      const made = [];
+      const clicked = [];
+      const createObjectURL = win.URL.createObjectURL;
+      win.URL.createObjectURL = (blob) => { made.push(blob); return "blob:test"; };
+      const click = win.HTMLAnchorElement.prototype.click;
+      win.HTMLAnchorElement.prototype.click = function () { clicked.push({ name: this.getAttribute("download"), href: this.getAttribute("href"), inPage: this.isConnected }); };
+      try {
+        [...page.doc.querySelectorAll("#workshop .ws-top button")].find((b) => b.textContent.includes("Save ZIP")).click();
+        await wait(300);
+      } finally { win.URL.createObjectURL = createObjectURL; win.HTMLAnchorElement.prototype.click = click; }
+      const message = page.doc.getElementById("message").textContent;
+      equal(clicked.map((c) => c.name), [app.zipName()], `a download link was clicked; message: "${message}"`);
+      equal(clicked[0]?.href, "blob:test");
+      assert(made[0]?.size > 1000, `the ZIP holds the game: ${made[0]?.size} bytes`);
       equal(page.errors, []);
     } finally { page.remove(); }
   });

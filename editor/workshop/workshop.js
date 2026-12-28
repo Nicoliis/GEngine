@@ -15,7 +15,7 @@
   const state = {
     built: false, camera: null, fitted: false, model: null, placed: null, facts: null, health: null,
     sheet: null, /* { path, view, known } when a card is open; { other: true } for other sheets */
-    drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, shown: undefined, highlight: null,
+    drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, shown: undefined, highlight: null,
     /* Quests skipped while this game is open: forgotten when another game opens or the page reloads. */
     skippedNow: new Set(),
     fresh: true, noteOpen: true, keyToPath: new Map(), suggestions: [], writing: false, badges: null,
@@ -365,7 +365,7 @@
     if (state.step?.quest !== quest.id) state.step = { quest: quest.id, index: 0 };
     return Math.min(state.step.index, quest.steps.length - 1);
   };
-  const goTo = (index) => { state.step.index = index; state.notYet = null; drawNote(); followNext(); };
+  const goTo = (index) => { state.step.index = index; drawNote(); followNext(); };
   let allSteps = false;
 
   /* Where the note starts when a game opens: the first chapter quest its files do not do yet (and not skipped), or
@@ -381,7 +381,7 @@
   const advance = () => {
     const chapter = W.quests.chapter;
     const from = questOf(state.finished ?? state.started ?? state.shown);
-    Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    Object.assign(state, { finished: null, started: null, step: null });
     W.coach.outline(null);
     if (from && chapter.includes(from)) {
       state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !state.skippedNow.has(q.id))?.id ?? null;
@@ -390,26 +390,20 @@
     drawNote();
   };
   const start = (quest) => {
-    Object.assign(state, { finished: null, started: quest.id, step: null, notYet: null, noteOpen: true });
+    Object.assign(state, { finished: null, started: quest.id, step: null, noteOpen: true });
     if (W.quests.chapter.includes(quest)) state.shown = quest.id;
     drawNote();
     followNext();
   };
-  /* Done ✔: the files are checked now. Done: recorded (rank, tools), stamped, Try it offered. Not yet: said so. */
+  /* Done ✔: the author decides when a quest is done, and the files are not checked: recorded (rank, tools), stamped,
+     Try it offered. */
   const finish = (quest) => {
-    if (!quest.done(state.facts)) {
-      state.notYet = quest.id;
-      say(`Not yet: ${quest.aim}`);
-      drawNote();
-      return;
-    }
     W.profile.update((value) => W.quests.record(value, [quest.id], state.suggestions));
     W.celebrate.quest(quest);
-    Object.assign(state, { finished: quest.id, started: null, step: null, notYet: null });
+    Object.assign(state, { finished: quest.id, started: null, step: null });
     W.coach.outline(null);
     drawNote();
   };
-  const notYet = (quest) => state.notYet === quest.id;
 
   /* Following a quest one step at a time, for editor/elements/workshop/note.html. */
   const followPanel = (quest, heading) => {
@@ -422,7 +416,7 @@
       done: last ? () => finish(quest) : null,
       next: last ? null : () => goTo(index + 1),
       allSteps, toggleAll: () => { allSteps = !allSteps; drawNote(); },
-      sample: sample(step), notYet: notYet(quest),
+      sample: sample(step),
       steps: allSteps ? quest.steps.map((other, i) => ({ say: other.say, current: i === index, go: () => goTo(i) })) : null,
     };
   };
@@ -467,7 +461,7 @@
         rank: W.profile.rank(p), allUnlocked: W.tools.allUnlocked(p),
         play: () => Editor.app.play(), again: () => { suggestNow(); drawNote(); },
         list: state.suggestions.map((s) => ({
-          aim: s.aim, notYet: notYet(s),
+          aim: s.aim,
           start: s.steps?.length ? () => start(s) : null,
           go: s.steps?.length ? null : () => { const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null; if (path) reveal(path); },
           done: s.steps?.length ? null : () => finish(s),
@@ -541,7 +535,7 @@
     state.health = W.health(state.facts);
 
     /* The note is set from the files only when a game opens; after that it moves only when the author acts. */
-    if (state.fresh) Object.assign(state, { finished: null, started: null, step: null, notYet: null });
+    if (state.fresh) Object.assign(state, { finished: null, started: null, step: null });
     if (state.fresh || (state.shown === undefined)) settle();
     /* Badges: stamped when the game gains one while being edited; not when it is opened with them. */
     const has = new Set(W.badges.earnedBy(state.facts));
