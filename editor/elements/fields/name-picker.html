@@ -1,0 +1,59 @@
+<!-- NAME PICKER: a name part of a result line: typed, or picked from the game's names (the most recently used first),
+     or created and set up next. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .part-options { position: absolute; z-index: 10; left: 0; right: 0; top: 100%; display: grid; gap: .2rem; padding: .3rem; margin-top: .2rem; background: var(--panel); border-radius: 12px; box-shadow: var(--shadow); max-height: 16rem; overflow: auto; }
+  .part-option { text-align: left; background: none; }
+  .part-option:hover, .part-option:focus { background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
+  .part-option.create { color: var(--accent); font-weight: 600; }
+</style>
+
+<template>
+  <div class="picker"><input .value="${state.text}" aria-label="${props.label}" placeholder="${placeholder}" spellcheck="false" autocomplete="off" class="part name-part"><div class="part-options" role="listbox" ?hidden="${!shown}">${choices.options.map((option, i) => html`<button type="button" role="option" class="part-option" data-index="${i}">${option.label}</button>`)}${choices.create && html`<button type="button" role="option" class="part-option create">${choices.create}</button>`}</div></div>
+</template>
+
+<script>
+  const L = () => Editor.lines.picking;
+  const show = (el) => {
+    el.state.choices = L().choices(el.props.kind, el.root.querySelector("input").value.trim());
+    el.state.open = true;
+    el.redraw();
+  };
+  const choose = (el, name, created) => {
+    el.state.chosen = name;
+    el.state.value = name;
+    el.state.text = L().text(el.props.kind, name, created);
+    el.root.querySelector("input").value = el.state.text;
+    el.state.open = false;
+    Editor.lines.used(el.props.kind, name);
+    el.props.set(name);
+    el.redraw();
+  };
+  element({
+    data: (props, el) => {
+      /* A new value from the caller (another line now in this place) replaces what is shown. */
+      if (el.state.value !== props.value || el.state.text === undefined) {
+        el.state.value = props.value;
+        el.state.chosen = props.value;
+        el.state.text = props.value ? L().text(props.kind, props.value, false) : "";
+      }
+      const choices = el.state.choices ?? { options: [], create: null };
+      return { choices, placeholder: L().words[props.kind], shown: el.state.open && (choices.options.length > 0 || Boolean(choices.create)) };
+    },
+    events: {
+      "focus input": (event, target, el) => show(el),
+      "input input": (event, target, el) => { el.state.text = target.value; el.state.chosen = ""; el.state.value = ""; el.props.set(""); show(el); },
+      "keydown input": (event, target, el) => {
+        const first = el.root.querySelector(".part-options:not([hidden]) button");
+        if (event.key === "Enter" && first) { event.preventDefault(); event.stopPropagation(); first.click(); }
+        if (event.key === "Escape") { el.state.open = false; el.redraw(); }
+      },
+      "blur input": (event, target, el) => setTimeout(() => { el.state.open = false; el.redraw(); }, 200),
+      "click .part-option:not(.create)": (event, target, el) => choose(el, el.state.choices.options[target.dataset.index].value),
+      "click .part-option.create": (event, target, el) => {
+        const made = L().create(el.props.kind, el.root.querySelector("input").value.trim(), el.props.ctx);
+        choose(el, made.name, made.created);
+      },
+    },
+  });
+</script>

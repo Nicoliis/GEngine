@@ -1,0 +1,10 @@
+<!-- SENTENCE: plain words for a condition, a calculation or a list of steps; *name* shows as an italic name. -->
+<template>
+  <span class="sentence">${parts.map((part) => (part.name ? html`<em>${part.text}</em>` : part.text))}</span>
+</template>
+
+<script>
+  element({
+    data: ({ text }) => ({ parts: Editor.words.parts(text) }),
+  });
+</script>

@@ -1,4 +1,5 @@
-/* The small controls every view builds with. Each edits a value in place and calls Editor.changed(). */
+/* The small controls every view uses, drawn by the elements in editor/elements/controls/. Each edits a value in place
+   and calls Editor.changed(). Editor.h is kept only for the files not moved yet (specs/005-editor-html-elements). */
 (() => {
   const { norm } = Engine;
 
@@ -28,72 +29,32 @@
 
   const number = (text) => (/^[+-]?(0|[1-9]\d*)(\.\d+)?$/.test(text.trim()) ? Number(text) : text.trim());
   const show = (value) => (Array.isArray(value) ? value.join(", ") : String(value ?? ""));
-  const row = (label, control, hint) =>
-    h("label", { className: "row" }, h("span", {}, label), control, hint && h("small", {}, hint));
-  const button = (text, onclick, title = text) => h("button", { type: "button", onclick, title }, text);
 
-  const input = (value, set, props = {}) =>
-    h("input", { value: show(value), spellcheck: false, ...props, oninput: (event) => set(event.target.value) });
-  const area = (value, set, props = {}) =>
-    h("textarea", { value: String(value ?? ""), rows: Math.min(12, String(value ?? "").split("\n").length + 1), ...props, oninput: (event) => set(event.target.value) });
-
-  const select = (value, options, set) => {
-    const all = value && !options.includes(value) ? [...options, value] : options;
-    return h("select", { onchange: (event) => set(event.target.value) },
-      all.map((option) => h("option", { value: option, selected: option === value }, option || "—")));
-  };
+  /* Each control is an element in editor/elements/controls/; these keep the calls the views make. */
+  const mount = (name, props) => Editor.ui.mount(`controls/${name}`, props);
+  const row = (label, control, hint) => mount("row", { label, control, hint });
+  const button = (text, onclick, title = text) => mount("button", { text, onclick, title });
+  const input = (value, set, attrs = {}) => mount("input", { value: show(value), set, attrs });
+  const area = (value, set, attrs = {}) => mount("area", { value: String(value ?? ""), set, attrs });
+  const select = (value, options, set) => mount("select", { value, options, set });
 
   /* Metadata as text, for anything without a control of its own. */
-  const raw = (value, set) => {
-    const problem = h("small", { className: "bad" });
-    const box = area(Editor.writeValue(value), (text) => {
-      try { set(Editor.readValue(text)); problem.textContent = ""; }
-      catch (error) { problem.textContent = `Not applied yet. ${error.message.replace(/^Line \d+: /, "")}`; }
-    }, { className: "code", spellcheck: false, "aria-label": "Value, written as in the file" });
-    return h("div", {}, box, problem);
-  };
+  const raw = (value, set) => mount("raw-value", { text: Editor.writeValue(value), set });
 
   /* One or more document names: typed, or picked from the list. */
-  const names = (value, set, asList) => {
-    const box = input(value, (text) => {
+  const names = (value, set, asList) => mount("names", {
+    value: show(value),
+    typed: (text) => {
       const parts = Engine.toList(text);
       set(!parts.length ? "" : asList && !Engine.isCommand(text.trim()) ? parts : text);
-    }, { placeholder: "name, name", "aria-label": "Names of documents" });
-    const add = h("select", {
-      className: "add",
-      "aria-label": "Add a document",
-      onchange: (event) => {
-        box.value = [box.value.trim(), event.target.value].filter(Boolean).join(", ");
-        box.dispatchEvent(new Event("input"));
-        event.target.value = "";
-      },
-    }, h("option", { value: "" }, "+ add"), (Editor.names?.() ?? []).map((name) => h("option", { value: name }, name)));
-    return h("div", { className: "pair" }, box, add);
-  };
-
-  const KIND_ICONS = { flag: "🚩", stat: "📊", item: "🎒", lore: "📜", place: "📍", unlock: "⭐" };
-  const trailText = (trail) => JSON.stringify(trail);
+    },
+  });
 
   /* The flags, stats, items... a condition at this trail mentions, as buttons that open their seeker. */
-  const chips = (trail, ctx) => {
-    const wanted = trailText(trail);
-    const seen = new Set();
-    const found = ctx.refs.usesIn(ctx.path).filter((ref) => trailText(ref.at.trail) === wanted && !ref.dynamic && ref.use === "checks")
-      .filter((ref) => !seen.has(ref.kind + ref.name) && seen.add(ref.kind + ref.name));
-    return h("div", { className: "chips" }, found.map((ref) => {
-      const entity = ctx.refs.entity(ref.kind, ref.name);
-      return h("button", { type: "button", className: "chip", title: `See every use of ${entity?.display ?? ref.name}`, onclick: () => ctx.seek(ref.kind, { current: ref.name, pick: false }) },
-        `${KIND_ICONS[ref.kind] ?? ""} ${entity?.display ?? ref.name}`);
-    }));
-  };
+  const chips = (trail, ctx) => mount("chips", { trail, ctx });
 
   /* A condition: one line in plain words, built in its pop-up (spec 003), and what it mentions. */
-  const condition = (value, set, trail, ctx, title = "Only if") => {
-    const chipsNow = chips(trail, ctx);
-    const holder = h("div", { className: "condition", "data-trail": trailText(trail) },
-      Editor.fields.condition(value, (next) => { set(next); chipsNow.replaceWith(chips(trail, ctx)); }, ctx, { title }), chipsNow);
-    return holder;
-  };
+  const condition = (value, set, trail, ctx, title = "Only if") => mount("condition", { value, set, trail, ctx, title });
 
   /* A seeker button next to a field: what it returns replaces the field (or joins a list). */
   const chooser = (kind, current, apply, ctx) => button("Choose…", async () => {

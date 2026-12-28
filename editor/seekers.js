@@ -3,19 +3,11 @@
      options.current   the name in the field now, highlighted first
      options.pick      false: only look around (no "Use this"), as from the toolbar
    Highlighting never changes the caller's field. Following a use closes the seeker and opens that use.
-   A kind can add to the dialog through Editor.seekers.extras[kind] = { row, detail, footer, result, typed }. */
+   A kind can add to the dialog through Editor.seekers.extras[kind] = { row, detail, footer, result, typed }:
+   detail(entity) gives groups of [term, value] facts, and footer "stat" asks how a step changes a stat.
+   The dialog is drawn by editor/elements/seekers/seeker.html. */
 (() => {
   const { norm } = Engine;
-  const h = (tag, props = {}, ...children) => {
-    const node = document.createElement(tag);
-    for (const [name, value] of Object.entries(props)) {
-      if (name.startsWith("on")) node.addEventListener(name.slice(2), value);
-      else if (name in node) node[name] = value;
-      else node.setAttribute(name, value);
-    }
-    node.append(...children.flat().filter((child) => child !== null && child !== undefined && child !== false));
-    return node;
-  };
 
   const TITLES = { flag: "Flags", stat: "Stats", item: "Items", lore: "Lore", place: "Places and scenes", unlock: "Permanent unlocks", bag: "Bags", value: "Remembered values" };
   const USES = {
@@ -37,26 +29,11 @@
   const total = (entity) => Object.entries(entity.uses).filter(([how]) => how !== "defines").reduce((sum, [, list]) => sum + list.length, 0);
 
   let dialog = null;
-  const ui = {};
-  const make = () => {
-    ui.title = h("strong", { id: "seeker-title" });
-    ui.filter = h("input", { type: "search", placeholder: "Find…", spellcheck: false, autocomplete: "off", "aria-label": "Find", "aria-controls": "seeker-options" });
-    ui.options = h("div", { id: "seeker-options", role: "listbox", "aria-label": "Results", tabIndex: -1 });
-    ui.detail = h("div", { className: "seeker-detail", "aria-live": "polite" });
-    ui.footer = h("div", { className: "seeker-footer pair" });
-    ui.use = h("button", { type: "button", className: "main" }, "Use this");
-    ui.close = h("button", { type: "button" }, "Close");
-    dialog = h("dialog", { className: "seeker", "aria-labelledby": "seeker-title" },
-      h("div", { className: "bar" }, ui.title, h("span", { className: "grow" }), ui.close),
-      h("div", { className: "seeker-body" }, h("div", { className: "seeker-list" }, ui.filter, ui.options), ui.detail),
-      h("div", { className: "bar" }, ui.footer, h("span", { className: "grow" }), ui.use));
-    document.body.append(dialog);
-  };
 
   Editor.seekers = { extras, nameToWrite, USES };
 
   const count = (entity, how) => entity.uses[how]?.length ?? 0;
-  const facts = (pairs) => h("dl", {}, pairs.filter(([, value]) => value !== undefined && value !== "").flatMap(([term, value]) => [h("dt", {}, term), h("dd", {}, String(value))]));
+  const facts = (pairs) => pairs.filter(([, value]) => value !== undefined && value !== "").map(([term, value]) => [term, String(value)]);
 
   /* Flags: how often each is set, cleared and checked; a name that is not there yet can be typed. */
   extras.flag = {
@@ -119,16 +96,13 @@
       ["Starts at", entity.facts.start], ["Minimum", entity.facts.min], ["Maximum", entity.facts.max],
       ["Shown as", entity.facts.display], ["In the run", entity.facts.inRun ? "yes" : "no, it has no step"],
     ])],
-    footer: (entity, state) => {
+    footer: "stat",
+    /* Before the footer shows for a stat: add or set, and by how much. */
+    prepare: (entity, state) => {
       state.mode ??= state.options.mode === "set" ? "set" : "add";
       state.amount ??= String(state.options.amount ?? (state.mode === "set" ? entity.facts.start ?? 0 : 1));
-      const radio = (value, label) => h("label", { className: "check" },
-        h("input", { type: "radio", name: "seeker-mode", value, checked: state.mode === value, onchange: () => { state.mode = value; state.refresh(); } }), label);
-      const amount = h("input", { type: "text", value: state.amount, "aria-label": "Amount", placeholder: "1, -2, 1d4", spellcheck: false,
-        className: readable(state.amount) ? "" : "invalid",
-        oninput: (event) => { state.amount = event.target.value; event.target.classList.toggle("invalid", !readable(state.amount)); state.refresh(true); } });
-      return h("div", { className: "pair stat-choice" }, radio("add", "Add or take away"), radio("set", "Set to"), amount);
     },
+    readable,
     blocked: (entity, state) => !readable(state.amount ?? "1"),
     result: (entity, state) => {
       const text = String(state.amount).trim();
@@ -139,19 +113,36 @@
   for (const kind of Object.keys(FLOW_OF)) Object.assign(extras[kind] ??= {}, { typed: (text) => `+ Create the ${WORDS_OF[kind]} "${text}"`, create: (text) => create(kind, text) });
 
   Editor.seek = (kind, options = {}) => new Promise((resolve) => {
-    if (!dialog) make();
+    if (!dialog) { dialog = Editor.ui.mount("seekers/seeker", { session: null }); document.body.append(dialog); }
+    const view = Editor.ui.instance(dialog);
     const pick = options.pick !== false;
     const extra = extras[kind] ?? {};
-    const state = { kind, options, highlighted: null, rows: [], settle: null };
-    /* Called by a kind's footer: redraw it, or only recheck the Use button while typing. */
-    state.refresh = (keepFooter) => {
-      const entity = state.rows[state.highlighted];
-      if (!keepFooter) ui.footer.replaceChildren(...(pick && entity ? [extra.footer?.(entity, state)].filter(Boolean) : []));
-      ui.use.disabled = !entity || entity.dynamic || Boolean(extra.blocked?.(entity, state));
-    };
+    const state = { kind, options };
+    const all = Editor.refs.entities(kind);
+    const fixed = all.filter((entity) => !entity.dynamic);
+    const during = all.filter((entity) => entity.dynamic);
     const opener = document.activeElement;
     let done = false;
-    const finish = (result, then) => {
+
+    const session = {
+      kind, options, pick, extra, state, title: TITLES[kind] ?? kind,
+      filter: "", highlighted: null, rows: [], shownCount: 0, typedLabel: "", blocked: true, amountOk: true,
+      rowText: (entity) => extra.row?.(entity) ?? [where(entity), `${total(entity)} uses`].filter(Boolean).join(" · "),
+      facts: (entity) => extra.detail?.(entity, state) ?? [],
+      uses: (entity) => ORDER.filter((how) => entity.uses[how]?.length).map((how) => ({ how, title: `${USES[how]} (${entity.uses[how].length})`, refs: entity.uses[how] })),
+      total,
+    };
+
+    /* What the footer and the Use button say for the highlighted entity. */
+    const settle = () => {
+      const entity = session.rows[session.highlighted];
+      if (pick && entity) extra.prepare?.(entity, state);
+      session.amountOk = extra.readable ? extra.readable(state.amount ?? "1") : true;
+      session.blocked = !entity || entity.dynamic || Boolean(extra.blocked?.(entity, state));
+    };
+    session.refresh = () => { settle(); view.update({ session }); };
+
+    session.finish = (result, then) => {
       if (done) return;
       done = true;
       if (result?.name) Editor.lines?.used(kind, result.name);
@@ -160,88 +151,46 @@
       resolve(result);
       then?.();
     };
-    state.settle = finish;
+    state.settle = session.finish;
 
-    const all = Editor.refs.entities(kind);
-    const fixed = all.filter((entity) => !entity.dynamic);
-    const during = all.filter((entity) => entity.dynamic);
+    session.highlight = (i) => {
+      session.highlighted = i;
+      session.refresh();
+      if (i !== null) dialog.querySelector(`#seeker-option-${i}`)?.scrollIntoView({ block: "nearest" });
+    };
 
-    const row = (entity, i) => h("div", {
-      id: `seeker-option-${i}`, role: "option", className: `option${entity.warnings.length ? " warned" : ""}${entity.dynamic ? " dynamic" : ""}`,
-      "aria-selected": "false", onmousemove: () => highlight(i), onclick: () => { highlight(i); if (pick) confirm(); },
-    },
-    h("span", { className: "label" }, entity.display),
-    entity.warnings.length > 0 && h("span", { className: "warn", title: entity.warnings.join(". ") }, "⚠", h("span", { className: "sr" }, ` ${entity.warnings.join(". ")}`)),
-    h("small", {}, extra.row?.(entity) ?? ([where(entity), `${total(entity)} uses`].filter(Boolean).join(" · "))));
-
-    const draw = () => {
-      const wanted = norm(ui.filter.value);
+    session.draw = () => {
+      const wanted = norm(session.filter);
       const match = (entity) => !wanted || norm(`${entity.display} ${entity.name}`).includes(wanted);
       /* The most recently used first (spec 003 FR-001d), then as listed. */
       const order = (Editor.lines?.namesOf(kind) ?? []).map((o) => norm(o.value));
       const rank = (entity) => { const at = order.indexOf(norm(entity.doc ? nameToWrite(entity) : kind === "flag" || kind === "unlock" ? entity.display : entity.name)); return at < 0 ? Infinity : at; };
       const shown = fixed.filter(match).map((entity, i) => [entity, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(([entity]) => entity);
       const later = during.filter(match);
-      state.rows = [...shown, ...later];
-      const items = state.rows.map(row);
-      const nodes = [...items.slice(0, shown.length)];
-      if (later.length) nodes.push(h("div", { className: "heading", role: "presentation" }, "Decided during play"), ...items.slice(shown.length));
-      const typed = ui.filter.value.trim();
-      if (pick && extra.typed && typed && !all.some((entity) => norm(entity.display) === norm(typed)))
-        nodes.push(h("button", { type: "button", className: "new", onclick: () => finish(extra.create ? extra.create(typed) : { name: typed, created: true }) }, extra.typed(typed)));
-      if (!state.rows.length && !nodes.length) nodes.push(h("p", { className: "note" }, "Nothing here yet."));
-      ui.options.replaceChildren(...nodes);
-      const start = state.rows.findIndex((entity) => options.current && (norm(entity.name) === norm(options.current) || norm(nameToWrite(entity)) === norm(options.current) || norm(entity.display) === norm(options.current)));
-      highlight(state.rows.length ? Math.max(0, state.highlighted === null ? start : Math.min(state.highlighted, state.rows.length - 1)) : null);
+      session.rows = [...shown, ...later];
+      session.shownCount = shown.length;
+      const typed = session.filter.trim();
+      session.typedLabel = pick && extra.typed && typed && !all.some((entity) => norm(entity.display) === norm(typed)) ? extra.typed(typed) : "";
+      const start = session.rows.findIndex((entity) => options.current && (norm(entity.name) === norm(options.current) || norm(nameToWrite(entity)) === norm(options.current) || norm(entity.display) === norm(options.current)));
+      session.highlight(session.rows.length ? Math.max(0, session.highlighted === null ? start : Math.min(session.highlighted, session.rows.length - 1)) : null);
     };
 
-    const highlight = (i) => {
-      state.highlighted = i;
-      ui.options.querySelectorAll("[role=option]").forEach((node) => node.setAttribute("aria-selected", String(node.id === `seeker-option-${i}`)));
-      const node = i === null ? null : ui.options.querySelector(`#seeker-option-${i}`);
-      if (node) { ui.filter.setAttribute("aria-activedescendant", node.id); node.scrollIntoView({ block: "nearest" }); }
-      else ui.filter.removeAttribute("aria-activedescendant");
-      const entity = i === null ? null : state.rows[i];
-      ui.detail.replaceChildren(...(entity ? detail(entity) : [h("p", { className: "note" }, "Nothing to show.")]).filter(Boolean));
-      ui.footer.replaceChildren(...(pick && entity ? [extra.footer?.(entity, state)].filter(Boolean) : []));
-      ui.use.disabled = !entity || entity.dynamic || Boolean(extra.blocked?.(entity, state));
-    };
-
-    const detail = (entity) => [
-      h("h3", {}, entity.display),
-      entity.doc && h("p", { className: "note" }, entity.doc),
-      entity.description && h("p", { className: "description" }, entity.description),
-      ...(extra.detail?.(entity, state) ?? []),
-      entity.warnings.length > 0 && h("ul", { className: "warnings" }, entity.warnings.map((text) => h("li", {}, "⚠ ", text))),
-      ...ORDER.filter((how) => entity.uses[how]?.length).map((how) => h("section", {},
-        h("h4", {}, `${USES[how]} (${entity.uses[how].length})`),
-        h("ul", { className: "uses" }, entity.uses[how].map((ref) => h("li", {},
-          h("button", { type: "button", className: "link", title: "Open this use", onclick: () => finish(null, () => Editor.reveal?.(ref.at)) },
-            ref.at.path.replace(/\.(md|txt)$/i, ""), ref.at.label && ` — ${ref.at.label}`, ref.dynamic && ` (${ref.expression})`)))))),
-      total(entity) === 0 && h("p", { className: "note" }, "Nothing uses it yet."),
-    ];
-
-    const confirm = () => {
-      const entity = state.rows[state.highlighted];
+    session.confirm = () => {
+      const entity = session.rows[session.highlighted];
       if (!pick || !entity || entity.dynamic || extra.blocked?.(entity, state)) return;
-      finish({ name: nameToWrite(entity), ...(extra.result?.(entity, state) ?? {}) });
+      session.finish({ name: nameToWrite(entity), ...(extra.result?.(entity, state) ?? {}) });
+    };
+    session.createTyped = () => {
+      const typed = session.filter.trim();
+      session.finish(extra.create ? extra.create(typed) : { name: typed, created: true });
+    };
+    session.follow = (how, r) => {
+      const ref = session.rows[session.highlighted]?.uses[how]?.[r];
+      if (ref) session.finish(null, () => Editor.reveal?.(ref.at));
     };
 
-    ui.title.textContent = TITLES[kind] ?? kind;
-    ui.filter.value = "";
-    ui.use.hidden = !pick;
-    ui.use.onclick = confirm;
-    ui.close.onclick = () => finish(null);
-    ui.filter.oninput = () => { state.highlighted = 0; draw(); };
-    ui.filter.onkeydown = (event) => {
-      const last = state.rows.length - 1;
-      if (event.key === "ArrowDown") { event.preventDefault(); highlight(Math.min(last, (state.highlighted ?? -1) + 1)); }
-      else if (event.key === "ArrowUp") { event.preventDefault(); highlight(Math.max(0, (state.highlighted ?? 1) - 1)); }
-      else if (event.key === "Enter") { event.preventDefault(); confirm(); }
-    };
-    dialog.oncancel = (event) => { event.preventDefault(); finish(null); };
-    draw();
+    session.draw();
     dialog.showModal();
-    ui.filter.focus();
+    dialog.querySelector("input[type=search]").focus();
   });
 })();

@@ -1,0 +1,14 @@
+<!-- CONDITION: a condition as one line in plain words, built in its pop-up (spec 003), and the flags, stats or items
+     it mentions as chips under it. -->
+<template>
+  <div class="condition" data-trail="${trail}">${node(field)}${part("controls/chips", { trail: props.trail, ctx: props.ctx })}</div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      el.state.field ??= Editor.fields.condition(props.value, (next) => { el.props.set(next); el.redraw(); }, props.ctx, { title: props.title });
+      return { trail: JSON.stringify(props.trail), field: el.state.field };
+    },
+  });
+</script>

@@ -1,0 +1,98 @@
+<!-- RESULT LINES: what happens, one line each: a word from a fixed list, then only the parts that word needs, and the
+     line in plain words under it. Stats, items or flags can start a line in one tap; "+ add a line" adds one.
+     options.words limits the words; options.moves adds ↑ ↓; options.branch, options.locked and options.amount let the
+     steps screen draw those lines and parts itself (spec 003). -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .line-parts { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+  .line-parts .word { font-weight: 700; }
+  .line-parts .remove { margin-left: auto; background: none; color: var(--faint); }
+  .line-words { color: var(--faint); }
+  .quick-stats { display: flex; flex-wrap: wrap; gap: .35rem; }
+</style>
+
+<template>
+  <div class="lines">${rows.map((row) => row.kind === "own"
+    ? html`<div class="line ${row.cls}">${node(row.own)}<div class="line-tools">${props.options?.moves && html`<span class="moves"><button type="button" aria-label="Move up" title="Move up" data-move="-1" data-index="${row.i}" ?disabled="${row.first}">↑</button><button type="button" aria-label="Move down" title="Move down" data-move="1" data-index="${row.i}" ?disabled="${row.last}">↓</button></span>`}<button type="button" class="remove" aria-label="Remove this line" data-index="${row.i}">✕</button></div></div>`
+    : row.kind === "if" ? html`<div class="line locked"><span class="words">${row.words}</span></div>`
+    : row.kind === "locked" ? html`<div class="line locked"><span class="words">${row.words}</span>${row.reveal && html`<button type="button" class="link" data-reveal="${row.i}">Opens in Actions</button>`}</div>`
+    : html`<div class="line"><div class="line-parts"><select class="part word" aria-label="What happens" data-index="${row.i}" .value="${row.word}">${words.map((word) => html`<option value="${word}" ?selected="${row.word === word}">${word}</option>`)}</select>${row.parts.map((p) =>
+        p.picker ? part("fields/name-picker", p.picker, p.part)
+        : p.amount ? part("fields/amount", p.amount, p.part)
+        : p.node ? node(p.node)
+        : html`<input class="part text" .value="${p.value}" aria-label="${p.label}" placeholder="${p.placeholder}" data-index="${row.i}" data-part="${p.part}">`)}${props.options?.moves && html`<span class="moves"><button type="button" aria-label="Move up" title="Move up" data-move="-1" data-index="${row.i}" ?disabled="${row.first}">↑</button><button type="button" aria-label="Move down" title="Move down" data-move="1" data-index="${row.i}" ?disabled="${row.last}">↓</button></span>`}<button type="button" class="remove" aria-label="Remove this line" data-index="${row.i}">✕</button></div><small class="line-words">${row.words}</small></div>`)}${quick.length > 0 && html`<div class="quick-stats" role="group" aria-label="Add in one tap">${quick.map((o) => html`<button type="button" class="chip" data-kind="${o.kind}" data-value="${o.value}">${o.label}</button>`)}</div>`}<button type="button" class="add-line">+ add a line</button></div>
+</template>
+
+<script>
+  const L = () => Editor.lines;
+  /* Nodes the caller draws (branches, locked lines, amounts) are kept between redraws while typing; a change to the
+     list itself draws them again. */
+  const kept = (el, line, part, make) => {
+    const mine = el.state.kept.get(line) ?? {};
+    el.state.kept.set(line, mine);
+    return (mine[part] ??= make());
+  };
+  const draw = (el, focusLast) => {
+    el.state.kept = new WeakMap();
+    el.redraw();
+    if (focusLast) el.root.querySelectorAll(".line:not(.locked) .part.word")[el.props.lines.length - 1]?.focus();
+  };
+  const changed = (el) => (redraw) => { el.props.onChange(); if (redraw) draw(el); else el.redraw(); };
+
+  element({
+    data: (props, el) => {
+      el.state.kept ??= new WeakMap();
+      const { lines, ctx = {}, options = {} } = props;
+      const words = options.words ?? Object.keys(L().WORDS);
+      const quickKinds = options.quick ?? (options.quickStats ? ["stat"] : []);
+      const quick = quickKinds.flatMap((kind) => L().namesOf(kind).map((o) => ({ kind, ...o })));
+      /* What each line shows; the template draws it. */
+      const rows = lines.map((line, i) => {
+        const row = { i, first: i === 0, last: i === lines.length - 1, words: L().short(line), word: line.word };
+        const own = line.word === "if" ? options.branch : line.locked ? options.locked : null;
+        if (own) return { ...row, kind: "own", cls: line.word === "if" ? "branch-line" : "locked", own: kept(el, line, "own", () => own(line, () => { props.onChange(); draw(el); })) };
+        if (line.word === "if") return { ...row, kind: "if" };
+        if (line.locked) return { ...row, kind: "locked", reveal: Boolean(ctx.reveal) };
+        const parts = L().partsOf(line).map((part) => {
+          const kind = L().KIND_OF_PART[part];
+          if (kind) return { part, picker: { kind, value: line[part], label: part, set: (name) => { line[part] = name; changed(el)(); }, ctx: { ...ctx, flowContext: { word: line.word, ...(ctx.flowContext ?? {}) } } } };
+          const label = part === "value" ? "Value" : "Amount";
+          if (part === "amount" || part === "value") return options.amount
+            ? { part, node: kept(el, line, part, () => options.amount(line, part, changed(el), label)) }
+            : { part, amount: { line, key: part, onChange: changed(el), label } };
+          return { part, value: line[part] ?? "", label: part === "title" ? "Title of the ending" : "Text", placeholder: part === "title" ? "title (optional)" : "text" };
+        });
+        return { ...row, kind: "regular", parts };
+      });
+      return { rows, words, quick };
+    },
+    events: {
+      "click .remove": (event, target, el) => { el.props.lines.splice(Number(target.dataset.index), 1); el.props.onChange(); draw(el); },
+      "click [data-move]": (event, target, el) => {
+        const { lines } = el.props;
+        const i = Number(target.dataset.index), j = i + Number(target.dataset.move);
+        [lines[i], lines[j]] = [lines[j], lines[i]];
+        el.props.onChange(); draw(el);
+      },
+      "change select.word": (event, target, el) => {
+        const i = Number(target.dataset.index);
+        el.props.lines[i] = L().rekey(el.props.lines[i], target.value);
+        el.props.onChange(); draw(el);
+      },
+      "input input.part.text": (event, target, el) => { el.props.lines[target.dataset.index][target.dataset.part] = target.value; changed(el)(); },
+      "click [data-reveal]": (event, target, el) => el.props.ctx.reveal(el.props.lines[target.dataset.reveal]),
+      "click .quick-stats .chip": (event, target, el) => {
+        const { kind, value } = target.dataset;
+        L().used(kind, value);
+        el.props.lines.push(kind === "stat" ? { word: "add", stat: value, amount: 1 } : { word: "give", item: value, amount: 1 });
+        el.props.onChange(); draw(el);
+        if (kind === "stat") [...el.root.querySelectorAll(".line input.amount")].pop()?.focus();
+      },
+      "click .add-line": (event, target, el) => {
+        const words = el.props.options?.words ?? Object.keys(L().WORDS);
+        el.props.lines.push(L().rekey({}, words[0]));
+        el.props.onChange(); draw(el, true);
+      },
+    },
+  });
+</script>

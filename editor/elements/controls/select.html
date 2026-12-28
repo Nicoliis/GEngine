@@ -1,0 +1,11 @@
+<!-- SELECT: one choice from a list; a value that is not in the list is kept as a choice of its own. -->
+<template>
+  <select .value="${props.value ?? ""}">${options.map((option) => html`<option value="${option}" ?selected="${option === props.value}">${option || "—"}</option>`)}</select>
+</template>
+
+<script>
+  element({
+    data: ({ value, options }) => ({ options: value && !options.includes(value) ? [...options, value] : options }),
+    events: { change: (event, target, el) => el.props.set(target.value) },
+  });
+</script>

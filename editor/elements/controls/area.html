@@ -1,0 +1,14 @@
+<!-- AREA: a text box of several lines, as tall as its text (up to 12 lines). Each change is handed to the caller. -->
+<template>
+  <textarea .value="${props.value}" rows="${rows}"${attrs(rest)}></textarea>
+</template>
+
+<script>
+  element({
+    data: (props) => {
+      const { rows = Math.min(12, String(props.value ?? "").split("\n").length + 1), ...rest } = props.attrs ?? {};
+      return { rows, rest };
+    },
+    events: { input: (event, target, el) => el.props.set(target.value) },
+  });
+</script>

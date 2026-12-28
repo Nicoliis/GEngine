@@ -1,0 +1,21 @@
+<!-- NUMBER: a number typed in place, with 𝑥 to use a variable or a calculation instead. -->
+<template>
+  <span class="number-field"><input type="text" inputmode="decimal" .value="${props.value ?? ""}" spellcheck="false" aria-label="${props.title}"><button type="button" class="variable" title="Use a variable or a calculation instead of a number" aria-label="${props.title}: use a variable instead">𝑥</button></span>
+</template>
+
+<script>
+  element({
+    events: {
+      "input input": (event, target, el) => {
+        const text = target.value.trim();
+        const ok = text === "" || /^[+-]?\d+(\.\d+)?$/.test(text);
+        target.classList.toggle("invalid", !ok);
+        if (ok) el.props.set(text === "" ? undefined : Number(text));
+      },
+      "click .variable": async (event, target, el) => {
+        const next = await el.props.variable(el.root.querySelector("input").value.trim());
+        if (next !== undefined) el.root.replaceWith(Editor.fields.number(next, el.props.set, el.props.ctx, el.props.options));
+      },
+    },
+  });
+</script>

@@ -61,7 +61,7 @@
   const inWorkshop = () => !$("workshop").hidden;
 
   const attempt = async (action) => {
-    try { say(""); await action(); }
+    try { say(""); await Editor.ready; await action(); }
     catch (error) {
       if (error.name === "AbortError") return;
       console.error(error);

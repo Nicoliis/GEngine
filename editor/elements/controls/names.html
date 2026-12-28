@@ -1,0 +1,19 @@
+<!-- NAMES: one or more document names, typed, or added from the list of the game's documents. -->
+<template>
+  <div class="pair"><input .value="${props.value}" spellcheck="false" placeholder="name, name" aria-label="Names of documents"><select class="add" aria-label="Add a document"><option value="">+ add</option>${names.map((name) => html`<option value="${name}">${name}</option>`)}</select></div>
+</template>
+
+<script>
+  element({
+    data: () => ({ names: Editor.names?.() ?? [] }),
+    events: {
+      "input input": (event, target, el) => el.props.typed(target.value),
+      "change select.add": (event, target, el) => {
+        const box = el.root.querySelector("input");
+        box.value = [box.value.trim(), target.value].filter(Boolean).join(", ");
+        box.dispatchEvent(new Event("input", { bubbles: true }));
+        target.value = "";
+      },
+    },
+  });
+</script>

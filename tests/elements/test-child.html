@@ -1,0 +1,14 @@
+<!-- TEST: a part that counts its own redraws and cleans up a timer when removed. -->
+<template>
+  <span class="child">${props.label}</span>
+</template>
+
+<script>
+  element({
+    mounted(el) {
+      globalThis.TEST_CHILD_TIMERS = (globalThis.TEST_CHILD_TIMERS ?? 0) + 1;
+      const timer = setInterval(() => {}, 10000);
+      return () => { clearInterval(timer); globalThis.TEST_CHILD_TIMERS--; };
+    },
+  });
+</script>

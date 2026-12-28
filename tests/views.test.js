@@ -986,3 +986,48 @@ test("in the Actions view each step is its sentence; tapping it opens its detail
     equal(page.win.Editor.history.done.length, 1, "one undo entry");
   } finally { page.remove(); }
 });
+
+group("Editor: typing is never interrupted (spec 005 SC-007)");
+
+test("typing in a header field, a quick-flow step and a builder while the problems check and the list redraw keeps every character, focus and the cursor", async () => {
+  const page = await editorPage();
+  try {
+    /* One character at a time, with a pause long enough for the debounced check and list redraw to run between. */
+    const typeSlowly = async (field, text, what) => {
+      field.focus();
+      for (const char of text) {
+        const at = field.selectionStart ?? field.value.length;
+        field.value = field.value.slice(0, at) + char + field.value.slice(field.selectionEnd ?? at);
+        field.setSelectionRange?.(at + 1, at + 1);
+        field.dispatchEvent(new page.win.Event("input", { bubbles: true }));
+        await wait(350);
+        assert(field.isConnected, `${what}: the field was replaced while typing`);
+        equal(page.doc.activeElement, field, `${what}: focus left the field after "${char}"`);
+        equal(field.selectionStart, at + 1, `${what}: the cursor moved after "${char}"`);
+      }
+      assert(field.value.endsWith(text), `${what}: "${field.value}" lost characters of "${text}"`);
+    };
+
+    await openDoc(page, "stats/food.md");
+    page.doc.getElementById("tab-header").click();
+    const max = page.doc.querySelector(`[data-trail='["max"]'] input`);
+    max.value = "";
+    await typeSlowly(max, "1x2", "header field");
+
+    page.win.Editor.flow.editStep("items/bread.md", "name");
+    await wait();
+    await typeSlowly(flowScreen(page).querySelector("input"), " roll", "quick-flow step");
+    page.win.Editor.flow.leave();
+    await wait();
+
+    page.win.Editor.flow.editStep("items/bread.md", "use-if");
+    await wait();
+    flowScreen(page).querySelector(".logic-field").click();
+    await wait();
+    const number = page.doc.querySelector("#popup input");
+    assert(number, "the condition screen has a typed value");
+    await typeSlowly(number, "37", "builder field");
+    page.win.Editor.popup.cancelAll();
+    equal(page.errors, []);
+  } finally { page.remove(); }
+});

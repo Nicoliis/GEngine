@@ -1,0 +1,4 @@
+<!-- ROW: a labelled field in a form: the label, the control, and a hint under it when there is one. -->
+<template>
+  <label class="row"><span>${props.label}</span>${node(props.control)}${props.hint && html`<small>${props.hint}</small>`}</label>
+</template>
