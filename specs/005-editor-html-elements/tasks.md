@@ -503,9 +503,10 @@ rule test passes with an empty not-yet-moved list.
   including the escaping check with a document named `<b>bold</b> & "quotes" ${x}` and opening
   `editor/index.html` from disk.
   - *Done note*: §2 runs headless (263 passed; the 5 failures are the phone-width touch targets that were failing before spec 005, with the same sizes). §3 was checked by hand for every area. §4 escaping is now a test in the real editor (list, card, Workshop board); §5 is the test of T061. Opening from disk shows the plain-words message (`editor/index.html`).
-- [ ] T072 Run `/speckit-constitution` (the only allowed way to change `.specify/memory/constitution.md`, per
+- [X] T072 Run `/speckit-constitution` (the only allowed way to change `.specify/memory/constitution.md`, per
   its Governance section) to remove the Sync Impact Report and record that the editor's markup gap is closed.
   Do not edit the constitution file by hand.
+  - *Done note*: constitution 1.4.1 (PATCH): the Sync Impact Report is removed; no principle changed. The editor's markup gap listed in 1.4.0 is closed by this feature.
 
 ---
 

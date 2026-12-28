@@ -1,30 +1,3 @@
-<!--
-Sync Impact Report
-- Version change: 1.3.1 → 1.4.0 (MINOR: new principle VI, Visual Elements Live in HTML)
-- Added principles:
-  - VI. Visual Elements Live in HTML: structure and styles of every visual element are written in
-    .html files; JavaScript supplies data and behaviour, never assembles markup piece by piece
-- Modified principles:
-  - I. Maintainability First: the one documented place for a new visual element is its .html file
-- Modified sections:
-  - Development Workflow and Quality Gates: Constitution Check covers six principles; reviews also
-    confirm markup lives in .html files (Principle VI)
-- Added sections: none
-- Removed sections: none
-- Templates checked:
-  - .specify/templates/plan-template.md: ✅ its Constitution Check reads this file at run time
-  - .specify/templates/spec-template.md: ✅ no conflict
-  - .specify/templates/tasks-template.md: ✅ no conflict
-- Deferred TODOs: none
-- Known gaps:
-  - New with 1.4.0: the editor (editor/**/*.js) builds its views, cards, popups and workshop
-    screens in JavaScript with Editor.Controls.h(...). They MUST move to .html files when they are
-    substantially changed; the remaining ones are tracked as work items. The player interface
-    (elements/*.html) already complies.
-  - Unchanged from 1.2.0: the editor layout is desktop-first; the player has not been checked at
-    phone width; start.bat serves on 127.0.0.1 only.
--->
-
 # EngineHTML (GEngine) Constitution
 
 ## Core Principles
@@ -236,4 +209,4 @@ conflicts with a plan, task or habit, the constitution wins until it is amended.
   Known gaps between the codebase and this constitution MUST be tracked as work items, not
   silently accepted.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-28
+**Version**: 1.4.1 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-28
