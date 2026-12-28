@@ -1,15 +1,14 @@
 <!--
 Sync Impact Report
-- Version change: 1.3.0 → 1.3.1 (PATCH: the author-profile list names the quests done or skipped,
-  which the writer's rank is counted from. They are ids only, so it is a clarification within the
-  existing exception. Earlier, 1.2.0 → 1.3.0 (MINOR) added the author-profile exception itself)
+- Version change: 1.3.1 → 1.4.0 (MINOR: new principle VI, Visual Elements Live in HTML)
+- Added principles:
+  - VI. Visual Elements Live in HTML: structure and styles of every visual element are written in
+    .html files; JavaScript supplies data and behaviour, never assembles markup piece by piece
 - Modified principles:
-  - V. Files Are the Source of Truth: added "Author profile" exception; stated that anything about a
-    game (quests, health, badges' conditions) is derived from its files, never stored per game
+  - I. Maintainability First: the one documented place for a new visual element is its .html file
 - Modified sections:
-  - Technical Constraints → Storage: the author profile joins player saves and unlocks in the browser
-  - Development Workflow and Quality Gates → Reviews: also confirm the author profile holds no game
-    content and stays out of saves, ZIPs, checks and play
+  - Development Workflow and Quality Gates: Constitution Check covers six principles; reviews also
+    confirm markup lives in .html files (Principle VI)
 - Added sections: none
 - Removed sections: none
 - Templates checked:
@@ -17,10 +16,13 @@ Sync Impact Report
   - .specify/templates/spec-template.md: ✅ no conflict
   - .specify/templates/tasks-template.md: ✅ no conflict
 - Deferred TODOs: none
-- Effect on open work: specs/004-workshop-mode no longer depends on a pending amendment; its
-  author profile (FR-018) is within the new exception.
-- Known gaps (unchanged from 1.2.0): the editor layout is desktop-first; the player has not been
-  checked at phone width; start.bat serves on 127.0.0.1 only.
+- Known gaps:
+  - New with 1.4.0: the editor (editor/**/*.js) builds its views, cards, popups and workshop
+    screens in JavaScript with Editor.Controls.h(...). They MUST move to .html files when they are
+    substantially changed; the remaining ones are tracked as work items. The player interface
+    (elements/*.html) already complies.
+  - Unchanged from 1.2.0: the editor layout is desktop-first; the player has not been checked at
+    phone width; start.bat serves on 127.0.0.1 only.
 -->
 
 # EngineHTML (GEngine) Constitution
@@ -40,7 +42,7 @@ one person without tooling.
   - **Editor** (`editor/`): authoring. It MUST reuse the engine's reader, checker and run
     logic, never a copy of them.
 - Extension points MUST stay one-step: a new command, effect or visual element is added in one
-  documented place.
+  documented place. For a visual element, that place is its own .html file (Principle VI).
 - Each module states its purpose in a header comment. Comments explain *why*. Names say *what*.
 - Every new abstraction, file or dependency MUST be justified in the plan by a concrete current
   need. Speculative generality is rejected.
@@ -155,6 +157,32 @@ switches are common and Principle II forbids losing work; keeping them out of th
 game never sees a half-built element. The author profile is allowed because unlocks and badges are about the
 author, not a game; keeping it free of game content means no game ever depends on it.
 
+### VI. Visual Elements Live in HTML
+
+What the author or player sees MUST be written as markup in .html files, not assembled
+abstractly in JavaScript.
+
+- Every visual element (a screen, view, panel, card, popup, form or player element) MUST have
+  its structure in a `<template>` and its styles in a `<style>`, in an .html file of its own,
+  as the player elements in `elements/` already do.
+- JavaScript MUST NOT build an element's structure piece by piece. That rules out chains of
+  `document.createElement`, hyperscript helpers such as `h("div", …)`, and markup built as
+  strings inside .js files.
+- JavaScript supplies the data a template shows and wires behaviour (events, focus, state) to
+  the markup the template defines.
+- Allowed in JavaScript:
+  - the one shared renderer that turns templates into the page;
+  - small changes to markup that already exists: text, attributes, classes, showing or hiding.
+- A loop or a choice that depends on data belongs in the template (as `elements/stats.html`
+  does with its list of stats), not in JavaScript that adds nodes one by one.
+- New visual elements MUST follow this rule. An existing element built in JavaScript MUST move
+  to an .html file when a change substantially reworks it; the rest are tracked as known gaps.
+
+**Rationale**: an .html file shows the shape of a screen at a glance, can be opened and changed
+by someone who does not read the code around it, and keeps layout, style and behaviour in
+predictable places. Markup assembled call by call in JavaScript hides the screen's structure
+and makes small visual changes risky, which works against Principles I and II.
+
 ## Technical Constraints
 
 - **Runtime**: a modern browser, served by the bundled local server (`start.bat`). Opening files
@@ -175,7 +203,7 @@ author, not a game; keeping it free of game content means no game ever depends o
 ## Development Workflow and Quality Gates
 
 - Work follows Spec Kit: specify → (clarify) → plan → tasks → implement.
-  - Every plan MUST pass a Constitution Check against the five principles.
+  - Every plan MUST pass a Constitution Check against the six principles.
   - Any deviation MUST be recorded with its justification in the plan's complexity table.
 - **Before merging into `main`**:
   1. The full test suite passes.
@@ -188,6 +216,8 @@ author, not a game; keeping it free of game content means no game ever depends o
   - messages are in plain words, and the phone layout works before the desktop one (Principle II);
   - nothing is duplicated from the engine (Principle III);
   - tests were added (Principle IV);
+  - new or reworked visual elements are written in .html files, not assembled in JavaScript
+    (Principle VI);
   - no file is rewritten unnecessarily, drafts stay out of saves, checks and play, and the author
     profile holds no game content and stays out of saves, ZIPs, checks and play (Principle V).
 
@@ -206,4 +236,4 @@ conflicts with a plan, task or habit, the constitution wins until it is amended.
   Known gaps between the codebase and this constitution MUST be tracked as work items, not
   silently accepted.
 
-**Version**: 1.3.1 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-27
+**Version**: 1.4.0 | **Ratified**: 2026-12-24 | **Last Amended**: 2026-12-28
