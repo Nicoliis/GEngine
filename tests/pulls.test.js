@@ -162,3 +162,26 @@
     } finally { page.remove(); }
   });
 })();
+
+(() => {
+  group("Workshop: a skipped quest belongs to the game open now");
+
+  test("Skip moves the note on in this game; another game (or the same one opened again) offers the quest again", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      page.win.confirm = () => true;
+      const note = () => page.doc.querySelector("#workshop .ws-note").textContent;
+      await page.win.Editor.app.newGame({ workshop: true });
+      await wait(450);
+      assert(note().includes("Quest 1 of"), `quest 1 first: ${note()}`);
+      [...page.doc.querySelectorAll("#workshop .ws-note button")].find((b) => b.textContent === "Skip, I know this").click();
+      await wait();
+      assert(note().includes("Quest 2 of"), `skipped: quest 2 now: ${note()}`);
+      assert(page.win.Editor.workshop.profile.get().skipped.includes("q1-first-page"), "the profile still counts it for the rank");
+      await page.win.Editor.app.newGame({ workshop: true });
+      await wait(450);
+      assert(note().includes("Quest 1 of"), `a new game offers quest 1 again: ${note()}`);
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+})();

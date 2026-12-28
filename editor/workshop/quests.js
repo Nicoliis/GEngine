@@ -201,8 +201,10 @@
 
   const get = (id) => ALL.find((quest) => quest.id === id) ?? null;
 
-  /* The first chapter quest neither done nor skipped; null once the chapter is complete. */
-  const current = (facts, profile) => CHAPTER.find((quest) => !quest.done(facts) && !profile.skipped.includes(quest.id)) ?? null;
+  /* The first chapter quest neither done by the game's files nor skipped while this game is open; null once the
+     chapter is complete. A skip belongs to the moment, not to the author: reopening the game offers the quest again
+     (skipped: the ids skipped in this session of this game). */
+  const current = (facts, profile, skipped = []) => CHAPTER.find((quest) => !quest.done(facts) && !skipped.includes(quest.id)) ?? null;
   const chapterComplete = (facts, profile) => current(facts, profile) === null;
 
   /* Suggestions after the chapter: health gaps first, then things not used yet, then tools still locked (≤ 3). */
@@ -235,7 +237,8 @@
     }
     return profile;
   };
-  /* Skip, I know this: the quest is passed over and its tools are unlocked. */
+  /* Skip, I know this: the quest's tools are unlocked, and the profile counts it for the rank. Which quest the note
+     shows next is the caller's (workshop.js keeps the skips of the game open now, and forgets them when it closes). */
   const skip = (profile, id) => {
     if (!profile.skipped.includes(id)) profile.skipped.push(id);
     for (const tool of get(id)?.unlocks ?? []) if (!profile.unlocked.includes(tool)) profile.unlocked.push(tool);

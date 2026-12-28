@@ -16,6 +16,8 @@
     built: false, camera: null, fitted: false, model: null, placed: null, facts: null, health: null,
     sheet: null, /* { path, view, known } when a card is open; { other: true } for other sheets */
     drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, shown: undefined, highlight: null,
+    /* Quests skipped while this game is open: forgotten when another game opens or the page reloads. */
+    skippedNow: new Set(),
     fresh: true, noteOpen: true, keyToPath: new Map(), suggestions: [], writing: false, badges: null,
   };
 
@@ -371,7 +373,7 @@
   const nameOf = (key) => titleOf(pathOfKey(key) ?? `${key}.md`);
   const suggestNow = () => { state.suggestions = W.quests.suggest(state.facts, profile(), state.hidden, nameOf); };
   const settle = () => {
-    state.shown = W.quests.current(state.facts, profile())?.id ?? null;
+    state.shown = W.quests.current(state.facts, profile(), [...state.skippedNow])?.id ?? null;
     if (state.shown) state.suggestions = []; else suggestNow();
   };
   /* Next quest, Skip, Stop: after a chapter quest comes the next one in order (not skipped), whatever the files do;
@@ -382,8 +384,7 @@
     Object.assign(state, { finished: null, started: null, step: null, notYet: null });
     W.coach.outline(null);
     if (from && chapter.includes(from)) {
-      const skipped = profile().skipped;
-      state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !skipped.includes(q.id))?.id ?? null;
+      state.shown = chapter.slice(chapter.indexOf(from) + 1).find((q) => !state.skippedNow.has(q.id))?.id ?? null;
     } else if (from && from.id === state.shown) state.shown = null;
     if (!questOf(state.shown)) { state.shown = null; suggestNow(); }
     drawNote();
@@ -451,6 +452,7 @@
     document.getElementById("workshop").classList.toggle("following", Boolean(followed));
     const skip = (q) => () => {
       W.profile.update((value) => W.quests.skip(value, q.id));
+      state.skippedNow.add(q.id);
       say(`Skipped: ${q.aim}`);
       advance();
     };
@@ -480,7 +482,7 @@
   /* ---------- the quest log: every quest, done, skipped or not yet ---------- */
   const questLog = () => {
     const p = profile(), facts = state.facts;
-    const status = (q) => (q.done(facts) ? (p.questsDone.includes(q.id) ? "done" : "ready") : p.skipped.includes(q.id) ? "skipped" : "missing");
+    const status = (q) => (q.done(facts) ? (p.questsDone.includes(q.id) ? "done" : "ready") : state.skippedNow.has(q.id) ? "skipped" : "missing");
     const WORDS = { done: "Done.", ready: "Your game does this: press Done ✔ on the quest to complete it.", skipped: "Skipped.", missing: "Not yet." };
     const MARK = { done: "✔", ready: "✔", skipped: "⏭", missing: "○" };
     const row = (q, label) => {
@@ -595,7 +597,7 @@
     /* A game was opened: start again from what it already holds. */
     opened: () => {
       closeSheet({ stay: true });
-      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false });
+      Object.assign(state, { drafts: new Map(), hidden: new Map(), started: null, step: null, finished: null, notYet: null, highlight: null, fresh: true, fitted: false, skippedNow: new Set() });
     },
     state,
     /* The card open now, for what is read from it ("its price"). */
