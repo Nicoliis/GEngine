@@ -238,3 +238,41 @@
     } finally { page.remove(); }
   });
 })();
+
+(() => {
+  group("Editor elements: hidden by other code stays hidden");
+
+  test("a root that code hid stays hidden through a redraw; one its data() hid shows again when there is data", async () => {
+    await Editor.ready;
+    const box = document.getElementById("sandbox");
+    box.hidden = false;
+    const root = Editor.ui.mount("test-echo", { text: "a" });
+    box.replaceChildren(root);
+    root.hidden = true;
+    Editor.ui.instance(root).update({ text: "b" });
+    equal(root.hidden, true, "hidden by code, still hidden");
+    equal(root.querySelector(".text").textContent, "b", "and still redrawn");
+  });
+
+  test("Workshop: closing the quest log (and any sheet) hides it and shows the board again", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      const d = page.doc;
+      const sheet = () => d.querySelector("#workshop .ws-sheet");
+      [...d.querySelectorAll("#workshop .ws-top button")].find((b) => b.textContent === "📜 Quests").click();
+      await wait();
+      equal(sheet().hidden, false, "the quest log is open");
+      sheet().querySelector(".ws-sheet-close").click();
+      await wait();
+      equal(sheet().hidden, true, "closed");
+      equal(d.querySelector("#workshop .ws-viewport").hidden, false, "the board is visible");
+      page.win.Editor.workshop.flip("places/market.md");
+      await wait();
+      equal(sheet().hidden, false, "a card opens");
+      sheet().querySelector(".ws-back").click();
+      await wait();
+      equal(sheet().hidden, true, "← Board closes the card");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+})();

@@ -19,7 +19,7 @@ catch {
 
 $profileDir = Join-Path $env:TEMP "enginehtml-tests-$PID"
 try {
-  $dom = & $edge --headless --disable-gpu --no-first-run --virtual-time-budget=120000 "--user-data-dir=$profileDir" --dump-dom $url 2>$null | Out-String
+  $dom = & $edge --headless --disable-gpu --no-first-run --virtual-time-budget=300000 "--user-data-dir=$profileDir" --dump-dom $url 2>$null | Out-String
 }
 finally {
   if ($server) { Stop-Process -Id $server.Id -ErrorAction SilentlyContinue }
