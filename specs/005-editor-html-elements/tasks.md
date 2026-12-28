@@ -239,43 +239,48 @@ order or a style rule takes only that file (SC-004).
 
 ### Area 1: Shared parts (controls, fields, sentence, result lines, seekers)
 
-- [ ] T023 [P] [US2] Move the shared controls from `Controls.row`, `Controls.input`, `Controls.area` and
+- [X] T023 [P] [US2] Move the shared controls from `Controls.row`, `Controls.input`, `Controls.area` and
   `Controls.select` in `editor/controls.js` into the elements `controls/row`, `controls/input`, `controls/area`
   and `controls/select`:
   - `controls/row` takes `{ label, hint, control: { name, props } }` and includes the control with `part`;
   - input, area and select take `{ value, trail, set }`, with `set` called from their delegated
     `input`/`change` events.
-- [ ] T024 [P] [US2] Move `Controls.raw` in `editor/controls.js` into `controls/raw-value`. The "Not applied yet.
+  - *Done note*: `controls/button` added too (`Controls.button`). The `Editor.Controls.*` functions keep their calls and now return mounted elements, so views not moved yet work unchanged. The renderer gained `node(n)` (place a node made elsewhere) and `attrs(object)`, and a redraw now removes only attributes its template wrote.
+- [X] T024 [P] [US2] Move `Controls.raw` in `editor/controls.js` into `controls/raw-value`. The "Not applied yet.
   …" problem text becomes `el.state.problem` plus a redraw, keeping `aria-label="Value, written as in the file"`
   and `class="code"`.
-- [ ] T025 [P] [US2] Move `Controls.names` in `editor/controls.js` into `controls/names`:
+- [X] T025 [P] [US2] Move `Controls.names` in `editor/controls.js` into `controls/names`:
   - the text box and the "+ add" select, with the options from `Editor.names()`;
   - choosing an option appends the name and fires the same `set` as typing.
-- [ ] T026 [P] [US2] Move `Controls.chips`, `Controls.condition` and `Controls.chooser` in `editor/controls.js`
+- [X] T026 [P] [US2] Move `Controls.chips`, `Controls.condition` and `Controls.chooser` in `editor/controls.js`
   into `controls/chips`, `controls/condition` and `controls/chooser`. `controls/condition` includes
   `fields/condition` and `controls/chips`, and redraws the chips after `set`.
-- [ ] T027 [P] [US2] Move the one-line field button and the openers' wrappers in `editor/fields.js` into
+  - *Done note*: `Controls.chooser` stays a small function that uses `controls/button`; it builds no markup.
+- [X] T027 [P] [US2] Move the one-line field button and the openers' wrappers in `editor/fields.js` into
   `fields/field` (the sentence, "Change it" for screen readers, the opener) and `fields/number`. The
   openers' logic (which screen opens, what `{ next }` resolves to) stays in `editor/fields.js`.
-- [ ] T028 [P] [US2] Move the nodes that `Editor.words.node` builds in `editor/words.js` into `fields/sentence`:
+  - *Done note*: the text fallbacks for a missing screen were removed: `Editor.screens` is always loaded (dead code, Principle III).
+- [X] T028 [P] [US2] Move the nodes that `Editor.words.node` builds in `editor/words.js` into `fields/sentence`:
   - `words.js` keeps producing the sentence's parts as data (text, italic names, chips) through a new
     `Editor.words.parts(...)`;
   - `fields/sentence` loops over them in its template;
   - remove `Editor.words.node` once callers use `part("fields/sentence", …)`.
-- [ ] T029 [US2] Move the line editor built in `editor/lines.js` (the verb picker, the parts each verb needs, and
+- [X] T029 [US2] Move the line editor built in `editor/lines.js` (the verb picker, the parts each verb needs, and
   locked lines) into `fields/result-lines` and `fields/result-line`, keyed by line path. Reading and writing
   effects (`fromEffects`, `toEffects`, the line words) stays in `editor/lines.js`.
-- [ ] T030 [US2] Move the seeker dialog in `editor/seekers.js` into `seekers/seeker` (frame, search, Use button
+- [X] T030 [US2] Move the seeker dialog in `editor/seekers.js` into `seekers/seeker` (frame, search, Use button
   state) and `seekers/flags`, `seekers/values`, `seekers/things` (items, lore, places) and `seekers/stats`, one
   per kind section:
   - the footer redraw becomes `el.redraw()`, and the "only recheck the Use button while typing" path becomes a
     patch that keeps focus;
   - name resolution and the queuing of new documents stay in `editor/seekers.js`;
   - remove the local `h` helper built on `createElement` in `editor/seekers.js` (line 10).
-- [ ] T031 [US2] Remove the moved functions from `editor/controls.js`, keeping `keyOf`, `put`, `number` and
+  - *Done note*: one element, `seekers/seeker`. The kinds only give data (row words, fact groups), and the stat footer is drawn inline because only the seeker uses it (FR-007), so no per-kind files were needed.
+- [X] T031 [US2] Remove the moved functions from `editor/controls.js`, keeping `keyOf`, `put`, `number` and
   `show`, and drop `controls.js`, `fields.js`, `words.js`, `lines.js` and `seekers.js` from `NOT_YET_MOVED` in
   `tests/rule.test.js`. `Editor.h` stays defined until T065. Run the moved-area checkpoint.
 
+  - *Done note*: `controls.js` stays in `NOT_YET_MOVED` until T065, because `Editor.h` lives there until then. Classes still used by screens not moved yet (`.chip`, `.picker`, `.amount-part`, `.line`, `.row`…) stay in `editor.css`; rules used by one element only moved word for word into `<style global>` in the element, so the cascade does not change.
 ### Area 2: Shell (`editor/app.js`)
 
 - [ ] T032 [P] [US2] Move the document list in `editor/app.js` `list()` into `shell/document-list`, with

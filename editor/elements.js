@@ -3,8 +3,10 @@
 
      <style>     CSS for this element only; "&" is its root. <style global> applies to the whole page.
      <template>  the HTML, with ${...} as in a JavaScript template string, and exactly one root element.
-                 It sees what data() returns, plus props, state, html`...` (nested markup) and part(name, props, key)
-                 (another element included here). Values are escaped; Engine.raw(text) is not.
+                 It sees what data() returns, plus props, state, html`...` (nested markup), part(name, props, key)
+                 (another element included here), node(n) (a node made elsewhere, such as a part mounted by code
+                 not moved yet, put here as it is) and attrs(object) (attributes given by a caller: className is
+                 class, true is present, false and null are left out). Values are escaped; Engine.raw(text) is not.
                    ?disabled="${flag}"   a boolean attribute, there only when flag is true
                    .value="${text}"      a live property, set after drawing (never on the field being typed in)
                    data-key="${id}"      keeps a node the same node across redraws, even when the list is reordered
@@ -14,13 +16,13 @@
 
    The opening and closing tags of a block go at the start of a line.
    Editor.ui.mount(name, props) gives the element's root node, to put anywhere. A redraw patches the page in place:
-   the field being typed in keeps its value, cursor and focus, and an open <details> stays open.
+   the field being typed in keeps its value, cursor and focus, and an open <details> stays open. A redraw only
+   changes the attributes its template writes: one added by other code (a label, a flash) is left alone.
    This file is the only editor code that turns markup into nodes (tests/rule.test.js). */
 (() => {
   const elements = new Map(); /* name -> definition */
   const instances = new WeakMap(); /* root node -> el */
   const watched = new Set(); /* instances with mounted() or removed() */
-  const NOT_BUBBLING = new Set(["focus", "blur", "mouseenter", "mouseleave", "load", "error", "scroll", "toggle"]);
 
   /* ---------- loading ---------- */
 
@@ -76,14 +78,16 @@
     if (nodes.length !== 1 || nodes[0].nodeType !== 1) throw new Error("the template must have one root element");
     const root = nodes[0];
     for (const node of [root, ...root.querySelectorAll("*")]) {
+      node.edOwned = new Set();
       for (const { name, value } of [...node.attributes]) {
         if (name[0] === "?") {
           node.removeAttribute(name);
+          node.edOwned.add(name.slice(1));
           if (value !== "" && value !== "false") node.setAttribute(name.slice(1), "");
         } else if (name[0] === ".") {
           node.removeAttribute(name);
           (node.edProps ??= {})[name.slice(1)] = value;
-        }
+        } else node.edOwned.add(name);
       }
     }
     return root;
@@ -97,6 +101,13 @@
     }
   };
 
+  /* Attributes a caller gave as an object, written out (escaped). */
+  const attrs = (given = {}) => Engine.raw(Object.entries(given ?? {}).map(([name, value]) => {
+    const attribute = name === "className" ? "class" : name === "tabIndex" ? "tabindex" : name === "inputMode" ? "inputmode" : name;
+    if (value === false || value === null || value === undefined) return "";
+    return value === true ? ` ${attribute}` : ` ${attribute}="${Engine.escape(value)}"`;
+  }).join(""));
+
   /* Runs data() and the template: { root, parts }, or { hidden: true } when data() returns false. */
   const build = (el) => {
     const { def } = el;
@@ -105,9 +116,14 @@
       parts.push({ name, props, key: key === undefined || key === null ? undefined : String(key) });
       return Engine.raw(`<ed-part data-part="${parts.length - 1}"></ed-part>`);
     };
+    const node = (given) => {
+      if (!given) return "";
+      parts.push({ node: given });
+      return Engine.raw(`<ed-part data-part="${parts.length - 1}"></ed-part>`);
+    };
     const data = def.data ? def.data(el.props, el) : {};
     if (data === false || data === null || data === undefined) return { hidden: true };
-    const markup = Engine.print(def.template({ ...data, props: el.props, state: el.state, html: Engine.html, part, el }));
+    const markup = Engine.print(def.template({ ...data, props: el.props, state: el.state, html: Engine.html, part, node, attrs, el }));
     return { root: parse(markup), parts };
   };
 
@@ -126,7 +142,7 @@
         const target = selector.length ? event.target.closest?.(selector.join(" ")) : el.root;
         if (!target || !el.root.contains(target) || owner(target) !== el) return;
         handler(event, target, el);
-      }, NOT_BUBBLING.has(type));
+      }, true); /* capture: events that do not bubble (focus, a script's own input or change) still arrive */
     }
   };
 
@@ -142,8 +158,8 @@
   const fill = (node, parts) => {
     const holders = node.localName === "ed-part" ? [node] : [...node.querySelectorAll("ed-part")];
     for (const holder of holders) {
-      const { name, props, key } = parts[Number(holder.dataset.part)];
-      holder.replaceWith(mount(name, props, { key }));
+      const given = parts[Number(holder.dataset.part)];
+      holder.replaceWith(given.node ?? mount(given.name, given.props, { key: given.key }));
     }
   };
 
@@ -191,13 +207,15 @@
     return `tag:${node.localName}`;
   };
 
+  /* Only what the template wrote last time is taken away: attributes set by other code stay. */
   const patchAttributes = (old, next) => {
     for (const { name, value } of [...next.attributes]) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
-    for (const { name } of [...old.attributes]) {
+    for (const name of old.edOwned ?? []) {
       if (next.hasAttribute(name)) continue;
       if (name === "open" && old.localName === "details") continue; /* the author opened it */
       old.removeAttribute(name);
     }
+    old.edOwned = next.edOwned;
     if (old.localName === "details" && !old.hasAttribute("open") && next.hasAttribute("open")) old.open = true;
   };
 
@@ -222,7 +240,11 @@
     let at = old.firstChild;
     for (const node of [...next.childNodes]) {
       let kept;
-      if (node.localName === "ed-part") {
+      if (node.localName === "ed-part" && parts[Number(node.dataset.part)].node) {
+        kept = parts[Number(node.dataset.part)].node;
+        const queue = kept.parentNode === old ? queues.get(keyOf(kept)) : null;
+        if (queue?.includes(kept)) queue.splice(queue.indexOf(kept), 1);
+      } else if (node.localName === "ed-part") {
         const { name, props, key } = parts[Number(node.dataset.part)];
         kept = take(`part:${name}:${key ?? ""}`);
         if (kept) instances.get(kept).update(props);

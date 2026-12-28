@@ -1,0 +1,34 @@
+<!-- AMOUNT: a number part of a result line: − and + buttons, or typed (whole numbers or dice). A negative amount on
+     an "add" line makes it a "take away" (and the reverse), with the amount kept positive. -->
+<template>
+  <span class="amount-part"><button type="button" class="step-button" aria-label="Less ${props.label}" data-by="-1">−</button><input .value="${String(props.line[props.key] ?? "")}" inputmode="text" aria-label="${props.label}" class="part amount${state.invalid ? " invalid" : ""}" spellcheck="false"><button type="button" class="step-button" aria-label="More ${props.label}" data-by="1">+</button></span>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .step-button": (event, target, el) => {
+        const { line, key, onChange } = el.props;
+        const now = Number(line[key]);
+        if (!Number.isFinite(now)) return;
+        line[key] = Math.max(key === "amount" ? 1 : -Infinity, now + Number(target.dataset.by));
+        el.redraw();
+        onChange();
+      },
+      "input input": (event, target, el) => {
+        const { line, key, onChange } = el.props;
+        const text = target.value.trim();
+        if (key === "amount" && /^-/.test(text) && (line.word === "add" || line.word === "take away")) {
+          line.word = line.word === "add" ? "take away" : "add";
+          line[key] = Editor.lines.asAmount(text.slice(1).trim());
+          onChange(true);
+          return;
+        }
+        line[key] = text === "" ? "" : Editor.lines.asAmount(text);
+        el.state.invalid = text !== "" && !Editor.lines.readable(text);
+        target.classList.toggle("invalid", el.state.invalid);
+        onChange();
+      },
+    },
+  });
+</script>

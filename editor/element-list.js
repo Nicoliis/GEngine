@@ -2,4 +2,9 @@
    styles apply in this order too). Adding an element is its file plus one line here. The editor page and the test
    page both load this list (specs/005-editor-html-elements, FR-009). */
 Editor.ELEMENTS = [
+  /* shared controls and fields */
+  "controls/row", "controls/input", "controls/area", "controls/select", "controls/button", "controls/raw-value",
+  "controls/names", "controls/chips", "controls/condition",
+  "fields/sentence", "fields/field", "fields/number", "fields/name-picker", "fields/amount", "fields/lines",
+  "seekers/seeker",
 ];

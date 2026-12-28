@@ -1,0 +1,24 @@
+<!-- FIELD: a condition, a calculation or a list of steps as one line in plain words; a tap opens its construction
+     screen in a pop-up (spec 003 FR-020, FR-024). -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .logic-field { display: block; width: 100%; text-align: left; background: var(--panel); border: 2px dashed color-mix(in srgb, var(--accent) 35%, transparent); overflow-wrap: anywhere; }
+  .card .logic-field { background-color: var(--panel); }
+  .logic-field:hover { border-style: solid; }
+</style>
+
+<template>
+  <button type="button" class="logic-field ${props.kind}-field" aria-label="${props.title}: ${plain}. Change it">${part("fields/sentence", { text })}</button>
+</template>
+
+<script>
+  element({
+    data: (props) => {
+      const text = props.sentence();
+      return { text, plain: text.replace(/\*/g, "") };
+    },
+    events: {
+      click: async (event, target, el) => { if (await el.props.open()) el.redraw(); },
+    },
+  });
+</script>

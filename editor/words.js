@@ -153,12 +153,10 @@
   Editor.words = {
     conditionTree, calculationTree,
     check: (c) => capital(checkWords(c)),
-    /* The same words as page content: *name* becomes an italic name. */
-    node: (text) => {
-      const fragment = document.createDocumentFragment();
-      String(text).split(/\*([^*]+)\*/).forEach((part, i) => fragment.append(i % 2 ? Object.assign(document.createElement("em"), { textContent: part }) : part));
-      return fragment;
-    },
+    /* The words in parts: *name* is an italic name. editor/elements/fields/sentence.html draws them. */
+    parts: (text) => String(text).split(/\*([^*]+)\*/).map((part, i) => ({ text: part, name: i % 2 === 1 })).filter((part) => part.text !== ""),
+    /* The same words as page content, for code not moved yet. */
+    node: (text) => Editor.ui.mount("fields/sentence", { text }),
     /* Through the condition tree, so the words match the condition screen; anything else from the engine's own tree. */
     condition: (text) => {
       if (typeof text !== "string" || !text.trim()) return "Always";

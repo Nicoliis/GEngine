@@ -1,0 +1,10 @@
+<!-- BUTTON: a plain button with a title. -->
+<template>
+  <button type="button" title="${props.title}">${props.text}</button>
+</template>
+
+<script>
+  element({
+    events: { click: (event, target, el) => el.props.onclick(event) },
+  });
+</script>

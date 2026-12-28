@@ -223,74 +223,29 @@
   const FLOW_OF = { stat: "stat", item: "item", lore: "lore", place: "location" };
   const KIND_WORDS = { stat: "stat", item: "item", lore: "lore", place: "place", flag: "flag" };
 
-  /* A name part: typed, or picked from the game's names (recent first), or created and set up next. */
-  const picker = (kind, value, set, ctx, label) => {
-    const h = Editor.Controls.h;
-    const box = h("input", { value: value ? (kind === "flag" ? value : display(kind, value)) : "", "aria-label": label, placeholder: KIND_WORDS[kind], spellcheck: false, autocomplete: "off", className: "part name-part" });
-    const options = h("div", { className: "part-options", role: "listbox", hidden: true });
-    let chosen = value;
-    const choose = (name, created) => {
-      chosen = name;
-      box.value = kind === "flag" ? name : display(kind, name) + (created ? " (new)" : "");
-      options.hidden = true;
-      used(kind, name);
-      set(name);
-    };
-    const show = () => {
-      const typed = box.value.trim();
+  /* A name part (editor/elements/fields/name-picker.html): typed, or picked from the game's names (recent first),
+     or created and set up next. */
+  const picking = {
+    words: KIND_WORDS,
+    text: (kind, name, created) => (kind === "flag" ? name : display(kind, name) + (created ? " (new)" : "")),
+    choices: (kind, typed) => {
       const wanted = norm(typed);
       const all = namesOf(kind);
-      const match = all.filter((o) => !wanted || norm(`${o.label} ${o.value}`).includes(wanted)).slice(0, 6);
       const exists = all.some((o) => norm(o.value) === wanted || norm(o.label) === wanted);
-      options.replaceChildren(
-        ...match.map((o) => h("button", { type: "button", role: "option", className: "part-option", onclick: () => choose(o.value) }, o.label)),
-        typed && !exists && h("button", { type: "button", role: "option", className: "part-option create", onclick: () => {
-          const name = kind === "flag" ? typed : typed.toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-");
-          if (FLOW_OF[kind]) ctx.queue?.({ type: FLOW_OF[kind], name: typed, slug: name, context: ctx.flowContext ?? null });
-          choose(name, Boolean(FLOW_OF[kind]));
-        } }, kind === "flag" ? `Use the new flag “${typed}”` : `Create the ${KIND_WORDS[kind]} ${typed}`),
-      );
-      options.hidden = !options.children.length;
-    };
-    box.addEventListener("focus", show);
-    box.addEventListener("input", () => { chosen = ""; set(""); show(); });
-    box.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !options.hidden && options.firstElementChild) { event.preventDefault(); event.stopPropagation(); options.firstElementChild.click(); }
-      if (event.key === "Escape") options.hidden = true;
-    });
-    box.addEventListener("blur", () => setTimeout(() => { options.hidden = true; if (!chosen) box.value = box.value; }, 200));
-    return h("div", { className: "picker" }, box, options);
+      return {
+        options: all.filter((o) => !wanted || norm(`${o.label} ${o.value}`).includes(wanted)).slice(0, 6),
+        create: typed && !exists ? (kind === "flag" ? `Use the new flag “${typed}”` : `Create the ${KIND_WORDS[kind]} ${typed}`) : null,
+      };
+    },
+    create: (kind, typed, ctx) => {
+      const name = kind === "flag" ? typed : typed.toLowerCase().replace(/[<>:"|?*\\/]+/g, "").replace(/\s+/g, "-");
+      if (FLOW_OF[kind]) ctx.queue?.({ type: FLOW_OF[kind], name: typed, slug: name, context: ctx.flowContext ?? null });
+      return { name, created: Boolean(FLOW_OF[kind]) };
+    },
   };
 
-  /* An amount: − and + buttons, or typed (whole numbers or dice). */
-  const amountPart = (line, key, onChange, label) => {
-    const h = Editor.Controls.h;
-    const box = h("input", { value: String(line[key] ?? ""), inputMode: "text", "aria-label": label, className: "part amount", spellcheck: false });
-    const step = (by) => {
-      const now = Number(line[key]);
-      if (!Number.isFinite(now)) return;
-      line[key] = Math.max(key === "amount" ? 1 : -Infinity, now + by);
-      box.value = String(line[key]);
-      onChange();
-    };
-    box.addEventListener("input", () => {
-      const text = box.value.trim();
-      /* a negative amount on an "add" line is a "take away" (and the reverse), with the amount kept positive */
-      if (key === "amount" && /^-/.test(text) && (line.word === "add" || line.word === "take away")) {
-        line.word = line.word === "add" ? "take away" : "add";
-        line[key] = asAmount(text.slice(1).trim());
-        onChange(true);
-        return;
-      }
-      line[key] = text === "" ? "" : asAmount(text);
-      box.classList.toggle("invalid", text !== "" && !readable(text));
-      onChange();
-    });
-    return h("span", { className: "amount-part" },
-      h("button", { type: "button", className: "step-button", "aria-label": `Less ${label}`, onclick: () => step(-1) }, "−"),
-      box,
-      h("button", { type: "button", className: "step-button", "aria-label": `More ${label}`, onclick: () => step(1) }, "+"));
-  };
+  /* An amount (editor/elements/fields/amount.html): − and + buttons, or typed (whole numbers or dice). */
+  const amountPart = (line, key, onChange, label) => Editor.ui.mount("fields/amount", { line, key, onChange, label });
 
   /* When the word changes, the parts the new word shares are kept. */
   const SHARED = { amount: ["value"], value: ["amount"] };
@@ -305,58 +260,11 @@
     return next;
   };
 
-  /* The editor for a list of lines.
+  /* The editor for a list of lines (editor/elements/fields/lines.html).
      options.words: limit the words offered (for example only add / take away for "while carried").
      On the steps screen (spec 003): options.branch(line, redraw) and options.locked(line, redraw) draw those lines,
      options.moves adds ↑ ↓, and options.amount(line, part, changed, label) draws amounts. */
-  const control = (lines, onChange, ctx = {}, options = {}) => {
-    const h = Editor.Controls.h;
-    const host = h("div", { className: "lines" });
-    const words = options.words ?? Object.keys(WORDS);
-    const quickKinds = options.quick ?? (options.quickStats ? ["stat"] : []);
-    const draw = (focusLast) => {
-      host.replaceChildren(
-        ...lines.map((line, i) => {
-          const remove = h("button", { type: "button", className: "remove", "aria-label": "Remove this line", onclick: () => { lines.splice(i, 1); onChange(); draw(); } }, "✕");
-          const moves = options.moves && h("span", { className: "moves" },
-            h("button", { type: "button", "aria-label": "Move up", title: "Move up", disabled: i === 0, onclick: () => { lines.splice(i - 1, 2, line, lines[i - 1]); onChange(); draw(); } }, "↑"),
-            h("button", { type: "button", "aria-label": "Move down", title: "Move down", disabled: i === lines.length - 1, onclick: () => { lines.splice(i, 2, lines[i + 1], line); onChange(); draw(); } }, "↓"));
-          const own = line.word === "if" ? options.branch : line.locked ? options.locked : null;
-          if (own) return h("div", { className: `line ${line.word === "if" ? "branch-line" : "locked"}` }, own(line, () => { onChange(); draw(); }), h("div", { className: "line-tools" }, moves, remove));
-          if (line.word === "if") return h("div", { className: "line locked" }, h("span", { className: "words" }, short(line)));
-          if (line.locked) return h("div", { className: "line locked" },
-            h("span", { className: "words" }, short(line)),
-            ctx.reveal && h("button", { type: "button", className: "link", onclick: () => ctx.reveal(line) }, "Opens in Actions"));
-          const changed = (redraw) => { onChange(); if (redraw) draw(); else sentence.textContent = short(line); };
-          const sentence = h("small", { className: "line-words" }, short(line));
-          const wordPick = h("select", { className: "part word", "aria-label": "What happens", onchange: (e) => { lines[i] = rekey(line, e.target.value); onChange(); draw(); } },
-                words.map((word) => h("option", { value: word, selected: line.word === word }, word)));
-          const parts = PARTS_OF(line).map((part) => {
-            if (KIND_OF_PART[part]) return picker(KIND_OF_PART[part], line[part], (name) => { line[part] = name; changed(); }, { ...ctx, flowContext: { word: line.word, ...(ctx.flowContext ?? {}) } }, part);
-            if (part === "amount" || part === "value") return (options.amount ?? amountPart)(line, part, changed, part === "value" ? "Value" : "Amount");
-            return h("input", { className: "part text", value: line[part] ?? "", "aria-label": part === "title" ? "Title of the ending" : "Text", placeholder: part === "title" ? "title (optional)" : "text",
-              oninput: (e) => { line[part] = e.target.value; changed(); } });
-          });
-          return h("div", { className: "line" }, h("div", { className: "line-parts" }, wordPick, parts, moves, remove), sentence);
-        }),
-        /* one tap on a stat, an item or a flag starts a line for it */
-        quickKinds.length > 0 && h("div", { className: "quick-stats", role: "group", "aria-label": "Add in one tap" },
-          quickKinds.flatMap((kind) => namesOf(kind).map((o) => h("button", { type: "button", className: "chip", onclick: () => {
-            used(kind, o.value);
-            lines.push(kind === "stat" ? { word: "add", stat: o.value, amount: 1 } : { word: "give", item: o.value, amount: 1 });
-            onChange(); draw();
-            if (kind === "stat") host.querySelectorAll(".line input.amount")[host.querySelectorAll(".line input.amount").length - 1]?.focus();
-          } }, o.label)))),
-        h("button", { type: "button", className: "add-line", onclick: () => {
-          lines.push(rekey({}, words[0]));
-          onChange(); draw(true);
-        } }, "+ add a line"),
-      );
-      if (focusLast) host.querySelectorAll(".line:not(.locked) .part.word")[lines.length - 1]?.focus();
-    };
-    draw();
-    return host;
-  };
+  const control = (lines, onChange, ctx = {}, options = {}) => Editor.ui.mount("fields/lines", { lines, onChange, ctx, options });
 
-  Editor.lines = { WORDS, partsOf: PARTS_OF, fromEffects, toEffects, describe, short, complete, control, used, namesOf, buildEntries, amountPart };
+  Editor.lines = { WORDS, partsOf: PARTS_OF, KIND_OF_PART, fromEffects, toEffects, describe, short, complete, control, used, namesOf, buildEntries, amountPart, rekey, asAmount, readable, picking };
 })();

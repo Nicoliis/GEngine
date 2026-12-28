@@ -1,0 +1,80 @@
+<!-- SEEKER: one dialog to find a flag, stat, item, lore entry, place or unlock, and see every use of it before
+     choosing it (editor/seekers.js). The list on the left, what is highlighted on the right, "Use this" below; a stat
+     also asks how the step changes it. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .stat-choice { gap: .8rem; }
+  .stat-choice input[type=text] { width: 9rem; }
+  .seeker { width: min(96vw, 60rem); height: min(88vh, 44rem); padding: 1rem 1.2rem; }
+  .seeker[open] { display: flex; flex-direction: column; gap: .7rem; }
+  .seeker-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(14rem, 2fr) 3fr; gap: 1rem; }
+  .seeker-list { display: flex; flex-direction: column; gap: .5rem; min-height: 0; }
+  #seeker-options { flex: 1; overflow: auto; scrollbar-width: thin; }
+  #seeker-options .option { display: grid; grid-template-columns: 1fr auto; gap: 0 .5rem; padding: .35rem .6rem; border-radius: 12px; cursor: pointer; }
+  #seeker-options .option small { grid-column: 1 / -1; }
+  #seeker-options .option[aria-selected=true] { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); outline: 2px solid var(--accent); outline-offset: -2px; }
+  #seeker-options .option.dynamic .label { font-family: Consolas, monospace; font-size: .85rem; }
+  #seeker-options .heading { margin: .8rem .6rem .2rem; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); }
+  #seeker-options .new { margin: .5rem 0; }
+  .seeker-detail { overflow: auto; padding: 0 .3rem; scrollbar-width: thin; }
+  .seeker-detail h3 { font-size: 1.25rem; margin-bottom: .2rem; }
+  .seeker-detail h4 { font-size: .85rem; margin: 1rem 0 .3rem; color: var(--faint); }
+  .seeker-detail section { margin-top: 0; }
+  .seeker-detail .description { font-style: italic; }
+  .seeker-detail dl { display: grid; grid-template-columns: auto 1fr; gap: .2rem .8rem; margin: .6rem 0; }
+  .seeker-detail dt { color: var(--faint); }
+  .seeker-detail dd { margin: 0; font-weight: 600; }
+  .seeker-footer { gap: .6rem; }
+  @media (max-width: 1023.98px) {
+    .seeker-body { grid-template-columns: 1fr; }
+    .seeker { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; margin: 0; }
+  }
+</style>
+
+<template>
+  <dialog class="seeker" aria-labelledby="seeker-title"><div class="bar"><strong id="seeker-title">${title}</strong><span class="grow"></span><button type="button" data-act="close">Close</button></div><div class="seeker-body"><div class="seeker-list"><input type="search" placeholder="Find…" spellcheck="false" autocomplete="off" aria-label="Find" aria-controls="seeker-options" .value="${s.filter}"${attrs({ "aria-activedescendant": active === null ? null : `seeker-option-${active}` })}><div id="seeker-options" role="listbox" aria-label="Results" tabindex="-1">${items.map(({ item, i }) => item === null
+      ? html`<div class="heading" role="presentation">Decided during play</div>`
+      : html`<div id="seeker-option-${i}" role="option" class="option${item.warnings.length ? " warned" : ""}${item.dynamic ? " dynamic" : ""}" aria-selected="${String(i === s.highlighted)}" data-index="${i}"><span class="label">${item.display}</span>${item.warnings.length > 0 && html`<span class="warn" title="${item.warnings.join(". ")}">⚠<span class="sr"> ${item.warnings.join(". ")}</span></span>`}<small>${s.rowText(item)}</small></div>`)}${s.typedLabel && html`<button type="button" class="new">${s.typedLabel}</button>`}${!s.rows.length && !s.typedLabel && html`<p class="note">Nothing here yet.</p>`}</div></div><div class="seeker-detail" aria-live="polite">${entity
+    ? html`<h3>${entity.display}</h3>${entity.doc && html`<p class="note">${entity.doc}</p>`}${entity.description && html`<p class="description">${entity.description}</p>`}${facts.map((pairs) => html`<dl>${pairs.map(([term, value]) => html`<dt>${term}</dt><dd>${value}</dd>`)}</dl>`)}${entity.warnings.length > 0 && html`<ul class="warnings">${entity.warnings.map((text) => html`<li>⚠ ${text}</li>`)}</ul>`}${uses.map(({ how, title: heading, refs }) => html`<section><h4>${heading}</h4><ul class="uses">${refs.map((ref, r) => html`<li><button type="button" class="link" title="Open this use" data-how="${how}" data-ref="${r}">${ref.at.path.replace(/\.(md|txt)$/i, "")}${ref.at.label && ` — ${ref.at.label}`}${ref.dynamic && ` (${ref.expression})`}</button></li>`)}</ul></section>`)}${unused && html`<p class="note">Nothing uses it yet.</p>`}`
+    : html`<p class="note">Nothing to show.</p>`}</div></div><div class="bar"><div class="seeker-footer pair">${statChoice && html`<div class="pair stat-choice"><label class="check"><input type="radio" name="seeker-mode" value="add" .checked="${s.state.mode === "add"}">Add or take away</label><label class="check"><input type="radio" name="seeker-mode" value="set" .checked="${s.state.mode === "set"}">Set to</label><input type="text" .value="${s.state.amount}" aria-label="Amount" placeholder="1, -2, 1d4" spellcheck="false" class="${s.amountOk ? "" : "invalid"}"></div>`}</div><span class="grow"></span><button type="button" class="main" data-act="use" ?disabled="${s.blocked}" ?hidden="${!s.pick}">Use this</button></div></dialog>
+</template>
+
+<script>
+  element({
+    data: ({ session: s }) => {
+      if (!s) return { s: { filter: "", rows: [], shownCount: 0, state: {}, pick: false, blocked: true }, items: [], title: "", active: null, entity: null, facts: [], uses: [], unused: false, statChoice: false };
+      const entity = s.highlighted === null ? null : s.rows[s.highlighted] ?? null;
+      /* The rows, with a heading (null) before those decided during play. */
+      const items = s.rows.map((item, i) => ({ item, i }));
+      if (s.rows.length > s.shownCount) items.splice(s.shownCount, 0, { item: null });
+      return {
+        s, items, entity,
+        title: s.title,
+        active: entity ? s.highlighted : null,
+        facts: entity ? s.facts(entity) : [],
+        uses: entity ? s.uses(entity) : [],
+        unused: entity ? s.total(entity) === 0 : false,
+        statChoice: Boolean(s.pick && entity && s.extra.footer === "stat"),
+      };
+    },
+    events: {
+      cancel: (event, target, el) => { event.preventDefault(); el.props.session?.finish(null); },
+      "click [data-act=close]": (event, target, el) => el.props.session.finish(null),
+      "click [data-act=use]": (event, target, el) => el.props.session.confirm(),
+      "input input[type=search]": (event, target, el) => { const s = el.props.session; s.filter = target.value; s.highlighted = 0; s.draw(); },
+      "keydown input[type=search]": (event, target, el) => {
+        const s = el.props.session;
+        const last = s.rows.length - 1;
+        if (event.key === "ArrowDown") { event.preventDefault(); s.highlight(Math.min(last, (s.highlighted ?? -1) + 1)); }
+        else if (event.key === "ArrowUp") { event.preventDefault(); s.highlight(Math.max(0, (s.highlighted ?? 1) - 1)); }
+        else if (event.key === "Enter") { event.preventDefault(); s.confirm(); }
+      },
+      "mousemove [role=option]": (event, target, el) => { const i = Number(target.dataset.index); if (i !== el.props.session.highlighted) el.props.session.highlight(i); },
+      "click [role=option]": (event, target, el) => { const s = el.props.session; s.highlight(Number(target.dataset.index)); if (s.pick) s.confirm(); },
+      "click .new": (event, target, el) => el.props.session.createTyped(),
+      "click .uses .link": (event, target, el) => el.props.session.follow(target.dataset.how, Number(target.dataset.ref)),
+      "change input[name=seeker-mode]": (event, target, el) => { el.props.session.state.mode = target.value; el.props.session.refresh(); },
+      "input .stat-choice input[type=text]": (event, target, el) => { el.props.session.state.amount = target.value; el.props.session.refresh(); },
+    },
+  });
+</script>

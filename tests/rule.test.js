@@ -9,7 +9,7 @@
   const ALLOWED = new Set(["elements.js"]);
 
   const NOT_YET_MOVED = new Set([
-    "app.js", "controls.js", "fields.js", "flow.js", "lines.js", "popups.js", "seekers.js", "words.js",
+    "app.js", "controls.js", "flow.js", "popups.js",
     "flows/list.js", "flows/scene.js", "flows/stat.js",
     "screens/calculation.js", "screens/condition.js", "screens/steps.js",
     "views/actions.js", "views/card.js", "views/header.js", "views/list.js", "views/map.js", "views/text.js",

@@ -1,0 +1,24 @@
+<!-- CHIPS: the flags, stats, items... a condition mentions, as buttons that open their seeker. -->
+<template>
+  <div class="chips">${chips.map((chip, i) => html`<button type="button" class="chip" data-index="${i}" title="See every use of ${chip.display}">${chip.icon} ${chip.display}</button>`)}</div>
+</template>
+
+<script>
+  const ICONS = { flag: "🚩", stat: "📊", item: "🎒", lore: "📜", place: "📍", unlock: "⭐" };
+  element({
+    data: ({ trail, ctx }, el) => {
+      const wanted = JSON.stringify(trail);
+      const seen = new Set();
+      const found = ctx.refs.usesIn(ctx.path).filter((ref) => JSON.stringify(ref.at.trail) === wanted && !ref.dynamic && ref.use === "checks")
+        .filter((ref) => !seen.has(ref.kind + ref.name) && seen.add(ref.kind + ref.name));
+      el.state.chips = found.map((ref) => ({ kind: ref.kind, name: ref.name, icon: ICONS[ref.kind] ?? "", display: ctx.refs.entity(ref.kind, ref.name)?.display ?? ref.name }));
+      return { chips: el.state.chips };
+    },
+    events: {
+      "click .chip": (event, target, el) => {
+        const { kind, name } = el.state.chips[target.dataset.index];
+        el.props.ctx.seek(kind, { current: name, pick: false });
+      },
+    },
+  });
+</script>

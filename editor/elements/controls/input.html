@@ -1,0 +1,16 @@
+<!-- INPUT: a one-line text box. Each change is handed to the caller as it is typed. -->
+<template>
+  <input .value="${props.value}"${attrs(given)}>
+</template>
+
+<script>
+  element({
+    /* Spell checking is off unless the caller turns it on. */
+    data: (props) => {
+      const given = { spellcheck: "false", ...props.attrs };
+      if (typeof given.spellcheck === "boolean") given.spellcheck = String(given.spellcheck);
+      return { given };
+    },
+    events: { input: (event, target, el) => el.props.set(target.value) },
+  });
+</script>
