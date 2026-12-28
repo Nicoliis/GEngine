@@ -1,0 +1,18 @@
+<!-- CONDITION SCREEN: checks as rows, connections between them, groups as frames (spec 003 US1, US2, US4), and "Edit as
+     text". With more than one check, the top says how they combine. -->
+<template>
+  <div class="condition-screen">${setting && html`<div class="group-head"><button type="button" class="setting" aria-label="${setting.label}. Change it" data-act="${setting.id}">${setting.label}</button></div>`}${part("popups/condition-group", { g: props.draft, api: props.api, ctx: props.ctx, dice: props.dice, parent: null })}<button type="button" class="as-text-switch" data-act="${asText}">Edit as text</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api }, el) => {
+      const S = Editor.screens;
+      const setting = draft.items.length > 1 ? S.settingOf(draft) : null;
+      return {
+        setting: setting && { label: setting.label, id: el.act(() => setting.pick(api)) },
+        asText: el.act(() => { S.replace(draft, { t: "text", text: Editor.condition.write(draft) ?? "", reason: "" }); api.redraw(); }),
+      };
+    },
+  });
+</script>

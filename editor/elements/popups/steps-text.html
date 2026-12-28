@@ -1,0 +1,22 @@
+<!-- STEPS AS TEXT: the whole list of steps as it is written in the file; "Show as steps" once it reads. -->
+<template>
+  <div class="as-text"><textarea class="code" .value="${state.text}" spellcheck="false" rows="${rows}" aria-label="Steps as written in the file" data-input="${typed}"></textarea><small class="bad">${state.problem ?? ""}</small><button type="button" ?disabled="${state.bad}" data-act="${back}">Show as steps</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api }, el) => {
+      el.state.text ??= draft.text;
+      return {
+        rows: Math.min(14, draft.text.split("\n").length + 1),
+        typed: el.act((event, target) => {
+          draft.text = el.state.text = target.value;
+          try { Editor.readValue(draft.text); el.state.problem = ""; el.state.bad = false; }
+          catch (error) { el.state.problem = `Not readable yet. ${error.message.replace(/^Line \d+: /, "")}`; el.state.bad = true; }
+          el.redraw();
+        }),
+        back: el.act(() => api.set(Editor.screens.asLines(draft))),
+      };
+    },
+  });
+</script>

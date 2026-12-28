@@ -1,0 +1,12 @@
+<!-- CALCULATION SCREEN: values and operators in order, brackets as framed groups (spec 003 US5), and "Edit as text". -->
+<template>
+  <div class="calculation-screen">${part("popups/calc-group", { g: props.draft, api: props.api, ctx: props.ctx, dice: props.dice, nested: false })}<button type="button" class="as-text-switch" data-act="${asText}">Edit as text</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api }, el) => ({
+      asText: el.act(() => { Editor.screens.replace(draft, { t: "text", text: Editor.calculation.write(draft) ?? "", reason: "" }); api.redraw(); }),
+    }),
+  });
+</script>

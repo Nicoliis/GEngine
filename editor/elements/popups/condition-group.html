@@ -1,0 +1,38 @@
+<!-- CONDITION GROUP: its rows with the connection between each two; a nested group is framed, with how it combines and
+     "Ungroup"; "+ Add a condition" and "+ Add a group" at the end. -->
+<template>
+  <div class="cond-group${props.parent ? " framed" : ""}">${head && html`<div class="group-head"><button type="button" class="setting" aria-label="${head.label}. Change it" data-act="${head.setting}">${head.label}</button><button type="button" data-act="${head.ungroup}">Ungroup</button></div>`}${rows.map((row) => html`${row.join && html`<button type="button" class="join" aria-label="Connection: ${row.join.join}, ${row.join.short}. Change it" data-act="${row.join.id}"><strong>${row.join.join}</strong> <small>${row.join.short}</small></button>`}${row.group
+    ? html`<div class="group-row">${part("popups/condition-group", row.group)}${part("popups/row-tools", row.tools)}</div>`
+    : row.check ? part("popups/check-row", row.check)
+    : html`<p class="words">${row.text}</p>`}`)}<div class="adders"><button type="button" class="add-part" data-act="${addCheck}">+ Add a condition</button><button type="button" class="add-part" data-act="${addGroup}">+ Add a group</button></div></div>
+</template>
+
+<script>
+  element({
+    data: ({ g, api, ctx, dice, parent }, el) => {
+      const S = Editor.screens, C = Editor.condition;
+      const setting = parent ? S.settingOf(g) : null;
+      return {
+        head: parent && {
+          label: setting.label, setting: el.act(() => setting.pick(api)),
+          ungroup: el.act(() => { S.replace(parent.g, C.unwrap(parent.g, parent.index)); api.redraw(); }),
+        },
+        rows: g.items.map((item, i) => ({
+          join: i > 0 && S.connectionOf(g, i - 1, api, el),
+          group: item.t === "group" && { g: item, api, ctx, dice, parent: { g, index: i } },
+          tools: { g, index: i, api, parent },
+          check: item.t === "check" && { g, index: i, api, ctx, dice, parent },
+          text: item.text ?? "",
+        })),
+        addCheck: el.act(async () => {
+          const kind = await S.pickKind(api, null);
+          if (kind) { g.items.push(await S.named(S.freshCheck(kind), ctx)); api.redraw(); }
+        }),
+        addGroup: el.act(async () => {
+          const kind = await S.pickKind(api, null);
+          if (kind) { g.items.push(C.group(g.join === "and" ? "or" : "and", [await S.named(S.freshCheck(kind), ctx)])); api.redraw(); }
+        }),
+      };
+    },
+  });
+</script>

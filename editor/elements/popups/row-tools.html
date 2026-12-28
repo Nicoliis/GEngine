@@ -1,0 +1,26 @@
+<!-- ROW TOOLS: what can be done with one row of a condition: move it up or down, group it with the next one, move it
+     into the group below or out of its group, or remove it. -->
+<template>
+  <div class="tools">${tools.map((tool) => html`<button type="button" title="${tool.title}" aria-label="${tool.title}" ?disabled="${tool.disabled}" data-act="${tool.id}">${tool.label}</button>`)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ g, index, api, parent }, el) => {
+      const S = Editor.screens, C = Editor.condition;
+      const item = g.items[index];
+      const next = g.items[index + 1];
+      const tool = (label, title, run, disabled = false) => ({ label, title, disabled, id: el.act(() => { run(); api.redraw(); }) });
+      return {
+        tools: [
+          tool("↑", "Move up", () => g.items.splice(index - 1, 2, item, g.items[index - 1]), index === 0),
+          tool("↓", "Move down", () => g.items.splice(index, 2, next, item), !next),
+          next ? tool("⧉", "Group with the next one", () => S.replace(g, C.wrap(g, index))) : null,
+          next?.t === "group" ? tool("↘", "Move into the group below", () => { g.items.splice(index, 1); next.items.unshift(item); }) : null,
+          parent ? tool("↖", "Move out of this group", () => { g.items.splice(index, 1); parent.g.items.splice(parent.index + 1, 0, item); if (!g.items.length) parent.g.items.splice(parent.index, 1); }) : null,
+          tool("✕", "Remove", () => g.items.splice(index, 1)),
+        ].filter(Boolean),
+      };
+    },
+  });
+</script>

@@ -346,24 +346,29 @@ order or a style rule takes only that file (SC-004).
   - *Done note*: a redraw still mounts the view afresh, exactly as before, because that is what the recorded behaviour and the tests rely on. Same-view patching is not needed: typing never triggers a view redraw.
 ### Area 4: Pop-ups and builders
 
-- [ ] T044 [US2] Move the pop-up level drawn by `draw()` in `editor/popups.js` into `popups/stack`:
+- [X] T044 [US2] Move the pop-up level drawn by `draw()` in `editor/popups.js` into `popups/stack`:
   - the trail with crumbs and " › ", the polite `popup-sentence`, the body, and the footer with
     `popup-problem` (`role="alert"`), Cancel and Done;
   - the stack, Escape, focus return and `api` behaviour stay in `editor/popups.js`;
   - `api.redraw()` calls `update` on the level's instance, keeping the body's scroll.
-- [ ] T045 [P] [US2] Move `editor/screens/condition.js` into `popups/condition`, `popups/condition-row`,
+  - *Done note*: `popups/stack` replaces the empty `#popup` as soon as the elements are loaded, so the page keeps one `#popup`. The script that starts loading the elements now runs right after `element-list.js`. `api.describe()` redraws the level with the same body, so the field being typed in keeps its focus. The renderer gained `el.act(fn)`, for buttons whose behaviour depends on a part of a tree (`data-act`, `data-input`, `data-change`).
+- [X] T045 [P] [US2] Move `editor/screens/condition.js` into `popups/condition`, `popups/condition-row`,
   `popups/condition-connection` and `popups/condition-group`:
   - pickers, the two-option choice, the comparison sides, connections with their words, nested framed groups
     with "Ungroup";
   - restructuring stays in `editor/condition.js` (`Editor.condition.connect` etc.);
   - delete `editor/screens/condition.js`.
-- [ ] T046 [P] [US2] Move `editor/screens/calculation.js` into `popups/calculation`, with
+  - *Done note*: `popups/condition`, `popups/condition-group` (nests itself), `popups/check-row`, `popups/row-tools` (shared by checks and groups), `popups/choices` (every level that finishes with one tap) and `popups/text-box` (shared with the calculation screen). `screens/condition.js` keeps what each part does.
+- [X] T046 [P] [US2] Move `editor/screens/calculation.js` into `popups/calculation`, with
   `popups/calculation-term` as a part. Delete `editor/screens/calculation.js`.
-- [ ] T047 [P] [US2] Move `editor/screens/steps.js` into `popups/steps`, including `fields/result-lines` from
+  - *Done note*: `popups/calculation`, `popups/calc-group` (nests itself) and `popups/new-remembered`; the value chooser and the operator picker use `popups/choices`.
+- [X] T047 [P] [US2] Move `editor/screens/steps.js` into `popups/steps`, including `fields/result-lines` from
   T029. Delete `editor/screens/steps.js`.
-- [ ] T048 [US2] Drop `editor/popups.js` and the three `editor/screens/*.js` from `NOT_YET_MOVED`. Run the
+  - *Done note*: `popups/steps`, `popups/steps-text`, `popups/branch`, `popups/locked-entry` and `popups/amount-variable`.
+- [X] T048 [US2] Drop `editor/popups.js` and the three `editor/screens/*.js` from `NOT_YET_MOVED`. Run the
   moved-area checkpoint, including the pop-up-over-pop-up scenarios.
 
+  - *Done note*: rules shared by several screens (`.choices`, `.framed`, `.join`, `.cond-group, .calc-group`…) stay in `editor.css`; only the pop-up's own rules and `.check-parts` moved. The phone-width failure of the condition screen reports the same 116 sizes as before.
 ### Area 5: Quick flows
 
 - [ ] T049 [US2] Move the flow frame in `editor/flow.js` (question, progress, Back, Next, Skip, the place where a

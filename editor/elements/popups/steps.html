@@ -1,0 +1,18 @@
+<!-- STEPS SCREEN: the result lines of feature 002 inside a pop-up (spec 003 US5): lines, a branch (only if…) with its
+     own "then" and "otherwise" lists, and "Edit as text" for the whole list as it is written in the file. -->
+<template>
+  <div class="steps-screen">${node(editor)}<div class="adders"><button type="button" class="add-part" data-act="${addBranch}">+ Add a branch (only if…)</button><button type="button" class="as-text-switch" data-act="${asText}">Edit as text</button></div></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api, ctx, options }, el) => ({
+      editor: Editor.lines.control(draft, () => api.describe(), ctx ?? {}, options),
+      addBranch: el.act(() => { draft.push({ word: "if", condition: "", then: [], else: [] }); api.redraw(); }),
+      asText: el.act(() => {
+        const text = Editor.writeValue(Editor.lines.toEffects(draft, undefined) ?? []);
+        api.set({ t: "text", text, shown: text, lines: draft });
+      }),
+    }),
+  });
+</script>

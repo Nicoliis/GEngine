@@ -13,4 +13,8 @@ Editor.ELEMENTS = [
   /* the views of a document */
   "views/text", "views/list", "views/card", "views/map", "views/header",
   "views/amounts", "views/step-detail", "views/effects", "views/action", "views/action-list", "views/actions",
+  /* the pop-up stack and its construction screens */
+  "popups/stack", "popups/choices", "popups/text-box", "popups/new-remembered", "popups/calc-group", "popups/calculation",
+  "popups/row-tools", "popups/check-row", "popups/condition-group", "popups/condition",
+  "popups/steps", "popups/steps-text", "popups/branch", "popups/locked-entry", "popups/amount-variable",
 ];

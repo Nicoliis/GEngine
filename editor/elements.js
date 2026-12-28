@@ -12,7 +12,10 @@
                    data-key="${id}"      keeps a node the same node across redraws, even when the list is reordered
      <script>    calls element({ data(props, el), events, mounted(el), removed(el) }), all optional
                    events   { "click .button": (event, target, el) => ... }, delegated on the root
-                   el       { props, state, root, redraw(), update(props), emit(type, detail) }
+                   el       { props, state, root, redraw(), update(props), emit(type, detail), act(fn) }
+                 data() may register a function with el.act(fn), which gives a number: put it in data-act="…" (called
+                 on click), data-input="…" (on input) or data-change="…" (on change), with (event, target, el).
+                 The numbers are given again at every redraw.
 
    The opening and closing tags of a block go at the start of a line.
    Editor.ui.mount(name, props) gives the element's root node, to put anywhere. A redraw patches the page in place:
@@ -121,6 +124,7 @@
       parts.push({ node: given });
       return Engine.raw(`<ed-part data-part="${parts.length - 1}"></ed-part>`);
     };
+    el.acts = [];
     const data = def.data ? def.data(el.props, el) : {};
     if (data === false || data === null || data === undefined) return { hidden: true };
     const markup = Engine.print(def.template({ ...data, props: el.props, state: el.state, html: Engine.html, part, node, attrs, el }));
@@ -135,7 +139,16 @@
     return null;
   };
 
+  /* Functions registered with el.act(fn), called through data-act, data-input and data-change. */
+  const ACTS = { click: "act", input: "input", change: "change" };
   const listen = (el) => {
+    for (const [type, attribute] of Object.entries(ACTS)) {
+      el.root.addEventListener(type, (event) => {
+        const target = event.target.closest?.(`[data-${attribute}]`);
+        if (!target || !el.root.contains(target) || owner(target) !== el) return;
+        el.acts[Number(target.dataset[attribute])]?.(event, target, el);
+      }, true);
+    }
     for (const [when, handler] of Object.entries(el.def.events ?? {})) {
       const [type, ...selector] = when.split(" ");
       el.root.addEventListener(type, (event) => {
@@ -181,7 +194,8 @@
 
   const mount = (name, props = {}, { key } = {}) => {
     const def = elements.get(name) ?? { name, broken: `there is no "${name}" in the list of elements in editor/index.html` };
-    const el = { name, def, props, state: {}, key: key === undefined || key === null ? undefined : String(key), root: null };
+    const el = { name, def, props, state: {}, key: key === undefined || key === null ? undefined : String(key), root: null, acts: [] };
+    el.act = (fn) => el.acts.push(fn) - 1;
     el.redraw = () => redraw(el);
     el.update = (next) => { el.props = next; redraw(el); };
     el.emit = (type, detail) => el.root.dispatchEvent(new CustomEvent(type, { bubbles: true, detail }));

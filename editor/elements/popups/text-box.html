@@ -1,0 +1,20 @@
+<!-- AS TEXT: a condition or a calculation kept as written, with the reason it cannot be shown yet, and a button back
+     to the screen once it reads. -->
+<template>
+  <div class="as-text"><textarea class="code" .value="${state.text}" spellcheck="false" rows="3" aria-label="As written in the file" data-input="${typed}"></textarea><small class="bad">${problem}</small><button type="button" ?disabled="${unread}" data-act="${back}">${props.label}</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api }, el) => {
+      el.state.text ??= draft.text;
+      const tree = api.read(draft.text);
+      return {
+        problem: tree.t === "text" ? tree.reason : "",
+        unread: tree.t === "text",
+        typed: el.act((event, target) => { draft.text = el.state.text = target.value; draft.reason = ""; el.redraw(); api.describe(); }),
+        back: el.act(() => { const next = api.read(draft.text); if (next.t !== "text") { Editor.screens.replace(draft, next); api.redraw(); } }),
+      };
+    },
+  });
+</script>

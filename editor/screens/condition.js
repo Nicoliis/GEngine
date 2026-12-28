@@ -2,9 +2,9 @@
      Editor.screens.condition(draft, api, { ctx, dice })
    Each check starts from its kind, and the kind decides its parts. The draft is changed in place and the level
    redrawn; the sentence at the top of the pop-up follows every change. A condition the screen cannot say is a
-   text box with its reason, and "Edit as text" works both ways. */
+   text box with its reason, and "Edit as text" works both ways. Drawn by editor/elements/popups/ (condition,
+   condition-group, check-row, row-tools, choices, text-box); this file knows what each part does. */
 (() => {
-  const h = (...args) => Editor.h(...args);
   const C = () => Editor.condition;
   const S = () => Editor.screens;
   const seek = (ctx, kind, options) => (ctx?.seek ?? Editor.seek)(kind, options);
@@ -39,9 +39,9 @@
 
   const pickOne = (api, title, sections, current, describe) => api.open({
     title, value: current, describe: describe ?? (() => ""),
-    render: (draft, inner) => h("div", { className: "choices" }, sections.map((section) => h("section", {},
-      section.group ? h("h3", {}, section.group) : null,
-      section.options.map((o) => S().choice(o.label, o.about, () => { inner.set(o.value); inner.done(); }, o.value === draft))))),
+    render: (draft, inner) => Editor.ui.mount("popups/choices", {
+      sections: sections.map((section) => ({ group: section.group, options: section.options.map((o) => ({ label: o.label, about: o.about, on: o.value === draft, pick: () => { inner.set(o.value); inner.done(); } })) })),
+    }),
   });
 
   const kindSections = () => {
@@ -65,150 +65,123 @@
   };
 
   const kindLabel = (kind) => C().KINDS.find((k) => k.kind === kind)?.label ?? kind;
-
-  /* ---------- the parts of a check ---------- */
-
-  const nameButton = (check, api, ctx) => {
-    const arg = ARG_OF[check.kind];
-    const value = check[arg];
-    return h("button", { type: "button", className: "value name", "aria-label": `${value ? `Name: ${value}` : "Choose a name"}. Change it`,
-      onclick: async () => {
-        const found = await seek(ctx, SEEK_OF[check.kind], { current: value ?? "" });
-        if (found) { check[arg] = found.name; api.redraw(); }
-      } }, value || "Choose…");
+  const changeKind = async (g, index, api, ctx) => {
+    const check = g.items[index];
+    const next = await pickKind(api, check.kind);
+    if (next && next !== check.kind) { g.items[index] = await named(rekind(check, next), ctx); api.redraw(); }
   };
 
-  /* A two-option choice: the positive and the negative. */
-  const negation = (check, api) => {
-    const [yes, no] = NEGATION[check.kind];
-    const option = (label, not) => h("button", { type: "button", "aria-pressed": String(Boolean(check.not) === not), className: Boolean(check.not) === not ? "on" : "",
-      onclick: () => { check.not = not; api.redraw(); } }, label);
-    return h("div", { className: "segmented", role: "group", "aria-label": "Is or is not" }, option(yes, false), option(no, true));
-  };
-
-  const countBox = (check, api, update) => h("label", { className: "inline" }, "at least ",
-    h("input", { type: "text", inputMode: "numeric", value: check.count ?? 1, "aria-label": "How many", spellcheck: false,
-      oninput: (event) => { const n = Number(event.target.value); const ok = Number.isInteger(n) && n >= 1; event.target.classList.toggle("invalid", !ok); if (ok) { check.count = n; update(); } } }));
+  /* ---------- the parts of a check, for editor/elements/popups/check-row.html ---------- */
 
   /* One side of a comparison: a number in place, anything else through the value chooser. */
-  const sideControl = (check, key, api, ctx, dice, update) => {
-    const side = check[key];
-    const choose = async () => {
-      const next = await S().chooseValue(api, ctx, { dice, current: side });
+  const side = (check, key, { api, ctx, dice, update, act }) => {
+    const value = check[key];
+    const choose = act(async () => {
+      if (value.t === "calc") {
+        const tree = await api.open(S().calculationLevel(value.tree, ctx, dice));
+        if (tree !== undefined) { value.tree = tree; api.redraw(); }
+        return;
+      }
+      const next = await S().chooseValue(api, ctx, { dice, current: value });
       if (next !== undefined) { check[key] = next.t === "calc" ? { t: "calc", tree: next.tree } : next; api.redraw(); }
+    });
+    if (value.t === "number") {
+      return {
+        number: true, value: value.value, label: key === "left" ? "Left number" : "Right number", choose: act(async () => {
+          const next = await S().chooseValue(api, ctx, { dice, current: value });
+          if (next !== undefined) { check[key] = next.t === "calc" ? { t: "calc", tree: next.tree } : next; api.redraw(); }
+        }),
+        typed: act((event, target) => {
+          const n = Number(target.value);
+          const ok = target.value.trim() !== "" && Number.isFinite(n);
+          target.classList.toggle("invalid", !ok);
+          if (ok) { value.value = n; update(); }
+        }),
+      };
+    }
+    return { choose, words: Editor.words.calculationTree(value.t === "calc" ? value.tree : { t: "group", op: "+", items: [value] }) };
+  };
+
+  const checkParts = (check, tools) => {
+    const { api, ctx, update, act } = tools;
+    if (check.kind === "compare") {
+      return {
+        compare: {
+          left: side(check, "left", tools), right: side(check, "right", tools),
+          op: {
+            label: C().OPERATORS.find((o) => o.op === check.op)?.label ?? check.op,
+            id: act(async () => {
+              const op = await pickOne(api, "Comparison", [{ options: C().OPERATORS.map((o) => ({ value: o.op, label: o.label, about: `${o.op}` })) }], check.op);
+              if (op) { check.op = op; api.redraw(); }
+            }),
+          },
+        },
+      };
+    }
+    if (check.kind === "remembered") {
+      return {
+        remembered: {
+          name: check.name, value: check.value,
+          typedName: act((event, target) => { check.name = target.value.trim(); update(); }),
+          typedValue: act((event, target) => { check.value = target.value.trim(); check.quoted = !/^[\w./-]+$/.test(check.value); update(); }),
+          ops: ["=", "!="].map((op) => ({ label: op === "=" ? "is" : "is not", on: check.op === op, id: act(() => { check.op = op; api.redraw(); }) })),
+        },
+      };
+    }
+    const arg = ARG_OF[check.kind];
+    const value = check[arg];
+    const [yes, no] = NEGATION[check.kind];
+    return {
+      name: {
+        label: value ? `Name: ${value}` : "Choose a name", text: value || "Choose…",
+        id: act(async () => {
+          const found = await seek(ctx, SEEK_OF[check.kind], { current: value ?? "" });
+          if (found) { check[arg] = found.name; api.redraw(); }
+        }),
+      },
+      count: check.kind === "carrying" && {
+        value: check.count ?? 1,
+        typed: act((event, target) => {
+          const n = Number(target.value);
+          const ok = Number.isInteger(n) && n >= 1;
+          target.classList.toggle("invalid", !ok);
+          if (ok) { check.count = n; update(); }
+        }),
+      },
+      negation: [[yes, false], [no, true]].map(([label, not]) => ({ label, on: Boolean(check.not) === not, id: act(() => { check.not = not; api.redraw(); }) })),
     };
-    if (side.t === "number") {
-      return h("span", { className: "number-field" },
-        h("input", { type: "text", inputMode: "decimal", value: side.value, "aria-label": key === "left" ? "Left number" : "Right number", spellcheck: false,
-          oninput: (event) => { const n = Number(event.target.value); const ok = event.target.value.trim() !== "" && Number.isFinite(n); event.target.classList.toggle("invalid", !ok); if (ok) { side.value = n; update(); } } }),
-        h("button", { type: "button", className: "variable", title: "Use a variable instead", "aria-label": "Use a variable instead", onclick: choose }, "𝑥"));
-    }
-    if (side.t === "calc") {
-      return h("button", { type: "button", className: "value", onclick: async () => {
-        const tree = await api.open(S().calculationLevel(side.tree, ctx, dice));
-        if (tree !== undefined) { side.tree = tree; api.redraw(); }
-      } }, Editor.words.calculationTree(side.tree));
-    }
-    return h("button", { type: "button", className: "value", onclick: choose }, Editor.words.calculationTree({ t: "group", op: "+", items: [side] }));
   };
 
-  const operatorButton = (check, api) => h("button", { type: "button", className: "operator",
-    onclick: async () => {
-      const op = await pickOne(api, "Comparison", [{ options: C().OPERATORS.map((o) => ({ value: o.op, label: o.label, about: `${o.op}` })) }], check.op);
-      if (op) { check.op = op; api.redraw(); }
-    } }, C().OPERATORS.find((o) => o.op === check.op)?.label ?? check.op);
-
-  const rememberedParts = (check, api, update) => [
-    h("input", { type: "text", value: check.name, placeholder: "name, such as origin", "aria-label": "Remembered value", spellcheck: false, oninput: (event) => { check.name = event.target.value.trim(); update(); } }),
-    h("div", { className: "segmented", role: "group", "aria-label": "Is or is not" }, ["=", "!="].map((op) => h("button", { type: "button", className: check.op === op ? "on" : "", "aria-pressed": String(check.op === op), onclick: () => { check.op = op; api.redraw(); } }, op === "=" ? "is" : "is not"))),
-    h("input", { type: "text", value: check.value, placeholder: "a document or a text", "aria-label": "Value", spellcheck: false,
-      oninput: (event) => { check.value = event.target.value.trim(); check.quoted = !/^[\w./-]+$/.test(check.value); update(); } }),
-  ];
-
-  const parts = (check, api, ctx, dice, update) => {
-    if (check.kind === "compare") return [sideControl(check, "left", api, ctx, dice, update), operatorButton(check, api), sideControl(check, "right", api, ctx, dice, update)];
-    if (check.kind === "remembered") return rememberedParts(check, api, update);
-    return [nameButton(check, api, ctx), check.kind === "carrying" ? countBox(check, api, update) : null, negation(check, api)];
-  };
-
-  /* ---------- rows, connections and groups ---------- */
-
-  const rowTools = (g, index, api, parent) => {
-    const item = g.items[index];
-    const next = g.items[index + 1];
-    const tool = (label, title, onclick, disabled = false) => h("button", { type: "button", title, "aria-label": title, disabled, onclick: () => { onclick(); api.redraw(); } }, label);
-    return h("div", { className: "tools" },
-      tool("↑", "Move up", () => g.items.splice(index - 1, 2, item, g.items[index - 1]), index === 0),
-      tool("↓", "Move down", () => g.items.splice(index, 2, next, item), !next),
-      next ? tool("⧉", "Group with the next one", () => S().replace(g, C().wrap(g, index))) : null,
-      next?.t === "group" ? tool("↘", "Move into the group below", () => { g.items.splice(index, 1); next.items.unshift(item); }) : null,
-      parent ? tool("↖", "Move out of this group", () => { g.items.splice(index, 1); parent.g.items.splice(parent.index + 1, 0, item); if (!g.items.length) parent.g.items.splice(parent.index, 1); }) : null,
-      tool("✕", "Remove", () => g.items.splice(index, 1)));
-  };
-
-  const checkRow = (g, index, api, ctx, dice, parent) => {
-    const check = g.items[index];
-    const words = h("small", { className: "words" }, Editor.words.node(Editor.words.check(check)));
-    const update = () => { words.replaceChildren(Editor.words.node(Editor.words.check(check))); api.describe(); };
-    const kind = h("button", { type: "button", className: "kind", "aria-label": `Kind: ${kindLabel(check.kind)}. Change it`,
-      onclick: async () => {
-        const next = await pickKind(api, check.kind);
-        if (next && next !== check.kind) { g.items[index] = await named(rekind(check, next), ctx); api.redraw(); }
-      } }, kindLabel(check.kind));
-    return h("div", { className: "check-row" }, h("div", { className: "check-parts" }, kind, parts(check, api, ctx, dice, update)), words, rowTools(g, index, api, parent));
-  };
+  /* ---------- connections and settings ---------- */
 
   /* Between two rows: the connection, with its words. Changing one restructures the group (Editor.condition.connect). */
-  const connection = (g, index, api) => {
+  const connectionOf = (g, index, api, el) => {
     const about = C().CONNECTIONS.find((c) => c.join === g.join);
-    const short = (about?.about ?? "").split(":")[0];
-    return h("button", { type: "button", className: "join", "aria-label": `Connection: ${g.join}, ${short}. Change it`,
-      onclick: async () => {
+    return {
+      join: g.join, short: (about?.about ?? "").split(":")[0],
+      id: el.act(async () => {
         const join = await pickOne(api, "Connection", [{ options: C().CONNECTIONS.map((c) => ({ value: c.join, label: c.label, about: c.about })) }], g.join);
         if (join && join !== g.join) { S().replace(g, C().connect(g, index, join)); api.redraw(); }
-      } }, h("strong", {}, g.join), " ", h("small", {}, short));
+      }),
+    };
   };
 
-  const settingButton = (g, api) => {
+  /* How the checks of a group combine, and the level that changes it. */
+  const settingOf = (g) => {
     const name = C().settingOf(g);
-    const label = SETTINGS.find((s) => s.name === name)?.label ?? `${g.not ? "Not: " : ""}${C().CONNECTIONS.find((c) => c.join === g.join)?.about ?? g.join}`;
-    return h("button", { type: "button", className: "setting", "aria-label": `${label}. Change it`,
-      onclick: async () => {
+    return {
+      label: SETTINGS.find((s) => s.name === name)?.label ?? `${g.not ? "Not: " : ""}${C().CONNECTIONS.find((c) => c.join === g.join)?.about ?? g.join}`,
+      pick: async (api) => {
         const next = await pickOne(api, "How they combine", [{ options: SETTINGS.map((s) => ({ value: s.name, label: s.label, about: s.about })) }], name);
         if (next) { S().replace(g, C().setting(g, next)); api.redraw(); }
-      } }, label);
-  };
-
-  const adders = (g, api, ctx) => h("div", { className: "adders" },
-    h("button", { type: "button", className: "add-part", onclick: async () => {
-      const kind = await pickKind(api, null);
-      if (kind) { g.items.push(await named(fresh(kind), ctx)); api.redraw(); }
-    } }, "+ Add a condition"),
-    h("button", { type: "button", className: "add-part", onclick: async () => {
-      const kind = await pickKind(api, null);
-      if (kind) { g.items.push(C().group(g.join === "and" ? "or" : "and", [await named(fresh(kind), ctx)])); api.redraw(); }
-    } }, "+ Add a group"));
-
-  /* A group: its rows with connections between them; nested groups are framed, with their setting and "Ungroup". */
-  const groupBlock = (g, api, ctx, dice, parent) => {
-    const rows = g.items.flatMap((item, i) => [
-      i ? connection(g, i - 1, api) : null,
-      item.t === "group"
-        ? h("div", { className: "group-row" }, groupBlock(item, api, ctx, dice, { g, index: i }), rowTools(g, i, api, parent))
-        : item.t === "check" ? checkRow(g, i, api, ctx, dice, parent) : h("p", { className: "words" }, item.text ?? ""),
-    ]);
-    const head = parent ? h("div", { className: "group-head" }, settingButton(g, api),
-      h("button", { type: "button", onclick: () => { S().replace(parent.g, C().unwrap(parent.g, parent.index)); api.redraw(); } }, "Ungroup")) : null;
-    return h("div", { className: parent ? "cond-group framed" : "cond-group" }, head, rows, adders(g, api, ctx));
+      },
+    };
   };
 
   const condition = (draft, api, { ctx, dice = false } = {}) => {
     if (draft.t === "text") return S().textBox(draft, Object.assign(Object.create(api), { read: (text) => C().read(text) }), "Show as checks");
-    return h("div", { className: "condition-screen" },
-      draft.items.length > 1 ? h("div", { className: "group-head" }, settingButton(draft, api)) : null,
-      groupBlock(draft, api, ctx, dice, null),
-      h("button", { type: "button", className: "as-text-switch", onclick: () => { S().replace(draft, { t: "text", text: C().write(draft) ?? "", reason: "" }); api.redraw(); } }, "Edit as text"));
+    return Editor.ui.mount("popups/condition", { draft, api, ctx, dice });
   };
 
-  Editor.screens = Object.assign(Editor.screens ?? {}, { condition });
+  Editor.screens = Object.assign(Editor.screens ?? {}, { condition, pickKind, named, freshCheck: fresh, kindLabel, changeKind, checkParts, connectionOf, settingOf });
 })();

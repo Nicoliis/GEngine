@@ -1,0 +1,13 @@
+<!-- LOCKED ENTRY: a step that result lines cannot say, edited exactly as it is written. -->
+<template>
+  <div class="locked-entry"><small class="words">${words}</small>${node(state.raw)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ line, redraw }, el) => {
+      el.state.raw ??= Editor.Controls.raw(line.entry, (value) => { line.entry = value; line.edited = true; redraw(); });
+      return { words: Editor.lines.short(line) };
+    },
+  });
+</script>

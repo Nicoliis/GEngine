@@ -1,0 +1,34 @@
+<!-- CHECK: one check of a condition: its kind (which decides its parts), its parts, the check in plain words under
+     it, and its tools. A comparison has two sides and an operator; a remembered value has a name, "is" or "is not" and
+     a value; any other check has a name, a count when carried, and its positive or negative. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .check-parts { display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; min-width: 0; }
+  .check-parts input { max-width: 100%; }
+</style>
+
+<template>
+  <div class="check-row"><div class="check-parts"><button type="button" class="kind" aria-label="Kind: ${kind.label}. Change it" data-act="${kind.id}">${kind.label}</button>${c.compare ? html`${[c.compare.left, null, c.compare.right].map((side) => (side === null
+      ? html`<button type="button" class="operator" data-act="${c.compare.op.id}">${c.compare.op.label}</button>`
+      : side.number ? html`<span class="number-field"><input type="text" inputmode="decimal" .value="${side.value}" aria-label="${side.label}" spellcheck="false" data-input="${side.typed}"><button type="button" class="variable" title="Use a variable instead" aria-label="Use a variable instead" data-act="${side.choose}">𝑥</button></span>`
+      : html`<button type="button" class="value" data-act="${side.choose}">${side.words}</button>`))}`
+    : c.remembered ? html`<input type="text" .value="${c.remembered.name}" placeholder="name, such as origin" aria-label="Remembered value" spellcheck="false" data-input="${c.remembered.typedName}"><div class="segmented" role="group" aria-label="Is or is not">${c.remembered.ops.map((op) => html`<button type="button" class="${op.on ? "on" : ""}" aria-pressed="${String(op.on)}" data-act="${op.id}">${op.label}</button>`)}</div><input type="text" .value="${c.remembered.value}" placeholder="a document or a text" aria-label="Value" spellcheck="false" data-input="${c.remembered.typedValue}">`
+    : html`<button type="button" class="value name" aria-label="${c.name.label}. Change it" data-act="${c.name.id}">${c.name.text}</button>${c.count && html`<label class="inline">at least <input type="text" inputmode="numeric" .value="${c.count.value}" aria-label="How many" spellcheck="false" data-input="${c.count.typed}"></label>`}<div class="segmented" role="group" aria-label="Is or is not">${c.negation.map((option) => html`<button type="button" aria-pressed="${String(option.on)}" class="${option.on ? "on" : ""}" data-act="${option.id}">${option.label}</button>`)}</div>`}</div><small class="words">${part("fields/sentence", { text: words })}</small>${part("popups/row-tools", { g: props.g, index: props.index, api: props.api, parent: props.parent })}</div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      const { g, index, api, ctx, dice } = props;
+      const S = Editor.screens;
+      const check = g.items[index];
+      /* Typing changes the check in place: its words and the sentence of the pop-up follow, the focus stays. */
+      const update = () => { el.redraw(); api.describe(); };
+      return {
+        words: Editor.words.check(check),
+        kind: { label: S.kindLabel(check.kind), id: el.act(() => S.changeKind(g, index, api, ctx)) },
+        c: S.checkParts(check, { api, ctx, dice, update, act: el.act }),
+      };
+    },
+  });
+</script>

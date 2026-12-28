@@ -133,6 +133,14 @@
   <script src="controls.js"></script>
   <script src="elements.js"></script>
   <script src="element-list.js"></script>
+  <!-- The visual elements (editor/elements/<name>.html, listed in element-list.js) start loading now; nothing is drawn before they are
+       there (Editor.ready). They are fetched while the scripts below run. -->
+  <script>
+    if (location.protocol === "file:") {
+      Editor.ready = new Promise(() => {});
+      addEventListener("DOMContentLoaded", () => { document.body.textContent = "This page needs a local server: close it and run start.bat."; });
+    } else Editor.ready = Editor.ui.load(Editor.ELEMENTS);
+  </script>
   <script src="views.js"></script>
   <script src="history.js"></script>
   <script src="drafts.js"></script>
@@ -178,13 +186,6 @@
   <script src="workshop/celebrate.js"></script>
   <script src="workshop/board.js"></script>
   <script src="workshop/workshop.js"></script>
-  <!-- The visual elements (editor/elements/<name>.html, listed in element-list.js) load before anything is drawn. -->
-  <script>
-    if (location.protocol === "file:") {
-      Editor.ready = new Promise(() => {});
-      addEventListener("DOMContentLoaded", () => { document.body.textContent = "This page needs a local server: close it and run start.bat."; });
-    } else Editor.ready = Editor.ui.load(Editor.ELEMENTS);
-  </script>
   <script src="app.js"></script>
 </body>
 </html>

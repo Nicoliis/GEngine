@@ -1,0 +1,34 @@
+<!-- CALCULATION GROUP: the values of a calculation with their operators between them; a number is typed in place, any
+     other value opens the value chooser. Brackets are groups of their own, framed. -->
+<template>
+  <div class="calc-group${props.nested ? " framed" : ""}">${rows.map((row) => html`${row.op && html`<button type="button" class="join" aria-label="Operator: ${row.op.label}. Change it" data-act="${row.op.id}">${row.op.label}</button>`}<div class="calc-row">${row.group
+    ? part("popups/calc-group", row.group)
+    : row.number ? html`<span class="number-field"><input type="text" inputmode="decimal" .value="${row.number.value}" aria-label="Number" spellcheck="false" data-input="${row.number.typed}"><button type="button" class="variable" aria-label="Use a variable instead" title="Use a variable instead" data-act="${row.change}">𝑥</button></span>`
+    : html`<button type="button" class="value" data-act="${row.change}">${row.words}</button>`}<div class="tools">${row.bracket !== undefined && html`<button type="button" title="Bracket with the next one" aria-label="Bracket with the next one" data-act="${row.bracket}">( )</button>`}${row.unbracket !== undefined && html`<button type="button" title="Remove the brackets" data-act="${row.unbracket}">Unbracket</button>`}<button type="button" title="Remove" aria-label="Remove this value" data-act="${row.remove}">✕</button></div></div>`)}<button type="button" class="add-part" data-act="${add}">+ Add a value</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ g, api, ctx, dice }, el) => {
+      const S = Editor.screens;
+      const rows = g.items.map((item, i) => ({
+        op: i > 0 && { label: S.OP_LABELS[g.op], id: el.act(() => S.pickOperator(g, i - 1, api)) },
+        group: item.t === "group" && { g: item, api, ctx, dice, nested: true },
+        number: item.t === "number" && {
+          value: item.value,
+          typed: el.act((event, target) => {
+            const n = Number(target.value);
+            if (target.value.trim() !== "" && Number.isFinite(n)) { item.value = n; api.describe(); }
+            target.classList.toggle("invalid", !Number.isFinite(n) || target.value.trim() === "");
+          }),
+        },
+        words: Editor.words.calculationTree({ t: "group", op: "+", items: [item] }),
+        change: el.act(() => S.changeValue(item, g, i, api, ctx, dice)),
+        bracket: i < g.items.length - 1 ? el.act(() => { g.items.splice(i, 2, { t: "group", op: g.op, items: g.items.slice(i, i + 2) }); api.redraw(); }) : undefined,
+        unbracket: item.t === "group" ? el.act(() => { S.replace(g, S.resequence(g, -1, g.op, i)); api.redraw(); }) : undefined,
+        remove: el.act(() => { g.items.splice(i, 1); api.redraw(); }),
+      }));
+      return { rows, add: el.act(() => { g.items.push({ t: "number", value: 0 }); api.redraw(); }) };
+    },
+  });
+</script>

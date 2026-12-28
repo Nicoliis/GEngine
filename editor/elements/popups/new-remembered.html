@@ -1,0 +1,15 @@
+<!-- NEW REMEMBERED VALUE: its name, what is kept, and where it is first kept (a place's "each time the player
+     enters", or an action). -->
+<template>
+  <div class="choices"><label class="row"><span>Name</span><input type="text" .value="${props.draft.name}" spellcheck="false" placeholder="such as greeting" aria-label="Name" data-input="${name}"></label><label class="row"><span>What is kept</span><input type="text" .value="${props.draft.value}" spellcheck="false" placeholder="a text, a number or a /command" aria-label="What is kept" data-input="${value}"></label><section><h3>Where it is first kept</h3>${keepers.map((where) => html`<button type="button" class="choice${where.on ? " on" : ""}" data-act="${where.id}"><strong>${where.label}</strong></button>`)}</section></div>
+</template>
+
+<script>
+  element({
+    data: ({ draft, api, keepers }, el) => ({
+      name: el.act((event, target) => { draft.name = target.value.trim(); api.describe(); }),
+      value: el.act((event, target) => { draft.value = target.value; }),
+      keepers: keepers.map((where) => ({ ...where, on: draft.where?.id === where.id, id: el.act(() => { draft.where = where; api.redraw(); }) })),
+    }),
+  });
+</script>

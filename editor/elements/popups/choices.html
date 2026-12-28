@@ -1,0 +1,15 @@
+<!-- CHOICES: a level that finishes with one tap: buttons in sections, each with its words and what it means; the one
+     chosen now is marked. A section may have a heading. -->
+<template>
+  <div class="choices">${sections.map((section) => (section.bare
+    ? section.options.map((option) => html`<button type="button" class="choice${option.on ? " on" : ""}" data-act="${option.id}"><strong>${option.label}</strong>${option.about && html`<small>${option.about}</small>`}</button>`)
+    : html`<section>${section.group && html`<h3>${section.group}</h3>`}${section.options.map((option) => html`<button type="button" class="choice${option.on ? " on" : ""}" data-act="${option.id}"><strong>${option.label}</strong>${option.about && html`<small>${option.about}</small>`}</button>`)}</section>`))}</div>
+</template>
+
+<script>
+  element({
+    data: ({ sections }, el) => ({
+      sections: sections.filter(Boolean).map((section) => ({ ...section, options: section.options.map((option) => ({ ...option, id: el.act(option.pick) })) })),
+    }),
+  });
+</script>

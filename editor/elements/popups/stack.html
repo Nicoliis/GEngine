@@ -1,0 +1,37 @@
+<!-- POP-UP STACK: the pop-up every condition, calculation and list of steps is built in (spec 003 FR-024). The trail
+     shows every open level (an earlier one goes back to it), the sentence says what the level means now, and Done or
+     Cancel close the level. Escape is Cancel. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .popup { padding: 0; display: none; flex-direction: column; overflow: hidden; }
+  .popup[open] { display: flex; }
+  .popup-head { padding: .7rem 1rem .4rem; border-bottom: 2px solid var(--soft); }
+  .trail { display: flex; flex-wrap: wrap; gap: .2rem; align-items: center; }
+  .trail .crumb { background: none; color: var(--accent); text-decoration: underline; }
+  .trail .sep { color: var(--faint); }
+  .popup-sentence { margin: .5rem 1rem 0; font-weight: 600; }
+  .popup-body { flex: 1; overflow: auto; padding: .7rem 1rem; }
+  .popup-footer { display: flex; justify-content: flex-end; gap: .5rem; padding: .6rem 1rem; border-top: 2px solid var(--soft); }
+  @media (max-width: 1023.98px) {
+    .popup { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border-radius: 0; }
+  }
+  @media (min-width: 1024px) {
+    .popup { width: min(56rem, 92vw); height: min(44rem, 90vh); }
+  }
+</style>
+
+<template>
+  <dialog id="popup" class="popup" aria-labelledby="popup-trail">${p.level && html`<div class="popup-head"><div class="trail" id="popup-trail">${p.titles.map((title, i) => html`${i > 0 && html`<span class="sep" aria-hidden="true"> › </span>`}${i === p.titles.length - 1 ? html`<strong>${title}</strong>` : html`<button type="button" class="crumb" title="Back to ${title}, without the levels above" data-back="${i}">${title}</button>`}`)}</div></div>${p.level.described && html`<p class="popup-sentence" aria-live="polite">${part("fields/sentence", { text: p.level.sentence })}</p>`}<div class="popup-body">${node(p.level.body)}</div><div class="popup-footer"><small class="popup-problem bad" role="alert">${p.level.problem}</small><button type="button" class="popup-cancel">Cancel</button><button type="button" class="popup-done main">Done</button></div>`}</dialog>
+</template>
+
+<script>
+  element({
+    data: (props) => ({ p: props }),
+    events: {
+      cancel: (event, target, el) => { event.preventDefault(); el.props.cancel(); },
+      "click .crumb": (event, target, el) => el.props.back(Number(target.dataset.back)),
+      "click .popup-cancel": (event, target, el) => el.props.cancel(),
+      "click .popup-done": (event, target, el) => el.props.done(),
+    },
+  });
+</script>

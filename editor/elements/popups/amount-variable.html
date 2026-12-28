@@ -1,0 +1,21 @@
+<!-- AMOUNT WITH A VARIABLE: an amount typed in place, with 𝑥 to use a variable or a calculation instead. -->
+<template>
+  <span class="amount-with-variable">${node(state.typed)}<button type="button" class="variable" title="Use a variable instead" aria-label="${props.label}: use a variable instead" data-act="${choose}">𝑥</button></span>
+</template>
+
+<script>
+  element({
+    data: ({ line, part, changed, label, api, ctx }, el) => {
+      el.state.typed ??= Editor.lines.amountPart(line, part, changed, label);
+      return {
+        choose: el.act(async () => {
+          const next = await Editor.screens.chooseValue(api, ctx, { dice: true, current: { t: "number", value: Number(line[part]) || 0 } });
+          if (next === undefined) return;
+          const K = Editor.calculation;
+          line[part] = next.t === "number" ? next.value : K.write(next.t === "calc" ? next.tree : { t: "group", op: "+", items: [next] }) ?? "";
+          changed(true);
+        }),
+      };
+    },
+  });
+</script>

@@ -1,0 +1,26 @@
+<!-- BRANCH: a line that only happens if a condition holds: the condition, then its "Then" and "Otherwise" lists, each
+     opened one level up. -->
+<template>
+  <div class="branch-parts"><div class="pair"><b>Only if</b>${node(condition)}</div>${lists.map((list) => html`<button type="button" class="value steps-list" aria-label="${list.label}: ${list.words}. Change it" data-act="${list.open}"><small>${list.label}: </small>${list.words}</button>`)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ line, redraw, api, ctx }, el) => {
+      el.state.condition ??= Editor.fields.condition(line.condition || undefined, (next) => { line.condition = next ?? ""; redraw(); }, ctx, { dice: true, title: "Only if" });
+      const S = Editor.screens;
+      return {
+        condition: el.state.condition,
+        lists: [["Then", "then"], ["Otherwise", "else"]].map(([label, key]) => ({
+          label, words: S.listWords(line[key]),
+          open: el.act(async () => {
+            const next = await api.open(S.stepsLevel(label, line[key] ?? [], ctx));
+            if (next === undefined) return;
+            try { line[key] = S.asLines(next); } catch { return; }
+            redraw();
+          }),
+        })),
+      };
+    },
+  });
+</script>
