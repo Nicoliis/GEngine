@@ -3,10 +3,11 @@
      Optional   what it may also have; offered under "Add more" until added
      Your own   keys the engine does not read, kept as written
      Kept from before   keys of the type it was before, until removed
-   The lists of steps (actions, on-enter, on-use...) live in the Actions view. */
+   The lists of steps (actions, on-enter, on-use...) live in the Actions view.
+   This file works out the groups and their controls; editor/elements/views/header.html draws them. */
 (() => {
   const { pick, norm } = Engine;
-  const { h, keyOf, put, number, show, button, input, area, select, raw, names } = Editor.Controls;
+  const { keyOf, put, number, show, button, input, area, raw, names } = Editor.Controls;
   const shown = new WeakMap(); /* optional keys the author asked for, per document */
   const asText = new WeakMap(); /* bag draws the author chose to edit as text, per document */
   const PLACE_KEYS = new Set(["adjacent", "exits", "entrance", "start"]);
@@ -24,7 +25,7 @@
   };
 
   /* A /drawfrom( ) or /all( ) as words, with what is in the bag. */
-  const bagPanel = (text, ctx) => {
+  const bagOf = (text, ctx) => {
     const { name, args } = Engine.parseCommand(text);
     const [bagName = "", ...rest] = args;
     const tags = rest.filter((arg) => /^tag\s*=/i.test(arg)).map((arg) => arg.split("=")[1].trim());
@@ -37,13 +38,12 @@
       const own = pick(doc.meta, "name");
       return typeof own === "string" && own && !own.includes("{{") ? own : Editor.pretty?.(doc.id) ?? doc.id;
     };
-    return h("div", { className: "bag" },
-      h("p", {}, "🎲 ", h("b", {}, how), " ", h("code", {}, bagName), tags.length > 0 && ` with the tag ${tags.join(", ")}`),
-      bag ? h("div", { className: "chips" }, members.map((entry) => h("span", { className: "chip" }, label(entry))))
-        : h("p", { className: "bad" }, `There is no folder or file called "${bagName}".`));
+    return { how, bagName, tags: tags.length ? ` with the tag ${tags.join(", ")}` : "", exists: Boolean(bag), members: members.map(label) };
   };
 
-  const render = (doc, ctx) => {
+  /* What the view shows, in groups; editor/elements/views/header.html draws it. Each control is a node from
+     Editor.Controls, named by its field's label (for screen readers too). */
+  const sheet = (doc, ctx) => {
     const meta = doc.meta;
     const { isGame, fileName } = ctx;
     const type = isGame ? "game" : String(pick(meta, "type") ?? "").toLowerCase();
@@ -53,52 +53,49 @@
     const fields = Editor.schema.fields(type).filter((field) => !elsewhere(field.key) && (!isGame || norm(field.key) !== "name"));
     const present = (field) => pick(meta, field.key) !== undefined;
 
+    /* One field's control: { node } a control, { choice } a row of buttons, or { bag } a bag in words. */
     const control = (field) => {
       const key = keyOf(meta, field.key);
       const value = meta[key];
       const set = (next) => put(meta, key, next);
       const simple = value === undefined || value === null || typeof value !== "object";
       const engine = fallback(field, meta);
-      if (field.role === "condition" && simple) return Editor.Controls.condition(value, set, [key], ctx, field.label);
+      const label = field.label;
+      if (field.role === "condition" && simple) return { node: Editor.Controls.condition(value, set, [key], ctx, label) };
       /* Few possible answers: a row of buttons, the engine's own choice marked when the key is absent. */
       if (field.role === "choice") {
         const current = show(value);
-        const group = h("div", { className: "segmented", role: "group", "aria-label": field.label });
-        for (const option of field.options.filter(Boolean)) {
-          const isEngine = !current && option === engine;
-          group.append(h("button", {
-            type: "button", "aria-pressed": String(current === option || isEngine),
-            onclick: () => { if (!(isEngine && !current)) set(option); ctx.redraw(); },
-          }, option, isEngine && h("small", {}, " (engine)")));
-        }
-        return group;
+        return {
+          choice: {
+            label,
+            options: field.options.filter(Boolean).map((option) => {
+              const isEngine = !current && option === engine;
+              return { option, pressed: current === option || isEngine, isEngine, pick: () => { if (!(isEngine && !current)) set(option); ctx.redraw(); } };
+            }),
+          },
+        };
       }
       if (field.role === "names" && simple) {
         if (Engine.isCommand(String(value ?? "")) && !asText.get(doc).has(key))
-          return h("div", {}, bagPanel(String(value), ctx), button("Edit as text", () => { asText.get(doc).add(key); ctx.redraw(); }));
+          return { bag: bagOf(String(value), ctx), asText: button("Edit as text", () => { asText.get(doc).add(key); ctx.redraw(); }) };
         const many = MANY.has(norm(field.key));
-        return h("div", { className: "pair" }, names(value, set, Array.isArray(value)),
-          PLACE_KEYS.has(norm(field.key)) && Editor.Controls.chooser("place", value, ({ name }) => {
-            set(many ? [...Engine.toList(value), name] : name);
-            ctx.redraw();
-          }, ctx));
+        return {
+          node: Editor.Controls.pair(names(value, set, Array.isArray(value), label),
+            PLACE_KEYS.has(norm(field.key)) && Editor.Controls.chooser("place", value, ({ name }) => {
+              set(many ? [...Engine.toList(value), name] : name);
+              ctx.redraw();
+            }, ctx)),
+        };
       }
-      if (field.role === "names" && Array.isArray(value)) return names(value, set, true);
-      if (field.role === "number" && simple) return input(value, (text) => set(number(text)), { placeholder: engine ? `engine uses: ${engine}` : "" });
-      if (field.role === "raw" || !simple) return raw(value, set);
-      if (String(value ?? "").includes("\n")) return area(value, set);
-      return input(value, set, { placeholder: engine ? `engine uses: ${engine}` : "" });
+      if (field.role === "names" && Array.isArray(value)) return { node: names(value, set, true, label) };
+      if (field.role === "number" && simple) return { node: input(value, (text) => set(number(text)), { placeholder: engine ? `engine uses: ${engine}` : "", "aria-label": label }) };
+      if (field.role === "raw" || !simple) return { node: raw(value, set, label) };
+      if (String(value ?? "").includes("\n")) return { node: area(value, set, { "aria-label": label }) };
+      return { node: input(value, set, { placeholder: engine ? `engine uses: ${engine}` : "", "aria-label": label }) };
     };
 
     const remove = (key) => button("✕", () => { delete meta[keyOf(meta, key)]; extra.delete(key); ctx.changed(); ctx.redraw(); }, "Remove");
-    /* Every field is named by its label, for screen readers too. */
-    const named = (node, label) => {
-      const first = node.querySelector?.("input, select, textarea") ?? node;
-      if (first.matches?.("input, select, textarea")) first.setAttribute("aria-label", label);
-      return node;
-    };
-    const row = (field, removable) => h("div", { className: "row", "data-trail": JSON.stringify([keyOf(meta, field.key)]) },
-      h("span", {}, field.label), h("div", { className: "pair field" }, named(control(field), field.label), removable && remove(field.key)), field.hint && h("small", {}, field.hint));
+    const row = (field, removable) => ({ trail: JSON.stringify([keyOf(meta, field.key)]), label: field.label, hint: field.hint, control: control(field), remove: removable && remove(field.key) });
 
     const fixed = fields.filter((field) => field.group === "fixed");
     const optional = fields.filter((field) => field.group === "optional" && (present(field) || extra.has(field.key)));
@@ -107,40 +104,37 @@
     const leftover = Object.keys(meta).filter((key) => !known.has(norm(key)) && !elsewhere(key));
     const kept = leftover.filter(knownAnywhere);
     const own = leftover.filter((key) => !knownAnywhere(key));
-    const freeRow = (key) => h("div", { className: "row", "data-trail": JSON.stringify([key]) },
-      h("span", {}, key), h("div", { className: "pair field" }, named(raw(meta[key], (value) => put(meta, key, value)), key), remove(key)));
-
-    const newName = h("input", { placeholder: "name of your own field", spellcheck: false, "aria-label": "Name of your own field" });
+    const freeRow = (key) => ({ trail: JSON.stringify([key]), label: key, control: { node: raw(meta[key], (value) => put(meta, key, value), key) }, remove: remove(key) });
     const nameKey = keyOf(meta, "name");
-    const section = (group, title, rows, note) => rows.length > 0 && h("section", { "data-group": group }, h("h3", {}, title), note && h("p", { className: "note" }, note), rows);
 
-    return h("div", { className: "page" },
-      !isGame && h("input", { className: "title", value: show(meta[nameKey]), placeholder: Editor.pretty?.(fileName) ?? fileName, title: "Name shown to players", "aria-label": "Name shown to players", "data-trail": JSON.stringify([nameKey]), oninput: (event) => put(meta, nameKey, event.target.value) }),
-      !isGame && h("div", { className: "kinds", role: "group", "aria-label": "What it is" }, Editor.KINDS.filter((kind) => kind.type !== "list").map((kind) =>
-        h("button", { type: "button", className: kind.type === type ? "on" : "", "aria-pressed": String(kind.type === type), title: kind.about, onclick: () => { put(meta, "type", kind.type); ctx.redraw(); } }, `${kind.icon} ${kind.label}`))),
-      area(doc.body, (text) => { doc.body = text; ctx.changed(); }, { className: "prose", rows: Math.max(6, doc.body.length / 70 + 3), placeholder: isGame ? "What the title screen says…" : "Write here…", "aria-label": "Prose", "data-trail": '["body"]' }),
-      h("small", {}, "{{name}} inserts a value · *italic* · **bold** · [[document]] makes a link"),
-      section("fixed", "What it is made of", fixed.map((field) => row(field, false))),
-      section("optional", "Also", optional.map((field) => row(field, true))),
-      section("own", "Your own fields", own.map(freeRow)),
-      section("kept", "Kept from before", kept.map(freeRow), "These belong to another kind of document. The game ignores them here; remove them when you are sure."),
-      h("section", { className: "more" }, h("h3", {}, "Add more"),
-        h("div", { className: "pills" }, absent.map((field) => button(`+ ${field.label}`, () => { extra.add(field.key); ctx.redraw(); }))),
-        h("div", { className: "pair" }, newName, button("+ Add", () => {
-          const name = newName.value.trim();
-          if (!name || pick(meta, name) !== undefined) return;
-          meta[name] = "value";
-          ctx.changed();
-          ctx.redraw();
-        }))),
-      !isGame && !type && !Object.keys(meta).length && h("p", {}, button("📋 Edit as a list of lines", () => { doc.asList = true; ctx.redraw(); })));
+    return {
+      isGame, type,
+      title: isGame ? null : { value: show(meta[nameKey]), placeholder: Editor.pretty?.(fileName) ?? fileName, trail: JSON.stringify([nameKey]), set: (text) => put(meta, nameKey, text) },
+      kinds: isGame ? [] : Editor.KINDS.filter((kind) => kind.type !== "list").map((kind) => ({ ...kind, on: kind.type === type, choose: () => { put(meta, "type", kind.type); ctx.redraw(); } })),
+      prose: area(doc.body, (text) => { doc.body = text; ctx.changed(); }, { className: "prose", rows: Math.max(6, doc.body.length / 70 + 3), placeholder: isGame ? "What the title screen says…" : "Write here…", "aria-label": "Prose", "data-trail": '["body"]' }),
+      sections: [
+        { group: "fixed", title: "What it is made of", rows: fixed.map((field) => row(field, false)) },
+        { group: "optional", title: "Also", rows: optional.map((field) => row(field, true)) },
+        { group: "own", title: "Your own fields", rows: own.map(freeRow) },
+        { group: "kept", title: "Kept from before", rows: kept.map(freeRow), note: "These belong to another kind of document. The game ignores them here; remove them when you are sure." },
+      ].filter((section) => section.rows.length > 0),
+      absent: absent.map((field) => button(`+ ${field.label}`, () => { extra.add(field.key); ctx.redraw(); })),
+      addOwn: (name) => {
+        if (!name || pick(meta, name) !== undefined) return;
+        meta[name] = "value";
+        ctx.changed();
+        ctx.redraw();
+      },
+      asList: !isGame && !type && !Object.keys(meta).length ? button("📋 Edit as a list of lines", () => { doc.asList = true; ctx.redraw(); }) : null,
+    };
   };
+  Editor.headerSheet = sheet;
 
   Editor.views.register({
     id: "header",
     label: "Header",
     order: 2,
     applies: (doc, ctx) => !doc.error && ctx.type !== "list",
-    render,
+    render: (doc, ctx) => Editor.ui.mount("views/header", { doc, ctx }),
   });
 })();

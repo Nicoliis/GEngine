@@ -86,7 +86,6 @@ input.title { font-size: 1.8rem; font-weight: 700; background: none; padding-inl
 .effect { display: flex; gap: .5rem; align-items: start; width: 100%; padding: .5rem .6rem; border-radius: 14px; background: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
 .effect > b { min-width: 8.5rem; }
 .effect > textarea, .effect > .verbs { flex: 1; }
-.verbs { display: grid; gap: .4rem; min-width: 0; }
 .verb { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: .5rem; align-items: start; }
 .branch { display: grid; }
 .branch > .pair > b { min-width: 0; }
@@ -118,8 +117,6 @@ dialog::backdrop { background: #1a102866; }
 iframe { width: 100%; height: 100%; border: 0; border-radius: 14px; }
 
 /* Views of the document: one tab each */
-.text-view { height: 100%; display: flex; flex-direction: column; }
-.text-view .whole { flex: 1; min-height: 60vh; }
 .page > section.first { margin-top: 0; }
 .flash { animation: flash 1.6s ease-out; border-radius: 12px; }
 @keyframes flash { from { box-shadow: 0 0 0 4px var(--accent); } to { box-shadow: 0 0 0 4px transparent; } }
@@ -148,24 +145,6 @@ input.invalid { border-color: var(--warn); }
 section[data-group=kept] .row > span { text-decoration: line-through; }
 
 /* The map: places as buttons over a drawing of the links */
-.map .crumbs { flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
-.map .crumbs button { font-size: .85rem; }
-.map .crumbs .crumb + .crumb::before { content: "› "; color: var(--faint); }
-.map .crumbs .crumb.here { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); font-weight: 700; }
-.map .canvas { position: relative; aspect-ratio: 800 / 480; border-radius: 18px; background: var(--soft); color: var(--faint); }
-.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.map .link { stroke: currentColor; }
-.map .link.faint { opacity: .5; }
-.map .link-label { font-size: 12px; fill: var(--faint); }
-.map .node { position: absolute; translate: -50% -50%; max-width: 11rem; display: grid; justify-items: center; padding: .35em .8em; font-size: .85rem; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); line-height: 1.25; }
-.map .node small { color: var(--warn); font-size: .7rem; }
-.map .node.centre { background: var(--accent); color: var(--panel); font-weight: 700; font-size: 1rem; }
-.map .node.bag, .map .node.dynamic { border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent); }
-.map .node.bag.open { border-style: solid; }
-.map .node.member { font-size: .78rem; opacity: .9; }
-.map .node.warned { outline: 2px solid var(--warn); }
-.map .links { padding-left: 1.2rem; }
-.map .links li { margin-bottom: .35rem; }
 
 /* Seekers: find a flag, stat, item, lore entry, place or unlock, and see every use before choosing */
 .warn { color: var(--warn); }
@@ -254,17 +233,6 @@ label.check, .check { min-height: 44px; }
 .action-summary { flex: 1; text-align: left; border-radius: 14px; }
 
 /* The card: the summary first, each part a button */
-.card-view { display: grid; gap: .8rem; align-content: start; }
-.card-title { display: flex; gap: .6rem; align-items: center; justify-content: flex-start; font-size: 1.6rem; font-weight: 700; background: none; padding-inline: .2rem; text-align: left; }
-.card-title:disabled { opacity: 1; cursor: default; }
-.prose-part { text-align: left; font-size: 1.05rem; line-height: 1.6; padding: .7rem .9rem; border-radius: 16px; white-space: pre-line; }
-.card-parts { display: flex; flex-wrap: wrap; gap: .45rem; }
-.card-parts .part { border-radius: 14px; padding: .5rem .9rem; background: color-mix(in srgb, var(--accent) 13%, var(--panel)); font-weight: 600; text-align: left; }
-.card-add .add-part { font-size: .85rem; background: none; border: 2px dashed var(--soft); }
-.also { margin-top: .2rem; display: grid; gap: .1rem; justify-items: start; }
-.also h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); margin: 0; }
-.card-tabs { margin-top: .6rem; flex-wrap: wrap; gap: .35rem; }
-.card-tabs button { font-size: .85rem; }
 
 /* Few answers: a row of buttons */
 .segmented { display: flex; flex-wrap: wrap; gap: .3rem; }
@@ -322,4 +290,3 @@ label.check, .check { min-height: 44px; }
 .as-text { display: grid; gap: .4rem; }
 .as-text-switch { justify-self: start; }
 .effect.step { align-items: center; }
-.step-open { flex: 1; text-align: left; background: var(--panel); font-weight: 600; overflow-wrap: anywhere; }

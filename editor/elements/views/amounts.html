@@ -1,0 +1,27 @@
+<!-- AMOUNTS: names with an amount each, such as { nerve: -1 }, one row each. For stats each row can be chosen with the
+     stat seeker, which also asks to add or to set. -->
+<template>
+  <div class="amounts">${state.rows.map((pair, i) => html`<div class="pair">${part("controls/input", { value: Editor.Controls.show(pair[0]), set: (text) => { pair[0] = text.trim(); write(el); }, attrs: { placeholder: "name", list: "stat-names", "aria-label": "Name" } })}${part("controls/input", { value: Editor.Controls.show(pair[1]), set: (text) => { pair[1] = Editor.Controls.number(text); write(el); }, attrs: { placeholder: "-1, 2, -1d4", "aria-label": "Amount" } })}${props.stat && html`<button type="button" title="Choose the stat and the amount" data-seek="${i}">Choose…</button>`}<button type="button" title="Remove" data-remove="${i}">✕</button></div>`)}${props.stat ? html`<button type="button" title="+ Choose a stat…" data-seek="${state.rows.length}">+ Choose a stat…</button>` : html`<button type="button" title="+ value" class="add-value">+ value</button>`}</div>
+</template>
+
+<script>
+  const write = (el) => el.props.set(Object.fromEntries(el.state.rows.filter(([name]) => name)));
+  element({
+    data: ({ value }, el) => {
+      el.state.rows ??= Object.entries(value);
+      return { write, el };
+    },
+    events: {
+      "click [data-seek]": async (event, target, el) => {
+        const { rows } = el.state;
+        const i = Number(target.dataset.seek);
+        const { stat, ctx } = el.props;
+        const [name, amount] = rows[i] ?? ["", stat.mode === "set" ? 0 : 1];
+        const result = await ctx.seek("stat", { current: name, mode: stat.mode, amount });
+        if (result) stat.apply(result, i < rows.length ? name : undefined);
+      },
+      "click [data-remove]": (event, target, el) => { el.state.rows.splice(Number(target.dataset.remove), 1); write(el); el.redraw(); },
+      "click .add-value": (event, target, el) => { el.state.rows.push(["", 1]); el.redraw(); },
+    },
+  });
+</script>

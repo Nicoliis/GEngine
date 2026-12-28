@@ -1,0 +1,52 @@
+<!-- MAP VIEW: the places this document links to, centred on it. A tap on a place makes it the centre, so the author
+     can walk the game as a player would; the trail of places walked steps back. A bag is one node that opens to show
+     where it may lead. The places are buttons over a drawing of the links, which are also listed in words. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .map .crumbs { flex-wrap: wrap; gap: .3rem; margin-bottom: .6rem; }
+  .map .crumbs button { font-size: .85rem; }
+  .map .crumbs .crumb + .crumb::before { content: "› "; color: var(--faint); }
+  .map .crumbs .crumb.here { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); font-weight: 700; }
+  .map .canvas { position: relative; aspect-ratio: 800 / 480; border-radius: 18px; background: var(--soft); color: var(--faint); }
+  .map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .map .link { stroke: currentColor; }
+  .map .link.faint { opacity: .5; }
+  .map .link-label { font-size: 12px; fill: var(--faint); }
+  .map .node { position: absolute; translate: -50% -50%; max-width: 11rem; display: grid; justify-items: center; padding: .35em .8em; font-size: .85rem; background: var(--panel); color: var(--ink); box-shadow: var(--shadow); line-height: 1.25; }
+  .map .node small { color: var(--warn); font-size: .7rem; }
+  .map .node.centre { background: var(--accent); color: var(--panel); font-weight: 700; font-size: 1rem; }
+  .map .node.bag, .map .node.dynamic { border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent); }
+  .map .node.bag.open { border-style: solid; }
+  .map .node.member { font-size: .78rem; opacity: .9; }
+  .map .node.warned { outline: 2px solid var(--warn); }
+  .map .links { padding-left: 1.2rem; }
+  .map .links li { margin-bottom: .35rem; }
+</style>
+
+<template>
+  <div class="map"><div class="bar crumbs" role="navigation" aria-label="Places walked">${m.crumbs.map((crumb, i) => html`<button type="button" class="crumb${crumb.here ? " here" : ""}" aria-current="${crumb.here ? "location" : "false"}" data-crumb="${i}">${crumb.display}</button>`)}<span class="grow"></span>${m.open && html`<button type="button" title="${m.open.label}" class="open-centre">${m.open.label}</button>`}</div><div class="canvas"><svg viewBox="0 0 ${m.view.W} ${m.view.H}" aria-hidden="true"><defs><marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>${m.lines.map((line) => html`<line x1="${line.x1}" y1="${line.y1}" x2="${line.x2}" y2="${line.y2}" class="${line.cls}"${attrs({ "stroke-dasharray": line.dash, "stroke-width": line.width, "marker-end": line.arrow })}/>${line.label && html`<text x="${line.label.x}" y="${line.label.y}" class="link-label" text-anchor="middle">${line.label.text}</text>`}`)}</svg>${m.nodes.map((n) => html`<button type="button" data-id="${n.id}" data-kind="${n.kind}" class="${n.cls}" style="${n.style}" aria-label="${n.label}" title="${n.title}">${n.text}${n.warn && html`<small>${n.warn}</small>`}</button>`)}</div>${m.more && html`<p class="note">${m.more}</p>`}<h3>Links</h3>${m.rows.length ? html`<ul class="links">${m.rows.map((row) => html`<li><b>${row.words}</b> ${row.other}${row.label && html`<span class="note"> — ${row.label}</span>`}${row.dynamic && html`<span class="note"> (decided during play)</span>`}${row.conditions.map((condition) => html`<div class="words">${condition.words}: ${part("fields/sentence", { text: condition.text })}</div>`)}</li>`)}</ul>` : html`<p class="note">Nothing links here yet.</p>`}</div>
+</template>
+
+<script>
+  element({
+    data: ({ doc, ctx }, el) => {
+      el.state.map = Editor.map.layout(doc, ctx);
+      return { m: el.state.map };
+    },
+    events: {
+      "click .node": (event, target, el) => {
+        if (!Editor.map.tap(el.state.map.walk, target.dataset.id, target.dataset.kind)) return;
+        el.redraw();
+        if (target.dataset.kind !== "bag") el.root.querySelector(".node.centre")?.focus();
+      },
+      "click [data-crumb]": (event, target, el) => {
+        const walk = el.state.map.walk;
+        const i = Number(target.dataset.crumb);
+        walk.centre = walk.trail[i];
+        walk.trail = walk.trail.slice(0, i + 1);
+        el.redraw();
+      },
+      "click .open-centre": (event, target, el) => el.props.ctx.open(el.state.map.open.path, "map"),
+    },
+  });
+</script>

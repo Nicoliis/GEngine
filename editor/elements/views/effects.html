@@ -1,0 +1,66 @@
+<!-- STEPS: a list of steps, each as its sentence; a tap opens its detail in a pop-up (spec 003). A branch keeps its
+     shape: its condition, then its "then" and "else" steps, each a list of its own. ↑ ↓ ✕ move or remove a step, and
+     the menu at the end adds one. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .step-open { flex: 1; text-align: left; background: var(--panel); font-weight: 600; overflow-wrap: anywhere; }
+</style>
+
+<template>
+  <div class="effects">${items.map((item) => (item.branch
+    ? html`<div class="effect branch" data-trail="${item.trail}"><div class="pair"><b>${props.kit.word("if")}</b>${part("controls/condition", item.condition)}<div class="tools">${item.i > 0 && html`<button type="button" title="Move up" data-move="-1" data-index="${item.i}">↑</button>`}${item.i < last && html`<button type="button" title="Move down" data-move="1" data-index="${item.i}">↓</button>`}<button type="button" title="Remove" data-remove="${item.i}">✕</button></div></div><div class="then"><small>then</small>${part("views/effects", item.then)}</div><div class="else"><small>else</small>${part("views/effects", item.else)}</div>${item.others.map((other) => html`<div class="pair"><b>${other.key}</b>${node(other.control)}</div>`)}</div>`
+    : html`<div class="effect step" data-trail="${item.trail}"><button type="button" class="summary step-open" aria-label="${item.sentence}. Change it" data-open="${item.i}">${item.sentence}</button><div class="tools">${item.i > 0 && html`<button type="button" title="Move up" data-move="-1" data-index="${item.i}">↑</button>`}${item.i < last && html`<button type="button" title="Move down" data-move="1" data-index="${item.i}">↓</button>`}<button type="button" title="Remove" data-remove="${item.i}">✕</button></div></div>`))}<select class="add" aria-label="Add a step"><option value="">+ Then what happens?</option>${[...props.kit.VERBS, "if"].map((verb) => html`<option value="${verb}">${props.kit.word(verb)}</option>`)}</select></div>
+</template>
+
+<script>
+  const { keyOf } = Editor.Controls;
+  const commit = (el) => {
+    const { holder, name, kit } = el.props;
+    const { list, single } = el.state;
+    if (!list.length) delete holder[name];
+    else holder[name] = single && list.length === 1 ? list[0] : list;
+    kit.ctx.changed();
+  };
+  const redraw = (el) => { commit(el); el.props.kit.ctx.redraw(); };
+  element({
+    data: ({ holder, name, trail, kit }, el) => {
+      const current = holder[name];
+      const single = current !== undefined && !Array.isArray(current);
+      const list = current === undefined || current === "" ? [] : single ? [current] : current;
+      Object.assign(el.state, { list, single });
+      const at = (i) => (single ? trail : [...trail, i]);
+      const last = list.length - 1;
+      const items = list.map((effect, i) => {
+        if (effect && typeof effect === "object" && Engine.pick(effect, "if") !== undefined) {
+          const ifKey = keyOf(effect, "if"), thenKey = keyOf(effect, "then"), elseKey = keyOf(effect, "else");
+          return {
+            branch: true, i, trail: kit.trailOf(at(i)),
+            condition: { value: effect[ifKey], set: (text) => { effect[ifKey] = text ?? ""; kit.ctx.changed(); }, trail: [...at(i), ifKey], ctx: kit.ctx, title: "Only if" },
+            then: kit.effects(effect, thenKey, [...at(i), thenKey]),
+            else: kit.effects(effect, elseKey, [...at(i), elseKey]),
+            others: Object.keys(effect).filter((key) => !["if", "then", "else"].includes(Engine.norm(key))).map((key) => ({ key, control: kit.control(Engine.norm(key), effect, key) })),
+          };
+        }
+        return { i, trail: kit.trailOf(at(i)), sentence: kit.sentence(effect) };
+      });
+      return { items, last };
+    },
+    events: {
+      "click [data-move]": (event, target, el) => {
+        const { list } = el.state;
+        const i = Number(target.dataset.index), j = i + Number(target.dataset.move);
+        [list[i], list[j]] = [list[j], list[i]];
+        redraw(el);
+      },
+      "click [data-remove]": (event, target, el) => { el.state.list.splice(Number(target.dataset.remove), 1); redraw(el); },
+      "click [data-open]": (event, target, el) => el.props.kit.openStep(el.state.list, Number(target.dataset.open), () => redraw(el)),
+      "change select.add": (event, target, el) => {
+        const verb = target.value;
+        const { list } = el.state;
+        list.push(verb === "if" ? { if: "true", then: [] } : { [verb]: structuredClone(el.props.kit.START[verb]) });
+        redraw(el);
+        if (verb !== "if") el.props.kit.openStep(list, list.length - 1, () => redraw(el), true);
+      },
+    },
+  });
+</script>

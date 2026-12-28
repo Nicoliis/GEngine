@@ -1,0 +1,45 @@
+<!-- LIST VIEW: a file that is only lines to draw from at random, edited one line at a time. Enter starts a new line
+     under the one being typed. -->
+<template>
+  <div class="page"><p class="lead">📋 A list. The game can draw one of these lines at random with <code>/drawfrom(${props.ctx.fileName})</code>.</p><div class="entries">${state.items.map((item, i) => html`<div class="pair entry"><input .value="${item}" aria-label="Line ${i + 1}" data-index="${i}"><button type="button" title="Remove" data-remove="${i}">✕</button></div>`)}<button type="button" title="+ Add a line" class="add-entry">+ Add a line</button></div><p><button type="button" title="Write it as a page instead" class="as-page">Write it as a page instead</button></p></div>
+</template>
+
+<script>
+  const write = (el) => {
+    const { doc, ctx } = el.props;
+    const { notes, bullets, items } = el.state;
+    doc.body = [...notes, ...items.filter((item) => item.trim()).map((item) => (bullets ? `- ${item.trim()}` : item.trim()))].join("\n");
+    ctx.changed();
+  };
+  const focusLine = (el, i) => el.root.querySelectorAll(".entries input")[i]?.focus();
+  element({
+    data: ({ doc }, el) => {
+      if (!el.state.items) {
+        const lines = doc.body.split("\n").map((line) => line.trim()).filter(Boolean);
+        const notes = [];
+        while (/^#+\s/.test(lines[0] ?? "")) notes.push(lines.shift());
+        Object.assign(el.state, { notes, bullets: !lines.length || lines.some((line) => /^[-*]\s+/.test(line)), items: lines.map((line) => line.replace(/^[-*]\s+/, "")) });
+      }
+      return {};
+    },
+    events: {
+      "input .entries input": (event, target, el) => { el.state.items[target.dataset.index] = target.value; write(el); },
+      "keydown .entries input": (event, target, el) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const i = Number(target.dataset.index);
+        el.state.items.splice(i + 1, 0, "");
+        el.redraw();
+        focusLine(el, i + 1);
+      },
+      "click [data-remove]": (event, target, el) => { el.state.items.splice(Number(target.dataset.remove), 1); write(el); el.redraw(); },
+      "click .add-entry": (event, target, el) => { el.state.items.push(""); el.redraw(); focusLine(el, el.state.items.length - 1); },
+      "click .as-page": (event, target, el) => { el.props.doc.asList = false; el.props.ctx.redraw(); },
+    },
+  });
+  Editor.views.register({
+    id: "list", label: "List", order: 1,
+    applies: (doc, ctx) => !ctx.isGame && Editor.asList(doc),
+    render: (doc, ctx) => { doc.asList = true; return Editor.ui.mount("views/list", { doc, ctx }); },
+  });
+</script>

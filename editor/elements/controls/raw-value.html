@@ -1,14 +1,19 @@
 <!-- RAW VALUE: a header value written as in the file, for anything without a control of its own. Text that does not
      read yet is kept as typed and says why it is not applied. -->
 <template>
-  <div><textarea class="code" spellcheck="false" aria-label="Value, written as in the file" .value="${props.text}" rows="${rows}"></textarea><small class="bad">${state.problem ?? ""}</small></div>
+  <div><textarea class="code" spellcheck="false" aria-label="${props.label ?? "Value, written as in the file"}" .value="${state.text}" rows="${rows}"></textarea><small class="bad">${state.problem ?? ""}</small></div>
 </template>
 
 <script>
   element({
-    data: (props) => ({ rows: Math.min(12, String(props.text ?? "").split("\n").length + 1) }),
+    /* What is typed stays as typed, also while it does not read yet. */
+    data: (props, el) => {
+      el.state.text ??= props.text;
+      return { rows: Math.min(12, String(props.text ?? "").split("\n").length + 1) };
+    },
     events: {
       "input textarea": (event, target, el) => {
+        el.state.text = target.value;
         try { el.props.set(Editor.readValue(target.value)); el.state.problem = ""; }
         catch (error) { el.state.problem = `Not applied yet. ${error.message.replace(/^Line \d+: /, "")}`; }
         el.redraw();

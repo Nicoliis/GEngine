@@ -12,7 +12,6 @@
     "controls.js", "flow.js", "popups.js",
     "flows/list.js", "flows/scene.js", "flows/stat.js",
     "screens/calculation.js", "screens/condition.js", "screens/steps.js",
-    "views/actions.js", "views/card.js", "views/header.js", "views/list.js", "views/map.js", "views/text.js",
     "workshop/board.js", "workshop/card.js", "workshop/celebrate.js", "workshop/picker.js", "workshop/workshop.js",
   ]);
 

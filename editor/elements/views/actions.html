@@ -1,0 +1,11 @@
+<!-- ACTIONS VIEW: what the player can do here, and every list of steps the document has (each time the player
+     enters, when used, when chosen...), with "Add more" for the lists it may also have. -->
+<template>
+  <div class="page">${a.actions && html`<section class="first"><h3>${a.actions.title}</h3>${a.actions.raw ? node(a.actions.raw) : part("views/action-list", a.actions.list)}</section>`}${a.lists.map((list) => html`<section data-trail="${list.trail}"><h3>${list.title}</h3>${part("views/effects", list.effects)}</section>`)}${a.absent.length > 0 && html`<section class="more"><h3>Add more</h3><div class="pills">${a.absent.map((button) => node(button))}</div></section>`}</div>
+</template>
+
+<script>
+  element({
+    data: ({ doc, ctx }) => ({ a: Editor.actionsView.page(doc, ctx) }),
+  });
+</script>

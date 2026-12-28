@@ -1,0 +1,42 @@
+<!-- ACTION: one thing the player can do, as a card that opens: its button text, when it is allowed, the message when
+     it is not, once only or free of a turn, its place in the list, and what it does. -->
+<template>
+  <details class="card" ?open="${opened}" data-trail="${trail}"><summary><span>${title}</span></summary>${part("controls/row", { label: "Button text", control: labelBox })}<div class="row"><span>Only if</span>${part("controls/condition", condition)}</div>${blocked ? part("controls/row", { label: "Shown when not allowed", control: blocked }) : html`<button type="button" class="add-part">+ Message when not allowed</button>`}<div class="pair"><label class="check"><input type="checkbox" .checked="${once}" data-flag="once">Only once</label><label class="check"><input type="checkbox" .checked="${free}" data-flag="free">Does not use a turn</label><span class="grow"></span>${props.i > 0 && html`<button type="button" title="Move up" data-move="-1">↑</button>`}${props.i < props.list.length - 1 && html`<button type="button" title="Move down" data-move="1">↓</button>`}<button type="button" title="Delete action" class="delete-action">Delete action</button></div><small>What it does</small>${part("views/effects", props.kit.effects(props.action, Editor.Controls.keyOf(props.action, "do"), [props.key, props.i, Editor.Controls.keyOf(props.action, "do")]))}</details>
+</template>
+
+<script>
+  const { keyOf, put, input } = Editor.Controls;
+  const redraw = (el) => { const { meta, key, list, kit } = el.props; put(meta, key, list.length ? list : undefined); kit.ctx.redraw(); };
+  element({
+    data: ({ action, i, key, kit }, el) => {
+      const label = String(Engine.pick(action, "label") ?? "") || "Unnamed action";
+      /* No empty rows: the message for when it is not allowed appears once it is wanted. */
+      const wantsBlocked = Engine.pick(action, "blocked") !== undefined || kit.opened.has(`${i}:blocked`);
+      return {
+        trail: kit.trailOf([key, i]),
+        opened: kit.opened.has(action),
+        title: label,
+        labelBox: input(action[keyOf(action, "label")], (text) => {
+          el.root.querySelector("summary > span").textContent = text || "Unnamed action";
+          put(action, "label", text);
+        }),
+        condition: { value: action[keyOf(action, "if")], set: (text) => put(action, "if", text), trail: [key, i, keyOf(action, "if")], ctx: kit.ctx, title: "Only if" },
+        blocked: wantsBlocked && input(action[keyOf(action, "blocked")], (text) => put(action, "blocked", text), { placeholder: "empty: the action is hidden" }),
+        once: Boolean(Engine.pick(action, "once")),
+        free: Boolean(Engine.pick(action, "free")),
+      };
+    },
+    events: {
+      toggle: (event, target, el) => { if (event.target !== el.root) return; if (el.root.open) el.props.kit.opened.add(el.props.action); else el.props.kit.opened.delete(el.props.action); },
+      "click .add-part": (event, target, el) => { el.props.kit.opened.add(`${el.props.i}:blocked`); el.props.kit.ctx.redraw(); },
+      "change [data-flag]": (event, target, el) => put(el.props.action, target.dataset.flag, target.checked),
+      "click [data-move]": (event, target, el) => {
+        const { list, i } = el.props;
+        const j = i + Number(target.dataset.move);
+        [list[i], list[j]] = [list[j], list[i]];
+        redraw(el);
+      },
+      "click .delete-action": (event, target, el) => { el.props.list.splice(el.props.i, 1); redraw(el); },
+    },
+  });
+</script>

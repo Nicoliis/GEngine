@@ -1,0 +1,28 @@
+<!-- HEADER VIEW: the document's name, what it is, its prose, and its attributes in groups: what this kind of
+     document is made of (always shown, with the engine's value when absent), what it may also have (offered under
+     "Add more" until added), your own fields (kept as written) and fields kept from the kind it was before. Every
+     field is named by its label, for screen readers too. -->
+<template>
+  <div class="page">${h.title && html`<input class="title" .value="${h.title.value}" placeholder="${h.title.placeholder}" title="Name shown to players" aria-label="Name shown to players" data-trail="${h.title.trail}">`}${!h.isGame && html`<div class="kinds" role="group" aria-label="What it is">${h.kinds.map((kind, i) => html`<button type="button" class="${kind.on ? "on" : ""}" aria-pressed="${String(kind.on)}" title="${kind.about}" data-kind="${i}">${kind.icon} ${kind.label}</button>`)}</div>`}${node(h.prose)}<small>{{name}} inserts a value · *italic* · **bold** · [[document]] makes a link</small>${h.sections.map((section) => html`<section data-group="${section.group}"><h3>${section.title}</h3>${section.note && html`<p class="note">${section.note}</p>`}${section.rows.map((row) => html`<div class="row" data-trail="${row.trail}"><span>${row.label}</span><div class="pair field">${row.control.node ? node(row.control.node)
+    : row.control.choice ? html`<div class="segmented" role="group" aria-label="${row.control.choice.label}">${row.control.choice.options.map((option) => html`<button type="button" aria-pressed="${String(option.pressed)}" data-pick="${option.id}">${option.option}${option.isEngine && html`<small> (engine)</small>`}</button>`)}</div>`
+    : html`<div><div class="bag"><p>🎲 <b>${row.control.bag.how}</b> <code>${row.control.bag.bagName}</code>${row.control.bag.tags}</p>${row.control.bag.exists ? html`<div class="chips">${row.control.bag.members.map((member) => html`<span class="chip">${member}</span>`)}</div>` : html`<p class="bad">There is no folder or file called "${row.control.bag.bagName}".</p>`}</div>${node(row.control.asText)}</div>`}${row.remove && node(row.remove)}</div>${row.hint && html`<small>${row.hint}</small>`}</div>`)}</section>`)}<section class="more"><h3>Add more</h3><div class="pills">${h.absent.map((button) => node(button))}</div><div class="pair"><input placeholder="name of your own field" spellcheck="false" aria-label="Name of your own field" class="own-name">${node(addOwn)}</div></section>${h.asList && html`<p>${node(h.asList)}</p>`}</div>
+</template>
+
+<script>
+  element({
+    data: ({ doc, ctx }, el) => {
+      el.state.sheet = Editor.headerSheet(doc, ctx);
+      /* Each choice button finds its answer by number. */
+      el.state.picks = [];
+      for (const section of el.state.sheet.sections) for (const row of section.rows)
+        for (const option of row.control.choice?.options ?? []) option.id = el.state.picks.push(option.pick) - 1;
+      el.state.addOwn ??= Editor.Controls.button("+ Add", () => el.state.sheet.addOwn(el.root.querySelector(".own-name").value.trim()));
+      return { h: el.state.sheet, addOwn: el.state.addOwn };
+    },
+    events: {
+      "input input.title": (event, target, el) => el.state.sheet.title.set(target.value),
+      "click [data-kind]": (event, target, el) => el.state.sheet.kinds[target.dataset.kind].choose(),
+      "click [data-pick]": (event, target, el) => el.state.picks[target.dataset.pick](),
+    },
+  });
+</script>

@@ -2,6 +2,9 @@
 
 **Files**:
 - `editor/views/text.js`, `header.js`, `actions.js`, `map.js`, `list.js`
+  - *Since spec 005*: each view is drawn by an element in `editor/elements/views/`, and `render` returns
+    `Editor.ui.mount("views/<id>", { doc, ctx })`. Text, List and Summary register from their element files;
+    `header.js`, `actions.js` and `map.js` keep what the views know, without markup. This contract is unchanged.
 - the registry in `editor/views.js`
 - the tab bar in `editor/app.js`
 

@@ -1,0 +1,34 @@
+<!-- TEXT VIEW: the whole file as it is written, for anything the other views do not cover. While the header cannot
+     be read, the text is kept exactly as typed and the reason is shown above it. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .text-view { height: 100%; display: flex; flex-direction: column; }
+  .text-view .whole { flex: 1; min-height: 60vh; }
+</style>
+
+<template>
+  <div class="text-view"><p class="bad" role="status">${state.error === undefined ? props.doc.error : state.error}</p><textarea class="code whole" spellcheck="false" aria-label="The whole file" .value="${state.text}" data-trail="[]"></textarea></div>
+</template>
+
+<script>
+  element({
+    /* What is typed stays as typed: the box is filled from the document once. */
+    data: ({ doc }, el) => { el.state.text ??= Editor.writeDocument(doc).replace(/\r\n/g, "\n"); return {}; },
+    events: {
+      "input textarea": (event, target, el) => {
+        const { doc, ctx } = el.props;
+        const next = Editor.readDocument(target.value);
+        el.state.text = target.value;
+        el.state.error = next.error;
+        el.redraw();
+        /* What was typed becomes the document; its header is kept as typed until a value changes elsewhere. */
+        ctx.replace({ ...next, original: structuredClone(next.meta), crlf: doc.crlf });
+      },
+    },
+  });
+  Editor.views.register({
+    id: "text", label: "Text", order: 0,
+    applies: () => true,
+    render: (doc, ctx) => Editor.ui.mount("views/text", { doc, ctx }),
+  });
+</script>

@@ -1,0 +1,24 @@
+<!-- ACTION LIST: the actions of a place, a scene or the game, one card each, and "+ Add an action". An entry that is
+     not an action is kept as written. -->
+<template>
+  <div>${list.map((action, i) => (typeof action !== "object" || action === null
+    ? part("controls/raw-value", { text: Editor.writeValue(action), set: (value) => { list[i] = value ?? ""; props.kit.ctx.changed(); } })
+    : part("views/action", { action, i, list, key: props.key, meta: props.meta, kit: props.kit })))}<button type="button" title="+ Add an action" class="add-action">+ Add an action</button></div>
+</template>
+
+<script>
+  element({
+    data: ({ meta, key }) => ({ list: meta[key] ?? [] }),
+    events: {
+      "click .add-action": (event, target, el) => {
+        const { meta, key, kit } = el.props;
+        const list = meta[key] ?? [];
+        const action = { label: "New action", do: [] };
+        kit.opened.add(action);
+        list.push(action);
+        Editor.Controls.put(meta, key, list);
+        kit.ctx.redraw();
+      },
+    },
+  });
+</script>

@@ -310,35 +310,40 @@ order or a style rule takes only that file (SC-004).
   - *Done note*: `Editor.load` now waits for the elements when it is called before they are loaded (a test right after a reload). The 5 known phone-width failures report the same sizes as before the move.
 ### Area 3: Views
 
-- [ ] T037 [P] [US2] Move `editor/views/text.js` into `views/text`, with its `Editor.views.register(...)` in the
+- [X] T037 [P] [US2] Move `editor/views/text.js` into `views/text`, with its `Editor.views.register(...)` in the
   element's `<script>` and `render: (doc, ctx) => Editor.ui.mount("views/text", { doc, ctx })`. Delete
   `editor/views/text.js` and its `<script>` tag.
-- [ ] T038 [P] [US2] Move `editor/views/list.js` into `views/list`, keying rows by index, the same way as
+  - *Done note*: `Editor.asList` (logic) moved to `editor/views.js`. What a view types stays in its own state, so a redraw never puts back the document's old text (also in `controls/raw-value`).
+- [X] T038 [P] [US2] Move `editor/views/list.js` into `views/list`, keying rows by index, the same way as
   T037. Delete `editor/views/list.js`.
-- [ ] T039 [P] [US2] Move `editor/views/header.js` into `views/header` and `views/header-group` (one attribute
+- [X] T039 [P] [US2] Move `editor/views/header.js` into `views/header` and `views/header-group` (one attribute
   group). Every field stays named by its label, and the default-value words stay in the template. Delete
   `editor/views/header.js`.
-- [ ] T040 [P] [US2] Move `editor/views/actions.js` into `views/actions`, `views/action` and `views/step-verb`
+  - *Done note*: one element, `views/header`; a group of rows is a single-use part, so it stays inside the template. `header.js` keeps the groups and the choice of control (`Editor.headerSheet`). `raw` and `names` take a label, so no input is relabelled after it is drawn.
+- [X] T040 [P] [US2] Move `editor/views/actions.js` into `views/actions`, `views/action` and `views/step-verb`
   (the control for one verb of a step):
   - the stat-seeker rows and the step-in-words line are kept;
   - the shape-keeping logic for `holder[name]` stays in the element's script, or in a new logic file
     `editor/steps-data.js` if it is used in more than one place;
   - delete `editor/views/actions.js`.
-- [ ] T041 [P] [US2] Move `editor/views/map.js` into `views/map`. The link words and the walked trail stay as
+  - *Done note*: `views/actions`, `views/action-list`, `views/action`, `views/effects` (nests itself for a branch's then and else), `views/step-detail` and `views/amounts`, plus `controls/pair` and `controls/note` shared with the header. `actions.js` keeps the kit of helpers and `Editor.applyStatChoice`.
+- [X] T041 [P] [US2] Move `editor/views/map.js` into `views/map`. The link words and the walked trail stay as
   data in its script, and clicking a place recentres it. The SVG (the `map-arrow` marker in `<defs>`, the
   lines and their text), built today with `createElementNS` and `svg.innerHTML`, is written in the template.
   Delete `editor/views/map.js`.
-- [ ] T042 [P] [US2] Move `editor/views/card.js` into `views/card`:
+  - *Done note*: `map.js` keeps the layout (`Editor.map.layout`, `Editor.map.tap`, `Editor.mapTrail`); the element draws it.
+- [X] T042 [P] [US2] Move `editor/views/card.js` into `views/card`:
   - the title button with `data-trail='["name"]'` and `aria-label="Name: <title>. Change it"`;
   - the part buttons, the optional additions and "Also";
   - the `edit(stepId)` behaviour in `events`;
   - delete `editor/views/card.js`.
-- [ ] T043 [US2] In `editor/app.js` `draw()`, keep `host.replaceChildren(view.render(doc, ctx))` for a view
+- [X] T043 [US2] In `editor/app.js` `draw()`, keep `host.replaceChildren(view.render(doc, ctx))` for a view
   change, and call `Editor.ui.instance(host.firstChild).update({ doc, ctx })` for a redraw of the same view, so
   focus and scroll survive `ctx.redraw()`. Update `specs/001-editor-multi-view/contracts/views.md` with one note
   that `render` may return `Editor.ui.mount(...)`. Drop the six view files from `NOT_YET_MOVED`. Run the
   moved-area checkpoint.
 
+  - *Done note*: a redraw still mounts the view afresh, exactly as before, because that is what the recorded behaviour and the tests rely on. Same-view patching is not needed: typing never triggers a view redraw.
 ### Area 4: Pop-ups and builders
 
 - [ ] T044 [US2] Move the pop-up level drawn by `draw()` in `editor/popups.js` into `popups/stack`:

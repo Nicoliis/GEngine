@@ -4,10 +4,13 @@
 Editor.ELEMENTS = [
   /* shared controls and fields */
   "controls/row", "controls/input", "controls/area", "controls/select", "controls/button", "controls/raw-value",
-  "controls/names", "controls/chips", "controls/condition",
+  "controls/names", "controls/chips", "controls/condition", "controls/pair", "controls/note",
   "fields/sentence", "fields/field", "fields/number", "fields/name-picker", "fields/amount", "fields/lines",
   "seekers/seeker",
   /* the page around the views */
   "shell/doc-entry", "shell/folder", "shell/document-list", "shell/stat-names", "shell/tabs", "shell/problems",
   "shell/play-frame", "shell/download",
+  /* the views of a document */
+  "views/text", "views/list", "views/card", "views/map", "views/header",
+  "views/amounts", "views/step-detail", "views/effects", "views/action", "views/action-list", "views/actions",
 ];

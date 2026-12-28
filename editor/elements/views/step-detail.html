@@ -1,0 +1,30 @@
+<!-- STEP DETAIL: every verb of one step, with its control, inside the step's pop-up. A step that is only words is
+     "Say" with its text. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .verbs { display: grid; gap: .4rem; min-width: 0; }
+</style>
+
+<template>
+  <div class="verbs">${verbs.map((verb) => html`<div class="verb"><b>${verb.word}</b>${node(verb.control)}</div>`)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ list, api, kit }) => {
+      const effect = list[0];
+      if (typeof effect !== "object" || effect === null)
+        return { verbs: [{ word: kit.word("say"), control: Editor.Controls.area(effect, (text) => { list[0] = text; api.describe(); }, { "aria-label": "What to say" }) }] };
+      const stat = (key) => ({
+        mode: Engine.norm(key) === "set" ? "set" : "add",
+        apply: (result, replacing) => { Editor.applyStatChoice(list, 0, result, replacing); api.redraw(); },
+      });
+      return {
+        verbs: list.flatMap((step) => Object.keys(step).map((key) => ({
+          word: kit.word(key),
+          control: kit.control(Engine.norm(key), step, key, () => api.describe(), step === effect && ["stats", "set"].includes(Engine.norm(key)) ? stat(key) : null),
+        }))),
+      };
+    },
+  });
+</script>

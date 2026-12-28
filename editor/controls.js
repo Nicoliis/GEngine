@@ -39,11 +39,11 @@
   const select = (value, options, set) => mount("select", { value, options, set });
 
   /* Metadata as text, for anything without a control of its own. */
-  const raw = (value, set) => mount("raw-value", { text: Editor.writeValue(value), set });
+  const raw = (value, set, label) => mount("raw-value", { text: Editor.writeValue(value), set, label });
 
   /* One or more document names: typed, or picked from the list. */
-  const names = (value, set, asList) => mount("names", {
-    value: show(value),
+  const names = (value, set, asList, label) => mount("names", {
+    value: show(value), label,
     typed: (text) => {
       const parts = Engine.toList(text);
       set(!parts.length ? "" : asList && !Engine.isCommand(text.trim()) ? parts : text);
@@ -56,11 +56,15 @@
   /* A condition: one line in plain words, built in its pop-up (spec 003), and what it mentions. */
   const condition = (value, set, trail, ctx, title = "Only if") => mount("condition", { value, set, trail, ctx, title });
 
+  /* Controls side by side, and a remark in place of a control. */
+  const pair = (...nodes) => mount("pair", { nodes });
+  const note = (text) => mount("note", { text });
+
   /* A seeker button next to a field: what it returns replaces the field (or joins a list). */
   const chooser = (kind, current, apply, ctx) => button("Choose…", async () => {
     const result = await ctx.seek(kind, { current: Array.isArray(current) ? "" : String(current ?? "") });
     if (result) apply(result);
   }, `Choose from every ${kind} in the game`);
 
-  Editor.Controls = { h, keyOf, put, number, show, row, button, input, area, select, raw, names, condition, chooser, chips };
+  Editor.Controls = { h, keyOf, put, number, show, row, button, input, area, select, raw, names, condition, chooser, chips, pair, note };
 })();

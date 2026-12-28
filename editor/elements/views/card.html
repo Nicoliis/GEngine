@@ -1,0 +1,70 @@
+<!-- CARD (Summary): the summary of a document, first thing shown when it is opened (spec FR-012). Each part is a
+     button that opens just the step that edits it; optional steps not used yet are offered as small additions;
+     whatever no step covers is listed under "Also" and opens the detailed view at its spot. The detailed tabs stay
+     one tap away. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .card-view { display: grid; gap: .8rem; align-content: start; }
+  .card-title { display: flex; gap: .6rem; align-items: center; justify-content: flex-start; font-size: 1.6rem; font-weight: 700; background: none; padding-inline: .2rem; text-align: left; }
+  .card-title:disabled { opacity: 1; cursor: default; }
+  .prose-part { text-align: left; font-size: 1.05rem; line-height: 1.6; padding: .7rem .9rem; border-radius: 16px; white-space: pre-line; }
+  .card-parts { display: flex; flex-wrap: wrap; gap: .45rem; }
+  .card-parts .part { border-radius: 14px; padding: .5rem .9rem; background: color-mix(in srgb, var(--accent) 13%, var(--panel)); font-weight: 600; text-align: left; }
+  .card-add .add-part { font-size: .85rem; background: none; border: 2px dashed var(--soft); }
+  .also { margin-top: .2rem; display: grid; gap: .1rem; justify-items: start; }
+  .also h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--faint); margin: 0; }
+  .card-tabs { margin-top: .6rem; flex-wrap: wrap; gap: .35rem; }
+  .card-tabs button { font-size: .85rem; }
+</style>
+
+<template>
+  <div class="card-view page"><button type="button" class="card-title" data-trail='["name"]' ?disabled="${!titleStep}" aria-label="Name: ${title}. Change it"><span class="icon">${icon}</span><span>${title}</span></button>${hasProse && html`<button type="button" class="part prose-part" data-trail='["body"]' data-step="prose">${prose}</button>`}<div class="card-parts">${sentence.map((part) => html`<button type="button" class="part chip" data-trail="${JSON.stringify(part.trail)}" data-step="${part.step}">${part.text}</button>`)}</div>${additions.length > 0 && html`<div class="card-add pills">${additions.map((step) => html`<button type="button" class="add-part" data-step="${step.id}">+ ${step.label ?? step.ask.replace(/\?$/, "")}</button>`)}</div>`}${also.length > 0 && html`<section class="also"><h3>Also</h3>${also.map((line, i) => html`<button type="button" class="link" data-trail="${JSON.stringify(line.trail)}" data-also="${i}">${line.text}</button>`)}</section>`}<div class="card-tabs pair"><small>Everything in detail:</small>${views.map((view) => html`<button type="button" data-view="${view.id}">${view.label}</button>`)}</div></div>
+</template>
+
+<script>
+  /* A condition or steps part opens its construction screen at once; it writes once, as one undo entry (spec 003). */
+  const edit = async (el, stepId) => {
+    const { doc, ctx } = el.props;
+    const flow = Editor.flows.get(Editor.flows.typeOf(doc, ctx.path));
+    const step = flow?.steps.find((s) => s.id === stepId);
+    if (!step?.direct) return Editor.flow.editStep(ctx.path, stepId);
+    const changed = await step.direct(doc, ctx);
+    if (!changed) return;
+    Editor.Controls.put(doc.meta, step.owns[0], changed.next);
+    ctx.redraw();
+  };
+  element({
+    data: ({ doc, ctx }, el) => {
+      const type = Editor.flows.typeOf(doc, ctx.path);
+      const flow = Editor.flows.get(type);
+      const { title, parts, also } = Editor.summary(doc, ctx.path, type);
+      const has = (id) => flow?.steps.some((step) => step.id === id);
+      const filled = new Set(parts.map((part) => part.step));
+      el.state.also = also;
+      return {
+        title, also,
+        titleStep: el.state.titleStep = has("name") ? "name" : has("title") ? "title" : has("label") ? "label" : null,
+        hasProse: has("prose"),
+        prose: parts.some((part) => part.step === "prose") ? doc.body.trim().split("\n\n")[0] : "+ Write what it says",
+        sentence: parts.filter((part) => part.sentence),
+        additions: (flow?.steps ?? []).filter((step) => step.optional && !filled.has(step.id) && (!step.when || step.when(doc, { run: {}, documents: () => new Map(), refs: Editor.refs }))),
+        icon: (Editor.KINDS.find((kind) => kind.type === (type === "page" ? "" : type)) ?? {}).icon ?? (type === "game" ? "⭐" : "📄"),
+        views: Editor.views.applicable(doc, ctx).filter((view) => view.id !== "card"),
+      };
+    },
+    events: {
+      "click .card-title": (event, target, el) => el.state.titleStep && edit(el, el.state.titleStep),
+      "click [data-step]": (event, target, el) => edit(el, target.dataset.step),
+      "click [data-also]": (event, target, el) => {
+        const line = el.state.also[target.dataset.also];
+        Editor.reveal({ path: el.props.ctx.path, trail: line.trail, view: line.view });
+      },
+      "click [data-view]": (event, target, el) => el.props.ctx.open(el.props.ctx.path, target.dataset.view),
+    },
+  });
+  Editor.views.register({
+    id: "card", label: "Summary", order: -1,
+    applies: (doc, ctx) => !doc.error && ctx.type !== "list",
+    render: (doc, ctx) => Editor.ui.mount("views/card", { doc, ctx }),
+  });
+</script>
