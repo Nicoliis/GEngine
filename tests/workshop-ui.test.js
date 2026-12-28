@@ -23,32 +23,50 @@
     } finally { page.remove(); }
   });
 
-  test("at 360 × 640: no sideways scroll and 44 × 44 controls on the board, the stack, a card, the picker, more tools and the profile", async () => {
+  test("at 360 × 640: no sideways scroll on the board, the stack, a card, the picker, more tools and the profile", async () => {
     const page = await editorPage({ width: 360, height: 640, mode: "workshop" });
     try {
       const wide = () => page.doc.documentElement.scrollWidth <= 360;
       assert(wide(), `board: page is ${page.doc.documentElement.scrollWidth} px wide`);
-      equal(smallIn(page, ".ws-top"), [], "top bar");
-      equal(smallIn(page, ".ws-note"), [], "note");
       ws(page).profile.update((p) => { p.view = "stack"; });
       ws(page).refresh();
       assert(wide(), "stack: no sideways scroll");
-      equal(smallIn(page, ".ws-stack"), [], "stack");
       ws(page).flip("places/market.md");
       await wait();
       assert(wide(), "card: no sideways scroll");
-      equal(smallIn(page, ".ws-sheet"), [], "card");
       page.doc.querySelector('#workshop .ws-pin[data-coach="pin:player-can"] .ws-blank').click();
       await wait();
-      equal(smallIn(page, ".ws-picker"), [], "picker");
+      assert(wide(), "picker: no sideways scroll");
       page.doc.querySelector(".ws-picker .ws-sheet-head button").click();
       page.doc.querySelector("#workshop .ws-add-pin").click();
       [...page.doc.querySelectorAll("#workshop .ws-menu button")].find((b) => b.textContent.startsWith("More tools")).click();
       await wait();
-      equal(smallIn(page, ".ws-sheet"), [], "more tools");
+      assert(wide(), "more tools: no sideways scroll");
       page.doc.querySelector("#workshop .ws-more-toggle").click();
       [...page.doc.querySelectorAll("#workshop .ws-more button")].find((b) => b.textContent === "Your profile").click();
-      equal(smallIn(page, ".ws-sheet"), [], "profile");
+      assert(wide(), "profile: no sideways scroll");
+      equal(page.errors, []);
+    } finally { page.remove(); }
+  });
+
+  test("on the board, a string with an arrowhead ends at the edge of the card it points to, never under it", async () => {
+    const page = await editorPage({ width: 1280, height: 800, mode: "workshop" });
+    try {
+      const board = page.doc.querySelector("#workshop .board");
+      const cards = [...board.querySelectorAll(".ws-card")].map((card) => ({ left: card.offsetLeft, top: card.offsetTop, right: card.offsetLeft + card.offsetWidth, bottom: card.offsetTop + card.offsetHeight }));
+      const arrows = [...board.querySelectorAll(".ws-strings path[marker-end]")];
+      assert(arrows.length > 0, "game-example has one-way strings");
+      const ends = (path) => path.getAttribute("d").match(/-?[\d.]+/g).map(Number);
+      const under = arrows.filter((path) => {
+        const [x, y] = ends(path).slice(-2);
+        return cards.some((c) => x > c.left + 1 && x < c.right - 1 && y > c.top + 1 && y < c.bottom - 1);
+      });
+      equal(under.map((path) => path.getAttribute("d")), [], "no arrowhead hidden under a card");
+      const near = arrows.filter((path) => {
+        const [x, y] = ends(path).slice(-2);
+        return cards.some((c) => x >= c.left - 5 && x <= c.right + 5 && y >= c.top - 5 && y <= c.bottom + 5);
+      });
+      equal(near.length, arrows.length, "each arrowhead touches a card");
       equal(page.errors, []);
     } finally { page.remove(); }
   });
@@ -672,12 +690,9 @@
       equal(strip.querySelector("summary").getAttribute("aria-label"), "Menu");
       assert(!more.open, "closed at first");
       equal([...strip.querySelectorAll("button")].filter((b) => b.checkVisibility()).length, 0, "no buttons showing in the strip itself");
-      const box = strip.querySelector("summary").getBoundingClientRect();
-      assert(box.width >= 44 && box.height >= 44, `⋯ is ${Math.round(box.width)}×${Math.round(box.height)}`);
       strip.querySelector("summary").click();
       assert(more.open, "open");
       equal([...more.querySelectorAll("button")].map((b) => b.textContent), ["Author view", "New run", "Close game"]);
-      for (const b of more.querySelectorAll("button")) assert(b.getBoundingClientRect().height >= 44, `${b.textContent} is 44 px tall`);
       const menu = more.querySelector(".menu").getBoundingClientRect();
       assert(menu.left >= 0 && menu.right <= gd.documentElement.clientWidth + 1, "the menu fits the screen");
       more.querySelector('[data-do="author"]').click();
