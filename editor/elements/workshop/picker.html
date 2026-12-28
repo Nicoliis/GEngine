@@ -1,0 +1,47 @@
+<!-- PICKER: a sheet that offers the game's own names for a blank, the most recently used first, each with where it is
+     used; a filter when there are many, and "New …" to make one on the spot. Cancel or Escape closes it. -->
+<style global>
+  /* Moved as written from editor/workshop/workshop.css: the same rules, in the same order. */
+  .ws-picker[open] { grid-area: main; position: relative; z-index: 25; align-self: end; display: block; width: 100%; max-width: none; max-height: 100%; overflow: auto; margin: 0; border: 0; border-radius: 20px 20px 0 0; padding: .8rem; background: var(--panel); color: var(--ink); box-shadow: 0 -10px 50px #0006; }
+  .ws-choices { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
+  .ws-choice-row { display: flex; gap: .4rem; }
+  .ws-choice { flex: 1; text-align: left; font-weight: 600; border-radius: 12px; }
+  .ws-uses-toggle { font-size: .8rem; color: var(--faint); }
+  .ws-uses { margin: .2rem 0 .3rem 1rem; padding-left: 1rem; color: var(--faint); font-size: .85rem; }
+  .ws-new { display: flex; gap: .4rem; margin-top: .4rem; }
+  .ws-new-toggle { width: 100%; margin-top: .4rem; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: none; }
+  .ws-empty { color: var(--faint); }
+  @media (min-width: 1024px) {
+    .ws-picker[open] { justify-self: end; width: 420px; }
+  }
+</style>
+
+<template>
+  <dialog class="ws-picker" aria-labelledby="ws-picker-title">${s && html`<div class="ws-sheet-head"><h2 id="ws-picker-title">${s.title}</h2><button type="button" class="ws-cancel">Cancel</button></div>${s.entities.length > 6 && html`<input type="search" class="ws-filter" placeholder="Find a ${s.word}" aria-label="Find a ${s.word}" .value="${s.filter}">`}${s.entities.length > 0
+    ? html`<ul class="ws-choices">${shown.map((entity) => html`<li data-key="${entity.name}"><div class="ws-choice-row"><button type="button" class="ws-choice" data-name="${entity.name}">${entity.display}</button><button type="button" class="ws-uses-toggle" aria-expanded="${String(s.open.has(entity.name))}" aria-label="Where ${entity.display} is used" data-name="${entity.name}">${entity.uses.length === 1 ? "Used in 1 place" : `Used in ${entity.uses.length} places`}</button></div><ul class="ws-uses" ?hidden="${!s.open.has(entity.name)}">${entity.uses.length ? entity.uses.map((text) => html`<li>${text}</li>`) : html`<li>Not used anywhere yet.</li>`}</ul></li>`)}</ul>`
+    : html`<p class="ws-empty">There is no ${s.word} yet.</p>`}<button type="button" class="ws-new-toggle" ?hidden="${s.fresh}">New ${s.word}…</button><div class="ws-new" ?hidden="${!s.fresh}"><input type="text" class="ws-new-name" placeholder="Name of the new ${s.word}" aria-label="Name of the new ${s.word}"><button type="button" class="main ws-make">Make it</button></div>`}</dialog>
+</template>
+
+<script>
+  element({
+    data: ({ session: s }) => {
+      if (!s) return { s: null, shown: [] };
+      const wanted = s.filter.trim().toLowerCase();
+      return { s, shown: s.entities.filter((entity) => !wanted || entity.display.toLowerCase().includes(wanted)).map((entity) => ({ name: entity.name, display: entity.display, uses: Editor.workshop.usesOf(entity) })) };
+    },
+    events: {
+      "click .ws-cancel": (event, target, el) => el.props.session.finish(null),
+      "input .ws-filter": (event, target, el) => { el.props.session.filter = target.value; el.redraw(); },
+      "click .ws-choice": (event, target, el) => el.props.session.choose(target.dataset.name),
+      "click .ws-uses-toggle": (event, target, el) => {
+        const { open } = el.props.session;
+        if (open.has(target.dataset.name)) open.delete(target.dataset.name); else open.add(target.dataset.name);
+        el.redraw();
+      },
+      "click .ws-new-toggle": (event, target, el) => { el.props.session.fresh = true; el.redraw(); el.root.querySelector(".ws-new-name").focus(); },
+      "keydown .ws-new-name": (event, target, el) => { if (event.key === "Enter") { event.preventDefault(); el.props.session.create(target); } },
+      "click .ws-make": (event, target, el) => el.props.session.create(el.root.querySelector(".ws-new-name")),
+      close: (event, target, el) => { if (!el.root.open) el.props.session?.closed(); },
+    },
+  });
+</script>

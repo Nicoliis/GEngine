@@ -1,0 +1,28 @@
+<!-- TOP BAR: Save, Undo and Redo, Play, "+ New card", then on a wide screen Board or Stack, Quests, Badges and the
+     advanced editor, and ⋯ for the rest (the views and the game). -->
+<style global>
+  /* Moved as written from editor/workshop/workshop.css: the same rules, in the same order. */
+  .ws-top { grid-area: top; display: flex; align-items: center; gap: .35rem; padding: .45rem .5rem; background: var(--panel); box-shadow: var(--shadow); z-index: 40; position: relative; }
+  .ws-top > button { padding-inline: .65em; white-space: nowrap; }
+  .ws-top .grow { flex: 1; }
+  .ws-more { position: absolute; z-index: 30; top: calc(100% + .3rem); right: .5rem; width: min(18rem, 92vw); display: flex; flex-direction: column; gap: .4rem; padding: .7rem; background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px #0005; }
+  .ws-more > button, .ws-more-group > button { width: 100%; text-align: left; }
+  .ws-more { max-height: calc(100dvh - 4.5rem); overflow: auto; }
+  .ws-more-title { margin: .5rem 0 0; padding-top: .5rem; border-top: 1px solid color-mix(in srgb, var(--faint) 30%, transparent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+  .ws-more-group { display: flex; flex-direction: column; gap: .4rem; }
+  .ws-view-choice[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
+  @media (max-width: 1023.98px) {
+    .ws-top { gap: .25rem; padding: .4rem; }
+    .ws-top > button { padding-inline: .5em; }
+  }
+</style>
+
+<template>
+  <header class="ws-top" aria-label="Workshop"><button type="button" class="main ws-save" data-do="save">${props.save}</button><button type="button" class="ws-undo" aria-label="Undo" title="Undo (Ctrl+Z)" ?disabled="${!props.canUndo}" data-do="undo">↶</button><button type="button" class="ws-redo wide-only" aria-label="Redo" title="Redo (Ctrl+Y)" ?disabled="${!props.canRedo}" data-do="redo">↷</button><button type="button" data-coach="play" data-do="play">▶ Play</button><button type="button" class="ws-new-card" data-coach="new-card" data-do="newCard">+ New card</button><span class="grow"></span><button type="button" class="ws-view wide-only" data-do="toggleView">${props.view === "stack" ? "▦ Board" : "☰ Stack"}</button><button type="button" class="wide-only" data-do="quests">📜 Quests</button><button type="button" class="wide-only" data-drawer="" data-do="badges">🏅 Badges</button><button type="button" class="wide-only" data-do="advanced">Advanced editor</button><button type="button" class="ws-more-toggle" aria-label="More" aria-expanded="${String(props.moreOpen)}" data-drawer="" data-do="toggleMore">⋯</button><div class="ws-more" ?hidden="${!props.moreOpen}"><button type="button" class="narrow-only" data-do="moreRedo">↷ Redo</button><button type="button" class="narrow-only" data-do="moreQuests">📜 Quests</button><button type="button" class="narrow-only" data-do="moreBadges">🏅 Badges</button><button type="button" data-do="moreProfile">Your profile</button><p class="ws-more-title" id="ws-more-views">View</p><div class="ws-more-group" role="group" aria-labelledby="ws-more-views">${[["board", "🧷 Workshop board"], ["stack", "☰ Workshop stack"], ["advanced", "Advanced editor"]].map(([view, label]) => html`<button type="button" class="ws-view-choice" data-view="${view}" aria-pressed="${String(props.view === view)}" data-do="view">${label}</button>`)}</div><p class="ws-more-title" id="ws-more-game">Game</p><div class="ws-more-group" role="group" aria-labelledby="ws-more-game"><button type="button" data-do="openFolder">Open folder</button><button type="button" data-do="openZip">Open ZIP</button><button type="button" data-do="newGame">New game</button></div></div></header>
+</template>
+
+<script>
+  element({
+    events: { "click [data-do]": (event, target, el) => el.props.actions[target.dataset.do](target.dataset.view) },
+  });
+</script>

@@ -1,0 +1,101 @@
+<!-- RESULTS: what happens, one line each with its blanks; ☰ moves a line (drag it, or tap for a menu), ✕ removes it,
+     "+ Add a result" adds one. A branch ("Only if… otherwise") has its checks and its own "then" and "otherwise"
+     lists, drawn by this same element. Unfinished lines stay on the card only. -->
+<template>
+  <div class="ws-results" data-list="${listKey}"><ul class="ws-lines">${rows.map((row) => html`<li class="ws-line${row.branch ? " ws-branch" : ""}${row.done ? "" : " unfinished"}" data-path="${row.key}">${row.word && html`<span class="ws-word">${row.word}</span>`}${row.bits.map((bit) => part(bit.el, bit.props))}${row.branch && html`${part("workshop/condition", row.branch.condition)}${row.branch.sides.map((side) => html`<div class="ws-branch-side"><span class="ws-word">${side.label}</span>${part("workshop/results", side.props)}</div>`)}`}<span class="ws-line-tools"><button type="button" class="ws-drag" aria-label="Move this result" title="Drag to move, or tap for choices">☰</button><button type="button" class="ws-x" aria-label="Remove: ${row.words}">✕</button></span></li>`)}</ul><button type="button" class="ws-add" data-coach="add-result">+ Add a result</button></div>
+</template>
+
+<script>
+  const C = () => Editor.workshop.card;
+  const top = (el) => el.root.closest('.ws-results[data-list=""]') ?? el.root;
+  const pathFrom = (target) => C().pathOf(target.closest(".ws-line").dataset.path);
+  element({
+    data: (props, el) => {
+      /* The top list makes the model; the sides of a branch are given it. */
+      if (props.part) {
+        if (el.state.part !== props.part) { el.state.part = props.part; el.state.model = C().results(props.part, props.env); }
+        el.state.model.draw = () => el.redraw();
+        el.state.model.unfinished = (key, flag) => el.root.querySelector(`[data-path="${CSS.escape(key)}"]`)?.classList.toggle("unfinished", flag);
+      } else el.state.model = props.model;
+      const model = el.state.model;
+      const listPath = props.listPath ?? [];
+      el.state.listPath = listPath;
+      const { env } = model;
+      const rows = model.listAt(listPath).map((line, i) => {
+        const path = [...listPath, i];
+        const change = (patch, create) => model.change(path, patch, create);
+        const named = (kind, key, label) => ({ el: "workshop/name-blank", props: { kind, value: line[key], env, label, choose: (r) => change({ [key]: r.name }, r.create) } });
+        const text = (value, set, placeholder, long = false) => ({ el: "workshop/text-blank", props: { value, set, placeholder, long } });
+        const number = (value, set, label) => ({ el: "workshop/number-blank", props: { value, set, label } });
+        const choice = (options, value, set, label) => ({ el: "workshop/choice-blank", props: { options, value, set, label } });
+        const bits = [];
+        switch (line.word) {
+          case "say": bits.push(text(line.text, (t) => change({ text: t }), "What the player is told", true)); break;
+          case "give": case "take": bits.push(choice(C().ITEM_OPS, line.word, (word) => change({ word }), "Give or take"),
+            named("item", "item"), number(line.amount ?? 1, (amount) => change({ amount }), "How many")); break;
+          case "add": case "take away": case "set": bits.push(named("stat", "stat"),
+            choice(C().STAT_OPS, line.word, (word) => change((old) => C().restat(old, word)), "Add, take away or set"),
+            line.word === "set" ? number(line.value ?? "", (value) => change({ value }), "Value")
+              : number(line.amount ?? "", (amount) => change({ amount }), "How much")); break;
+          case "remember": case "forget": bits.push(choice(C().FLAG_OPS, line.word, (word) => change({ word }), "Remember or forget"),
+            named("flag", "flag", "What is remembered")); break;
+          case "go": bits.push(named("place", "place")); break;
+          case "teach": bits.push(named("lore", "lore")); break;
+          case "end": bits.push(text(line.title, (title) => change({ title }), "Title (optional)"), text(line.text, (t) => change({ text: t }), "The last words", true)); break;
+        }
+        return {
+          key: C().pathKey(path), word: C().ROW_WORDS[line.word], words: C().RESULT_WORDS[line.word] ?? line.word,
+          done: C().completeLine(line), bits,
+          branch: line.word === "if" && {
+            condition: {
+              part: {
+                get: () => Editor.condition.read(model.lineAt(path)?.condition ?? ""),
+                set: (value) => model.quiet(path, { condition: Editor.condition.write(value, model.lineAt(path)?.condition) ?? "" }),
+                dice: true,
+              },
+              env,
+            },
+            sides: [["then", "then:"], ["else", "otherwise:"]].map(([key, label]) => ({ label, props: { model, listPath: [...path, key] } })),
+          },
+        };
+      });
+      return { rows, listKey: C().pathKey(listPath) };
+    },
+    events: {
+      "click .ws-x": (event, target, el) => el.state.model.remove(pathFrom(target)),
+      "click .ws-add": (event, target, el) => el.state.model.addMenu(target, el.state.listPath),
+      /* ☰: drag it to a new place (mouse or finger), or tap it (or press Enter) for the menu. */
+      "pointerdown .ws-drag": (event, target, el) => {
+        el.state.drag = { start: { x: event.clientX, y: event.clientY }, dragged: false, target: null, button: target, path: pathFrom(target) };
+        try { target.setPointerCapture(event.pointerId); } catch { /* not a pointer it tracks */ }
+      },
+      "pointermove .ws-drag": (event, target, el) => {
+        const drag = el.state.drag;
+        if (!drag?.start) return;
+        if (!drag.dragged && Math.hypot(event.clientX - drag.start.x, event.clientY - drag.start.y) < 8) return;
+        drag.dragged = true;
+        const line = target.closest(".ws-line");
+        line.classList.add("ws-dragging");
+        const box = top(el);
+        for (const node of box.querySelectorAll(".ws-drop-before, .ws-drop-after, .ws-drop-into")) node.classList.remove("ws-drop-before", "ws-drop-after", "ws-drop-into");
+        drag.target = el.state.model.dropAt(box, line, drag.path, event.clientX, event.clientY);
+        drag.target?.node.classList.add(drag.target.cls);
+      },
+      "pointerup .ws-drag": (event, target, el) => end(el, true),
+      "pointercancel .ws-drag": (event, target, el) => end(el, false),
+      "click .ws-drag": (event, target, el) => {
+        if (el.state.drag?.dragged) { el.state.drag.dragged = false; return; }
+        el.state.model.moveMenu(target, pathFrom(target));
+      },
+    },
+  });
+  function end(el, drop) {
+    const drag = el.state.drag;
+    if (!drag?.start) return;
+    drag.start = null;
+    for (const node of top(el).querySelectorAll(".ws-drop-before, .ws-drop-after, .ws-drop-into")) node.classList.remove("ws-drop-before", "ws-drop-after", "ws-drop-into");
+    drag.button.closest(".ws-line")?.classList.remove("ws-dragging");
+    if (drop && drag.dragged && drag.target) el.state.model.move(drag.path, drag.target.list, drag.target.index);
+    drag.target = null;
+  }
+</script>

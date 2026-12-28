@@ -1,0 +1,14 @@
+<!-- MENU: a small menu of choices, as a list of buttons under the button that opened it, and Close. Escape closes it
+     too (workshop.js). -->
+<template>
+  <div class="ws-menu" role="menu" aria-label="${props.label}">${props.options.map((option, i) => html`<button type="button" role="menuitem" data-index="${i}"><strong>${option.label}</strong>${option.explain && html`<small>${option.explain}</small>`}</button>`)}<button type="button" role="menuitem" class="ws-menu-close">Close</button></div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click [data-index]": (event, target, el) => { el.root.remove(); el.props.choose(el.props.options[target.dataset.index].value); },
+      "click .ws-menu-close": (event, target, el) => el.root.remove(),
+    },
+  });
+</script>

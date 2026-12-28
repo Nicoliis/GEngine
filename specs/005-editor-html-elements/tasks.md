@@ -393,18 +393,20 @@ order or a style rule takes only that file (SC-004).
 
 ### Area 6: Workshop mode
 
-- [ ] T055 [US2] Move the Workshop shell in `editor/workshop/workshop.js` into elements:
+- [X] T055 [US2] Move the Workshop shell in `editor/workshop/workshop.js` into elements:
   - `workshop/top-bar` (§"the top bar") and `workshop/sheet` (§"sheets": scroll to top on another card, back on
     the board at the closed card);
   - `workshop/new-card` (kind, then name), `workshop/more-tools` (Show me, I know this) and `workshop/badges`;
   - mode switching, the profile and quest progress stay in `editor/workshop/workshop.js`.
-- [ ] T056 [P] [US2] Move the board and the stack in `editor/workshop/board.js` into `workshop/board` and
+  - *Done note*: `workshop/top-bar`, `workshop/note` (from a plain model built in `workshop.js`), `workshop/sheet` with `workshop/new-card`, `new-card-form`, `more-tools`, `profile`, `badges`, `health` and `quest-log`; each shell part replaces its placeholder in `editor/index.html`, keeping its class. Handler numbers given to templates as conditions are text, so the first one (0) is never mistaken for none.
+- [X] T056 [P] [US2] Move the board and the stack in `editor/workshop/board.js` into `workshop/board` and
   `workshop/stack`:
   - cards keyed by `data-id`, and the string drawn as today: the SVG (the `ws-arrow` marker in `<defs>` and
     one path per string), built today with `createElementNS` and `defs.innerHTML`, is written in the template;
   - pan, zoom, drag-is-not-a-tap and no text selection while held go in `mounted` with cleanup;
   - placement stays in `editor/workshop/layout.js`, which draws nothing and is unchanged.
-- [ ] T057 [P] [US2] Move the writing side of a card in `editor/workshop/card.js` into `workshop/card`, with
+  - *Done note*: `workshop/board`, `workshop/board-card` (shared by the board and the stack), `workshop/stack` and `workshop/zoom`. The board element replaces the empty `.board` before the camera is made; its size and the pan and zoom transform stay as style set by `board.js`, which the template never writes.
+- [X] T057 [P] [US2] Move the writing side of a card in `editor/workshop/card.js` into `workshop/card`, with
   these parts:
   - `workshop/blank` (§"blanks") and `workshop/menu` (small menu of choices);
   - `workshop/result-lines` and `workshop/result-line` (lines keyed by path text such as `3.then.0`, with "+ Add
@@ -416,17 +418,19 @@ order or a style rule takes only that file (SC-004).
     redraw, as today;
   - line logic that does not draw stays in `editor/workshop/card.js`, renamed `editor/workshop/card-lines.js`
     if nothing visual is left.
-- [ ] T058 [P] [US2] Move `editor/workshop/picker.js` into `workshop/picker` (names with their uses, a new
+  - *Done note*: `workshop/card-face`, `workshop/pin`, `workshop/results` (nests itself for a branch's then and otherwise), `workshop/condition`, `workshop/amount`, `workshop/menu`, the blanks (`name-blank`, `text-blank`, `number-blank`, `choice-blank`, `toggle-blank`) and `workshop/card-host`. `card.js` keeps the results and checks models (save, merge, move, drop target) and builds no markup.
+- [X] T058 [P] [US2] Move `editor/workshop/picker.js` into `workshop/picker` (names with their uses, a new
   document of a kind, Escape closes). The folder choice and document creation stay as logic in
   `editor/workshop/picker.js`.
-- [ ] T059 [P] [US2] Move `editor/workshop/celebrate.js` into `workshop/celebration`: the ink stamp, the line of
+- [X] T059 [P] [US2] Move `editor/workshop/celebrate.js` into `workshop/celebration`: the ink stamp, the line of
   praise and the badge sliding into the drawer, with reduced motion respected through CSS
   `@media (prefers-reduced-motion)` in its `<style>`. Delete `editor/workshop/celebrate.js` if nothing remains.
-- [ ] T060 [US2] Move the Workshop-only rules from `editor/workshop/workshop.css` into their elements. Fold what
+- [X] T060 [US2] Move the Workshop-only rules from `editor/workshop/workshop.css` into their elements. Fold what
   remains into `editor/editor.css` if it is under about 30 lines, and remove the `<link>` in `editor/index.html`.
   Drop the Workshop files from `NOT_YET_MOVED`. Run the moved-area checkpoint over every Workshop scenario and
   `tests/workshop-ui.test.js`.
 
+  - *Done note*: the top bar, quest note, picker and stamp rules moved, each with its media rules after it. `workshop.css` keeps what several Workshop elements share (the board, the sheet and card face, `.ws-row`, `.ws-steps`, the wide-screen layout), about 150 lines, so it was not folded into `editor.css`.
 **Checkpoint**: Every editor screen is an element file, the not-yet-moved list is empty, and every baseline
 matches.
 

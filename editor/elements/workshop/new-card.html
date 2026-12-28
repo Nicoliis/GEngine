@@ -1,0 +1,14 @@
+<!-- NEW CARD: the kinds of card this author can make (each with what it is for), and "More tools…" while some are
+     still locked. -->
+<template>
+  <div class="ws-kinds">${kinds.map((kind) => html`<button type="button" class="ws-kind-choice kind-${kind.kind}" data-coach="kind:${kind.kind}" data-act="${kind.id}"><span aria-hidden="true">${kind.icon}</span><strong>${kind.label}</strong><small>${kind.explain}</small></button>`)}${more && html`<button type="button" class="ws-kind-choice" data-act="${more}"><strong>More tools…</strong><small>Kinds of card you have not unlocked yet</small></button>`}</div>
+</template>
+
+<script>
+  element({
+    data: ({ kinds, more }, el) => ({
+      kinds: kinds.map((kind) => ({ ...kind, id: el.act(kind.choose) })),
+      more: more ? String(el.act(more)) : "",
+    }),
+  });
+</script>

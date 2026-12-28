@@ -1,0 +1,11 @@
+<!-- QUEST LOG: every quest, done, ready, skipped or not yet, with Try it, Open it or Start; the first chapter, then the
+     teaching quests. -->
+<template>
+  <div class="ws-quest-log"><p>${props.summary}</p>${groups.map((group) => html`<h3 class="ws-more-title">${group.title}</h3><ul class="ws-badges">${group.rows.map((row) => html`<li class="ws-log-${row.status} ${row.status === "missing" ? "outline" : ""}"><span class="ws-badge-mark" aria-hidden="true">${row.mark}</span><div><strong>${row.label}</strong><p>${row.aim}</p><small>${row.words}</small><div class="ws-row"><button type="button" data-act="${row.id}">${row.action}</button></div></div></li>`)}</ul>`)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ groups }, el) => ({ groups: groups.map((group) => ({ ...group, rows: group.rows.map((row) => ({ ...row, id: el.act(row.run) })) })) }),
+  });
+</script>

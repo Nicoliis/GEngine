@@ -1,0 +1,10 @@
+<!-- HEALTH: each check of the game's health, passed, not yet or not used yet, with "Show me" where one fails. -->
+<template>
+  <ul class="ws-health">${checks.map((check) => html`<li class="ws-check-${check.status}"><strong>${check.words}: ${check.label}</strong><p>${check.say}</p>${check.show && html`<button type="button" data-act="${check.show}">Show me</button>`}</li>`)}</ul>
+</template>
+
+<script>
+  element({
+    data: ({ checks }, el) => ({ checks: checks.map((check) => ({ ...check, show: check.show ? String(el.act(check.show)) : "" })) }),
+  });
+</script>

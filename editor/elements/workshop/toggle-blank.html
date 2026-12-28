@@ -1,0 +1,11 @@
+<!-- TOGGLE BLANK: one word that is on or off (pressed or not). -->
+<template>
+  <button type="button" class="ws-seg ws-toggle" aria-pressed="${String(state.on)}">${props.label}</button>
+</template>
+
+<script>
+  element({
+    data: ({ value }, el) => { if (!("on" in el.state)) el.state.on = Boolean(value); return {}; },
+    events: { click: (event, target, el) => { el.state.on = !el.state.on; el.redraw(); el.props.set(el.state.on); } },
+  });
+</script>

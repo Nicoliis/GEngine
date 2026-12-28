@@ -1,0 +1,11 @@
+<!-- SHEET: where a card's writing side, a new card, more tools, the profile, the quest log, badges and health open:
+     its title and Close, then what it holds. -->
+<template>
+  <div class="ws-sheet${props.card ? " ws-card-sheet" : ""}">${props.title && html`<div class="ws-sheet-head"><h2>${props.title}</h2><button type="button" class="ws-sheet-close">Close</button></div>`}${node(props.content)}</div>
+</template>
+
+<script>
+  element({
+    events: { "click .ws-sheet-close": (event, target, el) => el.props.close() },
+  });
+</script>

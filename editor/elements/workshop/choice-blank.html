@@ -1,0 +1,22 @@
+<!-- CHOICE BLANK: a few answers side by side, the chosen one pressed (give or take; +, − or =; remember or forget). -->
+<template>
+  <span class="ws-choice-group" role="group" aria-label="${props.label ?? "Choose"}">${props.options.map((option, i) => html`<button type="button" class="ws-seg" aria-pressed="${String(option.value === state.now)}"${attrs(option.aria ? { "aria-label": option.aria, title: option.aria } : {})} data-index="${i}">${option.label}</button>`)}</span>
+</template>
+
+<script>
+  element({
+    /* A new value from the caller (another line now in this place) is what is pressed. */
+    data: ({ value }, el) => {
+      if (!("given" in el.state) || el.state.given !== value) { el.state.given = value; el.state.now = value; }
+      return {};
+    },
+    events: {
+      "click .ws-seg": (event, target, el) => {
+        const option = el.props.options[target.dataset.index];
+        el.props.set(option.value);
+        el.state.now = option.value;
+        el.redraw();
+      },
+    },
+  });
+</script>

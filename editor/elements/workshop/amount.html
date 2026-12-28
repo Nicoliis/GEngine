@@ -1,0 +1,31 @@
+<!-- AMOUNT: one side of a comparison: a stat, a number or a dice roll, and with the "dice" tool more of them joined by
+     + or − ("Nerve + 5 is less than 1d12 − 1"); ± adds, changes or removes one. -->
+<template>
+  <span class="ws-amount" role="group" aria-label="${props.label}">${terms.map((term) => html`${term.sign && html`<button type="button" class="ws-seg ws-sign" aria-label="${term.sign.label}" data-act="${term.sign.id}">${term.sign.text}</button>`}${term.stat ? part("workshop/name-blank", term.stat)
+    : term.number ? part("workshop/number-blank", term.number)
+    : term.dice ? html`<span class="ws-dice"><span class="ws-word">roll</span>${part("workshop/number-blank", term.dice.count)}<span class="ws-word">d</span>${part("workshop/number-blank", term.dice.sides)}</span>` : ""}`)}${more && html`<button type="button" class="ws-seg ws-add-term" data-coach="add-term" aria-label="Add to ${props.label}: a stat, a number${props.dice ? " or a dice roll" : ""}" data-act="${more}">±</button>`}</span>
+</template>
+
+<script>
+  element({
+    data: ({ terms, set, env, label, dice }, el) => {
+      const replace = (i, patch) => set(terms.map((term, j) => (j === i ? { ...term, ...patch } : term)));
+      const whole = (n, min, fallback) => (Number.isInteger(n) && n >= min ? n : fallback);
+      return {
+        terms: terms.map((term, i) => {
+          const v = term.v;
+          return {
+            sign: i > 0 && { label: term.sign < 0 ? "minus (tap for plus)" : "plus (tap for minus)", text: term.sign < 0 ? "−" : "+", id: el.act(() => replace(i, { sign: -term.sign })) },
+            stat: v.t === "stat" && { kind: "stat", value: v.name, env, choose: (r) => { if (r.create) env.pendingCreate = r.create; replace(i, { v: { t: "stat", name: r.name } }); } },
+            number: v.t === "number" && { value: v.value, set: (value) => replace(i, { v: { t: "number", value } }), label: `${label}: a number` },
+            dice: v.t === "dice" && {
+              count: { value: v.count, set: (count) => replace(i, { v: { ...v, count: whole(count, 1, v.count) } }), label: "How many dice" },
+              sides: { value: v.sides, set: (sides) => replace(i, { v: { ...v, sides: whole(sides, 2, v.sides) } }), label: "Sides on each die" },
+            },
+          };
+        }),
+        more: env.offered().has("dice") ? String(el.act(() => Editor.workshop.card.termMenu(el.root, terms, set, label, dice))) : "",
+      };
+    },
+  });
+</script>

@@ -1,0 +1,22 @@
+<!-- NUMBER BLANK: a blank for a number, kept when the box is left; anything that is not a number is put back. A blank
+     that may be empty says "none". -->
+<template>
+  <input type="text" inputmode="decimal" class="ws-blank-number" .value="${shown}" placeholder="${props.none ? "none" : "0"}" aria-label="${props.label}">
+</template>
+
+<script>
+  const shownOf = (value) => (value === "none" ? "" : String(value ?? ""));
+  element({
+    data: ({ value }) => ({ shown: shownOf(value) }),
+    events: {
+      change: (event, target, el) => {
+        const { value, set, none } = el.props;
+        const text = target.value.trim();
+        if (!text && none) return set("none");
+        const n = Number(text);
+        if (text && Number.isFinite(n)) set(n);
+        else target.value = shownOf(value);
+      },
+    },
+  });
+</script>

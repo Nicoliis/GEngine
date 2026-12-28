@@ -1,0 +1,13 @@
+<!-- STACK: the same cards as a pile, grouped by kind, with their strings as chips: the same information in words, for
+     one hand and for screen readers. -->
+<template>
+  <div class="ws-stack">${groups.map((group) => html`<section class="ws-stack-group"><h2>${group.title}</h2><ul>${group.items.map((entry) => html`<li>${part("workshop/board-card", entry.card, entry.card.item.id)}${entry.chips.length > 0 && html`<div class="ws-chips">${entry.chips.map((chip) => html`<button type="button" class="ws-chip" data-act="${chip.id}">${chip.text}</button>`)}</div>`}</li>`)}</ul></section>`)}</div>
+</template>
+
+<script>
+  element({
+    data: ({ groups = [] }, el) => ({
+      groups: groups.map((group) => ({ ...group, items: group.items.map((entry) => ({ ...entry, chips: entry.chips.map((chip) => ({ ...chip, id: el.act(chip.tap) })) })) })),
+    }),
+  });
+</script>

@@ -1,0 +1,13 @@
+<!-- PROFILE: the author's rank, quests done and skipped, the tools they have, "Unlock everything" and "Start over". -->
+<template>
+  <div class="ws-profile"><p class="ws-rank">Rank: ${props.rank}</p><p>Quests done: ${props.done}. Skipped: ${props.skipped}.</p><p>Tools you have: <span>${props.tools}</span>.</p><div class="ws-row"><button type="button" class="unlock">Unlock everything</button><button type="button" class="over">Start over</button></div></div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .unlock": (event, target, el) => el.props.unlock(),
+      "click .over": (event, target, el) => el.props.startOver(),
+    },
+  });
+</script>

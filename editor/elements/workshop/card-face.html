@@ -1,0 +1,72 @@
+<!-- CARD FACE: the writing side of a card (spec US2): its name and text written straight onto it, its pins as
+     sentences with blanks to tap, "+ Pin", a "How this works" tip, and Play from here, Rename, Delete and the advanced
+     editor. "← Board" goes back. -->
+<template>
+  <div class="ws-card-face kind-${c.kind}"><div class="ws-card-head"><button type="button" class="ws-back">← Board</button><span class="ws-kind"><span aria-hidden="true">${c.icon}</span> ${c.words}</span></div><input type="text" class="ws-name" data-coach="name" .value="${c.name}" placeholder="${c.placeholder}" aria-label="${c.isGame ? "Title of the game" : "Name"}"><textarea class="ws-text" data-coach="text" .value="${c.body}" rows="4" placeholder="${c.isGame ? "The first thing the player reads" : "What the player reads here"}" aria-label="Text"></textarea><div class="ws-pins">${c.pins.map((pin) => part("workshop/pin", pin))}</div><button type="button" class="ws-add-pin" data-coach="add-pin">+ Pin</button>${c.tip && html`<details class="ws-tip"><summary>How this works</summary><p>${c.tip.text}</p><p><em>For example: ${c.tip.example}</em></p></details>`}<div class="ws-card-menu"><button type="button" data-coach="play" data-do="play">▶ Play from here</button>${!c.isGame && html`<button type="button" data-do="rename">Rename file</button><button type="button" data-do="remove">Delete</button>`}<button type="button" data-do="advanced">Open in the advanced editor</button></div></div>
+</template>
+
+<script>
+  const W = () => Editor.workshop;
+  const grow = (el) => {
+    const text = el.root.querySelector(".ws-text");
+    if (!text) return;
+    text.style.height = "auto";
+    text.style.height = `${Math.max(96, text.scrollHeight + 2)}px`;
+  };
+  element({
+    data: ({ path, env }, el) => {
+      const doc = Editor.app.documents().get(path);
+      if (!doc) { queueMicrotask(() => env.close()); return false; }
+      const kind = W().board.kindOf(path, doc);
+      const isGame = Editor.app.isGame(path);
+      const named = Engine.pick(doc.meta, isGame ? "title" : "name");
+      const drafts = env.drafts(path);
+      for (let i = drafts.length - 1; i >= 0; i--) if (drafts[i].wrote) drafts.splice(i, 1);
+      const ctx = { library: Editor.app.library(), write: (fn) => env.write(path, fn) };
+      const rerender = () => { el.redraw(); grow(el); };
+      Object.assign(el.state, { doc, kind, isGame, ctx, drafts, rerender });
+      return {
+        c: {
+          kind, isGame, icon: W().card.KIND_ICON[kind] ?? "📄", words: W().card.KIND_WORDS[kind] ?? kind,
+          name: typeof named === "string" ? named : "", placeholder: isGame ? "Title of the game" : W().board.titleOf(path, { meta: {} }),
+          body: doc.body.trim(),
+          pins: [
+            ...W().pins.of(doc, kind, ctx).filter((instance) => !instance.pin?.hidden).map((instance) => ({ instance, env, rerender })),
+            ...drafts.map((draft) => ({ instance: draft.instance, env, rerender })),
+          ],
+          tip: W().tools.TIPS[kind] ?? null,
+        },
+      };
+    },
+    mounted: (el) => { requestAnimationFrame(() => grow(el)); },
+    events: {
+      "input .ws-name": (event, target, el) => {
+        const { doc, isGame } = el.state;
+        const nameKey = isGame ? "title" : "name";
+        const key = Object.keys(doc.meta).find((k) => Engine.norm(k) === nameKey) ?? nameKey;
+        const before = typeof doc.meta[key] === "string" ? doc.meta[key] : "";
+        if (target.value.trim()) doc.meta[key] = target.value; else delete doc.meta[key];
+        /* The title the player sees is often a heading at the top of the opening text: it follows the title. */
+        const heading = isGame && before.trim() ? doc.body.match(/^([ \t]*#[ \t]+)(.*?)[ \t]*$/m) : null;
+        if (heading && !doc.body.slice(0, heading.index).trim() && heading[2].trim() === before.trim() && target.value.trim()) {
+          doc.body = doc.body.slice(0, heading.index) + heading[1] + target.value.trim() + doc.body.slice(heading.index + heading[0].length);
+          el.root.querySelector(".ws-text").value = doc.body.trim();
+        }
+        el.props.env.typed(el.props.path);
+      },
+      "input .ws-text": (event, target, el) => { el.state.doc.body = target.value; grow(el); el.props.env.typed(el.props.path); },
+      "click .ws-back": (event, target, el) => el.props.env.close(),
+      "click .ws-add-pin": (event, target, el) => {
+        const { doc, kind, ctx, drafts } = el.state;
+        W().card.pinMenu(target, doc, kind, ctx, el.props.path, el.props.env, drafts, () => {
+          el.state.rerender();
+          el.root.querySelector(".ws-pins > :last-child button, .ws-pins > :last-child input")?.focus();
+        });
+      },
+      "click [data-do]": (event, target, el) => {
+        const { env, path } = el.props;
+        ({ play: () => env.play(path), rename: () => env.rename(path), remove: () => env.remove(path), advanced: () => env.advanced({ trail: [] }) })[target.dataset.do]();
+      },
+    },
+  });
+</script>

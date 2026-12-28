@@ -2,7 +2,6 @@
    read out to assistive technology, and the badge sliding towards the drawer. Nothing is modal, nothing makes a
    sound, everything goes away by itself or with a tap, and with reduced motion nothing moves. */
 (() => {
-  const h = (...args) => Editor.h(...args);
   const queue = [];
   let busy = false;
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -12,10 +11,12 @@
     const say = document.getElementById("ws-say");
     if (say) say.textContent = praise;
     if (!root || root.hidden) return done();
-    const mark = h("button", { type: "button", className: `ws-stamp${still() ? " still" : ""}`, "aria-hidden": "true", tabindex: -1 }, stamp);
+    let finish = () => {};
+    /* The stamp is editor/elements/workshop/stamp.html; a tap on it finishes at once. */
+    const mark = Editor.ui.mount("workshop/stamp", { text: stamp, still: still(), finish: () => finish() });
     const note = root.querySelector(".ws-note");
     (note ?? root).append(mark);
-    const finish = () => {
+    finish = () => {
       if (!mark.isConnected) return done();
       const drawer = to && [...root.querySelectorAll(to)].find((node) => node.offsetParent !== null);
       if (drawer && !still()) {
@@ -25,7 +26,6 @@
         setTimeout(() => { mark.remove(); done(); }, 400);
       } else { mark.remove(); done(); }
     };
-    mark.onclick = finish;
     setTimeout(finish, 4000);
   });
 

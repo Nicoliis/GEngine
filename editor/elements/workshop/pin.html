@@ -1,0 +1,42 @@
+<!-- PIN: one pin of a card, as a sentence with blanks to tap ("Leads to [place]"). A pin new to this author says so
+     and explains itself. An Advanced pin is sealed: it only opens the advanced editor at its spot. -->
+<template>
+  ${props.instance.advanced
+    ? html`<div class="ws-pin advanced"><span class="ws-seal" aria-hidden="true">🔒</span><span class="ws-pin-text"><strong>Advanced: </strong>${props.instance.sentence || "Something more"}</span><button type="button" class="ws-open-advanced">Open in the advanced editor</button></div>`
+    : html`<div class="ws-pin" data-coach="pin:${props.instance.pin.id}"><div class="ws-pin-text">${fresh && html`<span class="ws-mark ws-new-to-you">New to you</span>`}${items.map((item) => (item.x ? html`<button type="button" class="ws-x ws-pin-x" aria-label="Remove: ${props.instance.pin.label}">✕</button>`
+        : item.note ? html`<small class="ws-note-text">${item.note}</small>`
+        : item.word ? html`<span class="ws-word">${item.word}</span>`
+        : item.el ? part(item.el, item.props) : ""))}${fresh && html`<small class="ws-note-text ws-explain">${props.instance.pin.explain}</small>`}</div></div>`}
+</template>
+
+<script>
+  element({
+    data: ({ instance, env, rerender }) => {
+      if (instance.advanced) return { items: [], fresh: false };
+      const items = instance.parts.map((part) => {
+        if (!part.blank) return part.note ? { note: part.text } : { word: part.text };
+        switch (part.blank) {
+          case "name": return { el: "workshop/name-blank", props: { kind: part.kind, value: part.value, env, choose: (result) => { if (result.create) env.pendingCreate = result.create; part.set(result.name); rerender(); } } };
+          case "text": return { el: "workshop/text-blank", props: { value: part.value, set: (text) => part.set(text), placeholder: part.placeholder } };
+          case "number": return { el: "workshop/number-blank", props: { value: part.value, set: (n) => part.set(n), label: "A number", none: part.none } };
+          case "choice": return { el: "workshop/choice-blank", props: { options: part.options, value: part.value, set: (value) => part.set(value), label: "Choose" } };
+          case "toggle": return { el: "workshop/toggle-blank", props: { label: part.label, value: part.value, set: (on) => part.set(on) } };
+          case "condition": return { el: "workshop/condition", props: { part, env } };
+          case "results": return { el: "workshop/results", props: { part, env } };
+        }
+        return {};
+      });
+      /* The ✕ ends the sentence's first line (before the first checks or results, which take the whole width), so no
+         column of the pin is given to it. */
+      if (instance.remove) {
+        const wide = instance.parts.findIndex((part) => part.blank === "condition" || part.blank === "results");
+        items.splice(wide < 0 ? items.length : wide, 0, { x: true });
+      }
+      return { items, fresh: Boolean(env.isNew?.(instance.pin.tool)) };
+    },
+    events: {
+      "click .ws-open-advanced": (event, target, el) => el.props.env.advanced({ trail: el.props.instance.trail }),
+      "click .ws-pin-x": (event, target, el) => { el.props.instance.remove(); el.props.rerender(); },
+    },
+  });
+</script>

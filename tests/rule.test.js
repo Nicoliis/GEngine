@@ -10,7 +10,6 @@
 
   const NOT_YET_MOVED = new Set([
     "controls.js",
-    "workshop/board.js", "workshop/card.js", "workshop/celebrate.js", "workshop/picker.js", "workshop/workshop.js",
   ]);
 
   const PATTERNS = [

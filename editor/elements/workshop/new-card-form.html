@@ -1,0 +1,20 @@
+<!-- NEW CARD NAME: the name of the new card; Done (or Enter) makes it and opens it, Back chooses another kind. -->
+<template>
+  <div class="ws-new-card-form"><input type="text" placeholder="Name of the ${props.label}" aria-label="Name of the ${props.label}"><div class="ws-row"><button type="button" class="back">Back</button><button type="button" class="main done">Done</button></div></div>
+</template>
+
+<script>
+  const make = (el) => {
+    const box = el.root.querySelector("input");
+    const text = box.value.trim();
+    if (!text) { box.focus(); return; }
+    el.props.make(text);
+  };
+  element({
+    events: {
+      "keydown input": (event, target, el) => { if (event.key === "Enter") { event.preventDefault(); make(el); } },
+      "click .back": (event, target, el) => el.props.back(),
+      "click .done": (event, target, el) => make(el),
+    },
+  });
+</script>

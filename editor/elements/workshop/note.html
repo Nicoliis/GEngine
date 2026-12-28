@@ -1,0 +1,52 @@
+<!-- QUEST NOTE: the sticky note: the health meter, then the quest shown (Start, Skip), the quest followed one step at a
+     time (Back, Next step, Done ✔, All steps, Use the sample text), a quest just done (Try it, Next quest), or what the
+     game could use next. It moves only when the author presses something. -->
+<style global>
+  /* Moved as written from editor/workshop/workshop.css: the same rules, in the same order. */
+  .ws-note { grid-area: note; position: relative; padding: .55rem .7rem; background: light-dark(#fff3a8, #4a4426); color: var(--ink); border-radius: 4px 4px 14px 4px; box-shadow: 0 2px 0 #0001, 0 8px 18px #0002; z-index: 4; max-height: 45dvh; overflow: auto; }
+  .ws-note p { margin: .2rem 0; }
+  .ws-note-head { display: flex; gap: .5rem; align-items: center; }
+  .ws-note-head .ws-meter { flex: 1; }
+  .ws-quest-number { font-size: .8rem; color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .ws-quest-aim { font-size: 1.05rem; font-weight: 600; }
+  .ws-quest-done { font-weight: 700; }
+  .ws-not-yet { margin: .3rem 0 0; padding: .35rem .5rem; border-radius: 8px; background: color-mix(in srgb, var(--warn) 15%, transparent); }
+  .ws-step { background: none; text-align: left; border-radius: 10px; padding: .3em .4em; width: 100%; }
+  .ws-sample { font-size: .85rem; font-style: italic; }
+  .ws-step-next .ws-step { font-weight: 700; }
+  .ws-current-step { margin: .35rem 0; padding: .45rem .6rem; background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 10px; }
+  .ws-current-step small { color: var(--faint); font-weight: 600; }
+  .ws-step-say { font-weight: 700; margin: .15rem 0 .3rem; }
+  .ws-suggestions { list-style: none; padding: 0; margin: .3rem 0; }
+  .ws-suggestions li { padding: .3rem 0; border-top: 1px dashed #0002; }
+  .ws-meter { position: relative; text-align: left; font-weight: 600; background: linear-gradient(90deg, color-mix(in srgb, var(--kind-place) 45%, transparent) var(--health, 0%), var(--soft) var(--health, 0%)); }
+  .ws-meter.empty { font-weight: 400; font-style: italic; background: var(--soft); }
+  @media (min-width: 1024px) {
+    .ws-note { grid-area: main; align-self: start; justify-self: start; width: 23rem; margin: .8rem; max-height: calc(100% - 1.6rem); }
+    .ws-note-toggle { display: none; }
+  }
+</style>
+
+<template>
+  <section class="ws-note" aria-label="Quest"><div class="ws-note-head">${n.meter && (n.meter.empty
+    ? html`<button type="button" class="ws-meter empty" data-act="${n.meter.open}">A first page. Add a place to stand in.</button>`
+    : html`<button type="button" class="ws-meter" aria-label="Game health ${n.meter.percent} percent: show the checks" style="--health:${n.meter.percent}%" data-act="${n.meter.open}"><span>Health ${n.meter.percent}%</span></button>`)}<button type="button" class="ws-note-toggle narrow-only" aria-expanded="${String(n.open)}" data-act="${n.toggle}">${n.open ? "Hide" : "Quest"}</button></div>${n.open && html`<div class="ws-note-body">${n.finished
+    ? html`<p class="ws-quest-number">${n.finished.heading}</p><p class="ws-quest-done">✔ Done: ${n.finished.aim}</p><div class="ws-row"><button type="button" class="main" data-coach="try-it" data-act="${n.finished.tryIt}">▶ Try it</button><button type="button" data-act="${n.finished.next}">Next quest →</button></div>`
+    : n.follow ? html`<p class="ws-quest-number">${n.follow.heading}</p><p class="ws-quest-aim">${n.follow.aim}</p><div class="ws-current-step" aria-live="polite"><small>Step ${n.follow.index + 1} of ${n.follow.total}</small><p class="ws-step-say">${n.follow.say}</p><div class="ws-row">${n.follow.back && html`<button type="button" data-act="${n.follow.back}">← Back</button>`}${n.follow.done ? html`<button type="button" class="main" data-coach="quest-done" data-act="${n.follow.done}">Done ✔</button>` : html`<button type="button" class="main" data-act="${n.follow.next}">Next step →</button>`}<button type="button" aria-expanded="${String(n.follow.allSteps)}" data-act="${n.follow.toggleAll}">${n.follow.allSteps ? "Hide steps" : "All steps"}</button></div>${n.follow.sample && html`<button type="button" class="ws-sample" data-act="${n.follow.sample.use}">Use: “${n.follow.sample.text}”</button>`}${n.follow.notYet && html`<p class="ws-not-yet" role="status">Not yet: your game does not do this yet. Look at the steps again, then press Done.</p>`}</div>${n.follow.steps && html`<ol class="ws-steps">${n.follow.steps.map((step) => html`<li class="${step.current ? "ws-step-next" : ""}"><button type="button" class="ws-step"${attrs({ "aria-current": step.current ? "step" : null })} data-act="${step.go}">${step.say}</button></li>`)}</ol>`}${n.follow.chapter ? html`<div class="ws-row"><button type="button" data-act="${n.follow.skip}">Skip, I know this</button></div>` : html`<button type="button" data-act="${n.follow.stop}">Stop</button>`}`
+    : n.shown ? html`<p class="ws-quest-number">${n.shown.heading}</p><p class="ws-quest-aim">${n.shown.aim}</p><div class="ws-row"><button type="button" class="main" data-act="${n.shown.start}">Start</button><button type="button" data-act="${n.shown.skip}">Skip, I know this</button></div>`
+    : html`<p class="ws-quest-number">First chapter complete · Rank: ${n.suggest.rank}</p>${n.suggest.list.length > 0
+      ? html`<p>What your game could use next:</p><ul class="ws-suggestions">${n.suggest.list.map((s) => html`<li><p>${s.aim}</p><div class="ws-row">${s.start ? html`<button type="button" class="main" data-act="${s.start}">Start</button>` : html`<button type="button" data-act="${s.go}">Go there</button>`}${s.done && html`<button type="button" class="main" data-coach="quest-done" data-act="${s.done}">Done ✔</button>`}<button type="button" data-act="${s.notNow}">Not now</button></div>${s.notYet && html`<p class="ws-not-yet" role="status">Not yet: your game does not do this yet. Look at the steps again, then press Done.</p>`}</li>`)}</ul>`
+      : html`<p>${n.suggest.allUnlocked ? "Nothing is missing, and every tool is yours. Play it, or keep writing." : "Nothing is missing. Play it, or keep writing. More tools… under + Pin shows what you can still learn."}</p><div class="ws-row"><button type="button" data-act="${n.suggest.play}">▶ Play</button><button type="button" data-act="${n.suggest.again}">Look again</button></div>`}`}</div>`}</section>
+</template>
+
+<script>
+  element({
+    /* Every function of the note becomes the number of its button (as text, so the first one is not 0). */
+    data: ({ model }, el) => {
+      const bind = (value) => (typeof value === "function" ? String(el.act(value))
+        : Array.isArray(value) ? value.map(bind)
+          : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, bind(inner)])) : value);
+      return { n: bind(model ?? { open: false, meter: null }) };
+    },
+  });
+</script>

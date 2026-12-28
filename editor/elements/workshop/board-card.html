@@ -1,0 +1,21 @@
+<!-- BOARD CARD: one document as an index card on the board or in the stack: its kind, its name and the start of its
+     text, and marks (unfinished, new, cannot be read, ⚠ problems that show where). -->
+<template>
+  <article class="ws-card kind-${c.kind}${c.lit ? " lit" : ""}${c.dim ? " dim" : ""}" data-id="${c.id}" data-coach="card:${c.kind}"${attrs({ style: props.style ?? null })}><button type="button" class="ws-card-button" aria-label="${words}: ${c.title}${c.excerpt ? `. ${c.excerpt}` : ""}"><span class="ws-card-kind" aria-hidden="true">${icon} ${words}</span><strong class="ws-card-title">${c.title}</strong>${c.excerpt && html`<span class="ws-card-excerpt">${c.excerpt}</span>`}</button>${marks && html`<div class="ws-marks">${c.marks.includes("draft") && html`<span class="ws-mark">Unfinished</span>`}${c.marks.includes("new") && html`<span class="ws-mark">New</span>`}${c.marks.includes("broken") && html`<span class="ws-mark bad">Cannot be read</span>`}${c.problems > 0 && html`<button type="button" class="ws-mark bad ws-problem" aria-label="${c.problems} problem${c.problems === 1 ? "" : "s"} in ${c.title}: show where">⚠ ${c.problems}</button>`}</div>`}</article>
+</template>
+
+<script>
+  element({
+    data: ({ item }) => {
+      const { KIND_WORDS, KIND_ICON } = Editor.workshop.card;
+      return {
+        c: item, words: KIND_WORDS[item.kind] ?? item.kind, icon: KIND_ICON[item.kind] ?? "📄",
+        marks: ["draft", "new", "broken"].some((mark) => item.marks.includes(mark)) || item.problems > 0,
+      };
+    },
+    events: {
+      "click .ws-card-button": (event, target, el) => el.props.options.onTap?.(el.props.item, event),
+      "click .ws-problem": (event, target, el) => { event.stopPropagation(); el.props.options.onProblem?.(el.props.item); },
+    },
+  });
+</script>

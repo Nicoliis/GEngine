@@ -1,0 +1,22 @@
+<!-- STAMP: the ink stamp of a celebration ("✔ Done", "🏅 Badge"); it goes away by itself or with a tap, and with reduced
+     motion it does not move. -->
+<style global>
+  /* Moved as written from editor/workshop/workshop.css: the same rules, in the same order. */
+  .ws-stamp { position: absolute; right: .8rem; top: .4rem; z-index: 6; font-weight: 800; font-size: 1.1rem; color: var(--warn); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 3px solid var(--warn); border-radius: 10px; padding: .1em .6em; rotate: -8deg; animation: ws-stamp .6s cubic-bezier(.2, 1.6, .4, 1); transition: transform .4s ease-in, opacity .4s; }
+  .ws-stamp.leaving { opacity: 0; }
+  .ws-stamp.still { animation: none; transition: none; }
+  @keyframes ws-stamp { from { scale: 2.2; opacity: 0; } to { scale: 1; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ws-stamp { animation: none; transition: none; }
+  }
+</style>
+
+<template>
+  <button type="button" class="ws-stamp${props.still ? " still" : ""}" aria-hidden="true" tabindex="-1">${props.text}</button>
+</template>
+
+<script>
+  element({
+    events: { click: (event, target, el) => el.props.finish() },
+  });
+</script>

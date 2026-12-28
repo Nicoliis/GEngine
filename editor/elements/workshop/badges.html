@@ -1,0 +1,5 @@
+<!-- BADGES: the badges of this game, earned while its files meet them, and the milestones as ladders: how far the game
+     has got, the next step, and every step it has reached. -->
+<template>
+  <div><p>${props.earned} of ${props.total} earned. A badge stays while the game meets it.</p><ul class="ws-badges">${props.singles.map((badge) => html`<li class="${badge.has ? "earned" : "outline"}"><span class="ws-badge-mark" aria-hidden="true">${badge.has ? "🏅" : "○"}</span><strong>${badge.name}</strong><span>${badge.has ? " Earned by this game." : ` Not yet: ${badge.hint}`}</span></li>`)}</ul><h3 class="ws-more-title">Milestones</h3><ul class="ws-badges ws-ladders">${props.ladders.map((ladder) => html`<li class="${ladder.top ? "earned" : "outline"}"><span class="ws-badge-mark" aria-hidden="true">${ladder.top ? "🏅" : "○"}</span><div><strong>${ladder.title}</strong><p>${ladder.words}</p><ol class="ws-steps" aria-label="${ladder.name} steps">${ladder.steps.map((step) => html`<li class="${step.has ? "earned" : ""}" title="${step.name}"><span class="ws-unseen">${step.has ? "Earned: " : "Not yet: "}</span>${step.at}</li>`)}</ol></div></li>`)}</ul></div>
+</template>

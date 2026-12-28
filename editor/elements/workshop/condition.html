@@ -1,0 +1,48 @@
+<!-- CHECKS: a condition on the card, as checks joined by one word ("and", "or"…); the join is a tap to change, each
+     check has its own blanks and ✕, and "+ and…" adds one. Unfinished checks stay on the card until they are whole. -->
+<template>
+  <div class="ws-condition">${label && html`<span class="ws-word">${label}</span>`}<ul class="ws-checks">${rows.map((row) => html`<li class="ws-check${row.done ? "" : " unfinished"}">${row.join && html`<button type="button" class="ws-seg ws-and" aria-label="Joined by &quot;${row.join}&quot;: change how the checks are joined" data-act="${row.joinId}">${row.join}</button>`}${row.bits.map((bit) => (bit.select
+      ? html`<select class="ws-op" aria-label="Compared how" data-change="${bit.select.id}">${bit.select.options.map(([value, words]) => html`<option value="${value}" ?selected="${value === bit.select.value}">${words}</option>`)}</select>`
+      : part(bit.el, bit.props)))}<button type="button" class="ws-x" aria-label="Remove this check" data-act="${row.remove}">✕</button></li>`)}</ul><button type="button" class="ws-add" data-coach="add-check" data-act="${add.id}">${add.label}</button></div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      const C = Editor.workshop.card;
+      const { part, env } = props;
+      /* The same condition is kept while the card stays; a new one (the card drawn again) starts afresh. */
+      if (el.state.part !== part) { el.state.part = part; el.state.model = C.conditions(part, env); }
+      const model = el.state.model;
+      model.draw = () => el.redraw();
+      const items = model.items();
+      const change = (i, patch) => model.commit(items.map((item, j) => (j === i ? { ...item, ...patch } : item)));
+      const named = (i, kind, key, label) => ({ el: "workshop/name-blank", props: { kind, value: items[i][key], env, label, choose: (r) => { if (r.create) env.pendingCreate = r.create; change(i, { [key]: r.name }); } } });
+      const negate = (i, yes, no) => ({ el: "workshop/choice-blank", props: { options: [{ value: false, label: yes }, { value: true, label: no }], value: Boolean(items[i].not), set: (not) => change(i, { not }), label: "Is it true or not" } });
+      const { termsOf, sideOf } = Editor.workshop.pins.helpers;
+      const amount = (i, side, fresh, label) => ({ el: "workshop/amount", props: { terms: termsOf(items[i][side]) ?? [{ sign: 1, v: C.TERM_NEW[fresh]() }], set: (terms) => change(i, { [side]: sideOf(terms) }), env, label, dice: Boolean(part.dice) } });
+      const bitsOf = (check, i) => {
+        switch (check.kind) {
+          case "carrying": return [negate(i, "carries", "does not carry"), named(i, "item", "item")];
+          case "knows": return [negate(i, "knows", "does not know"), named(i, "lore", "lore")];
+          case "visited": return [negate(i, "has been to", "has not been to"), named(i, "place", "place")];
+          case "flag": return [named(i, "flag", "name", "What is remembered"), negate(i, "is remembered", "is not remembered")];
+          case "compare": return [amount(i, "left", "stat", "The left side"), { select: { options: C.OPS, value: check.op, id: el.act((event, target) => change(i, { op: target.value })) } }, amount(i, "right", "number", "The right side")];
+        }
+        return [];
+      };
+      return {
+        label: items.length && part.optional ? part.label ?? "only if" : "",
+        rows: items.map((check, i) => ({
+          done: C.completeCheck(check), bits: bitsOf(check, i),
+          join: i > 0 ? model.join : "", joinId: el.act((event, target) => model.joinMenu(target.closest(".ws-checks") ?? target)),
+          remove: el.act(() => model.commit(items.filter((_, j) => j !== i))),
+        })),
+        add: {
+          label: items.length ? `+ ${model.join}…` : part.optional ? `+ ${part.label ?? "only if"}…` : "+ Choose what it needs…",
+          id: el.act((event, target) => model.addMenu(target)),
+        },
+      };
+    },
+  });
+</script>

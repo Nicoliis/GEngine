@@ -20,4 +20,12 @@ Editor.ELEMENTS = [
   /* quick flows */
   "flows/choose", "flows/pick-many", "flows/number", "flows/name-step", "flows/actions-step", "flows/scene-choices",
   "flows/stat-limits", "flows/list-lines", "flows/frame",
+  /* Workshop mode: the card's writing side */
+  "workshop/name-blank", "workshop/text-blank", "workshop/number-blank", "workshop/choice-blank", "workshop/toggle-blank",
+  "workshop/menu", "workshop/amount", "workshop/condition", "workshop/results", "workshop/pin", "workshop/card-face",
+  "workshop/card-host",
+  /* Workshop mode: the board, the note, the sheets */
+  "workshop/board-card", "workshop/board", "workshop/stack", "workshop/zoom", "workshop/top-bar", "workshop/note",
+  "workshop/sheet", "workshop/new-card", "workshop/new-card-form", "workshop/more-tools", "workshop/profile",
+  "workshop/badges", "workshop/health", "workshop/quest-log", "workshop/picker", "workshop/stamp",
 ];

@@ -1,0 +1,12 @@
+<!-- MORE TOOLS: what is still locked, each with what it does, "Show me" (the quest that teaches it) and "I know this". -->
+<template>
+  ${tools.length
+    ? html`<ul class="ws-tools">${tools.map((tool) => html`<li><strong>${tool.label}</strong><p>${tool.explain}</p><div class="ws-row">${tool.show && html`<button type="button" data-act="${tool.show}">Show me</button>`}<button type="button" data-act="${tool.know}">I know this</button></div></li>`)}</ul>`
+    : html`<p>Every tool is unlocked.</p>`}
+</template>
+
+<script>
+  element({
+    data: ({ tools }, el) => ({ tools: tools.map((tool) => ({ ...tool, show: tool.show ? String(el.act(tool.show)) : "", know: el.act(tool.know) })) }),
+  });
+</script>

@@ -1,0 +1,16 @@
+<!-- NAME BLANK: a blank in a pin's sentence for a name (an item, a place, a stat…): a tap opens the picker. -->
+<template>
+  <button type="button" class="ws-blank${shown ? "" : " empty"}" aria-label="${props.label ?? `Choose a ${props.kind}`}${shown ? `: ${shown}` : ""}">${shown || `choose a ${props.kind === "lore" ? "lore entry" : props.kind}…`}</button>
+</template>
+
+<script>
+  element({
+    data: ({ kind, value }) => ({ shown: Editor.workshop.card.display(kind, value) }),
+    events: {
+      click: async (event, target, el) => {
+        const result = await el.props.env.pick({ kind: el.props.kind });
+        if (result) el.props.choose(result);
+      },
+    },
+  });
+</script>

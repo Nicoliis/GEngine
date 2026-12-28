@@ -13,45 +13,18 @@
 }
 
 /* ---------- top bar ---------- */
-.ws-top { grid-area: top; display: flex; align-items: center; gap: .35rem; padding: .45rem .5rem; background: var(--panel); box-shadow: var(--shadow); z-index: 40; position: relative; }
-.ws-top > button { padding-inline: .65em; white-space: nowrap; }
-.ws-top .grow { flex: 1; }
-.ws-more { position: absolute; z-index: 30; top: calc(100% + .3rem); right: .5rem; width: min(18rem, 92vw); display: flex; flex-direction: column; gap: .4rem; padding: .7rem; background: var(--panel); border-radius: 18px; box-shadow: 0 20px 60px #0005; }
-.ws-more > button, .ws-more-group > button { width: 100%; text-align: left; }
-.ws-more { max-height: calc(100dvh - 4.5rem); overflow: auto; }
-.ws-more-title { margin: .5rem 0 0; padding-top: .5rem; border-top: 1px solid color-mix(in srgb, var(--faint) 30%, transparent); font-size: .75rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
-.ws-more-group { display: flex; flex-direction: column; gap: .4rem; }
-.ws-view-choice[aria-pressed="true"] { background: var(--accent); color: var(--panel); font-weight: 600; }
 
 /* ---------- the sticky note ---------- */
 #workshop.following .ws-note { max-height: 38dvh; }
-.ws-note { grid-area: note; position: relative; padding: .55rem .7rem; background: light-dark(#fff3a8, #4a4426); color: var(--ink); border-radius: 4px 4px 14px 4px; box-shadow: 0 2px 0 #0001, 0 8px 18px #0002; z-index: 4; max-height: 45dvh; overflow: auto; }
-.ws-note p { margin: .2rem 0; }
-.ws-note-head { display: flex; gap: .5rem; align-items: center; }
-.ws-note-head .ws-meter { flex: 1; }
-.ws-quest-number { font-size: .8rem; color: var(--faint); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
-.ws-quest-aim { font-size: 1.05rem; font-weight: 600; }
-.ws-quest-done { font-weight: 700; }
-.ws-not-yet { margin: .3rem 0 0; padding: .35rem .5rem; border-radius: 8px; background: color-mix(in srgb, var(--warn) 15%, transparent); }
 .ws-quest-log .ws-badges li { align-items: flex-start; }
 .ws-quest-log .ws-badges p { margin: .15rem 0; }
 .ws-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .4rem; }
 .ws-steps { margin: .3rem 0; padding-left: 1.3rem; }
 .ws-steps li { margin: .25rem 0; }
-.ws-step { background: none; text-align: left; border-radius: 10px; padding: .3em .4em; width: 100%; }
-.ws-sample { font-size: .85rem; font-style: italic; }
-.ws-step-next .ws-step { font-weight: 700; }
 /* The step being followed, one at a time, with Back and Next. */
-.ws-current-step { margin: .35rem 0; padding: .45rem .6rem; background: color-mix(in srgb, var(--panel) 55%, transparent); border-radius: 10px; }
-.ws-current-step small { color: var(--faint); font-weight: 600; }
-.ws-step-say { font-weight: 700; margin: .15rem 0 .3rem; }
 .ws-hint { font-size: .85rem; color: var(--faint); }
-.ws-suggestions { list-style: none; padding: 0; margin: .3rem 0; }
-.ws-suggestions li { padding: .3rem 0; border-top: 1px dashed #0002; }
 
 /* The health meter: the percentage in words, and a bar. */
-.ws-meter { position: relative; text-align: left; font-weight: 600; background: linear-gradient(90deg, color-mix(in srgb, var(--kind-place) 45%, transparent) var(--health, 0%), var(--soft) var(--health, 0%)); }
-.ws-meter.empty { font-weight: 400; font-style: italic; background: var(--soft); }
 
 /* ---------- the board ---------- */
 .ws-viewport, .ws-stack { grid-area: main; min-height: 0; }
@@ -179,33 +152,17 @@ button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
 
 /* ---------- the picker ---------- */
 /* The picker also opens in the lower part, over the card, from the bottom; it scrolls on its own. */
-.ws-picker[open] { grid-area: main; position: relative; z-index: 25; align-self: end; display: block; width: 100%; max-width: none; max-height: 100%; overflow: auto; margin: 0; border: 0; border-radius: 20px 20px 0 0; padding: .8rem; background: var(--panel); color: var(--ink); box-shadow: 0 -10px 50px #0006; }
-.ws-choices { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
-.ws-choice-row { display: flex; gap: .4rem; }
-.ws-choice { flex: 1; text-align: left; font-weight: 600; border-radius: 12px; }
-.ws-uses-toggle { font-size: .8rem; color: var(--faint); }
-.ws-uses { margin: .2rem 0 .3rem 1rem; padding-left: 1rem; color: var(--faint); font-size: .85rem; }
-.ws-new { display: flex; gap: .4rem; margin-top: .4rem; }
-.ws-new-toggle { width: 100%; margin-top: .4rem; border: 2px dashed color-mix(in srgb, var(--accent) 45%, transparent); background: none; }
-.ws-empty { color: var(--faint); }
 
 /* ---------- celebrations ---------- */
 .ws-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-.ws-stamp { position: absolute; right: .8rem; top: .4rem; z-index: 6; font-weight: 800; font-size: 1.1rem; color: var(--warn); background: color-mix(in srgb, var(--panel) 85%, transparent); border: 3px solid var(--warn); border-radius: 10px; padding: .1em .6em; rotate: -8deg; animation: ws-stamp .6s cubic-bezier(.2, 1.6, .4, 1); transition: transform .4s ease-in, opacity .4s; }
-.ws-stamp.leaving { opacity: 0; }
-.ws-stamp.still { animation: none; transition: none; }
-@keyframes ws-stamp { from { scale: 2.2; opacity: 0; } to { scale: 1; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .ws-stamp, .ws-coached { animation: none; transition: none; }
+  .ws-coached { animation: none; transition: none; }
 }
 
 /* ---------- from 1024 px: the board fills the window, the note floats, a card opens beside the board ---------- */
 @media (min-width: 1024px) {
   #workshop { grid-template: "top" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
-  .ws-note { grid-area: main; align-self: start; justify-self: start; width: 23rem; margin: .8rem; max-height: calc(100% - 1.6rem); }
-  .ws-note-toggle { display: none; }
   .ws-sheet { justify-self: end; width: 420px; }
-  .ws-picker[open] { justify-self: end; width: 420px; }
   /* Following a quest: the quest is its own row, not floating over the board. */
   #workshop.following { grid-template: "top" auto "note" auto "main" minmax(0, 1fr) / minmax(0, 1fr); }
   #workshop.following .ws-note { grid-area: note; justify-self: stretch; width: auto; margin: .4rem .5rem 0; max-height: 34dvh; }
@@ -213,6 +170,4 @@ button.ws-problem { min-height: 44px; min-width: 44px; padding: 0 .5em; }
   .ws-stack-group { max-width: 40rem; }
 }
 @media (max-width: 1023.98px) {
-  .ws-top { gap: .25rem; padding: .4rem; }
-  .ws-top > button { padding-inline: .5em; }
 }

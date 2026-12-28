@@ -2,10 +2,9 @@
    decorative SVG layer, and the board moved by a single transform, so panning never re-lays anything out.
    One finger drags, two fingers pinch, the wheel zooms, arrow keys pan, + and − zoom, 0 fits. Below the zoom where
    a card would be smaller than 44 px, a tap zooms in instead of opening. The Stack view lists the same cards as a
-   pile, with their strings as chips: the same information in words, for one hand and for screen readers. */
+   pile, with their strings as chips: the same information in words, for one hand and for screen readers.
+   The board, its cards and the stack are drawn by editor/elements/workshop/ (board, board-card, stack). */
 (() => {
-  const h = (...args) => Editor.h(...args);
-  const SVG = "http://www.w3.org/2000/svg";
   const CARD_W = 168, CARD_H = 88, UNIT_X = 208, UNIT_Y = 136, MARGIN = 28;
   const TAP_MIN = 44 / CARD_H; /* below this zoom a card is too small to tap */
   const STACK_ORDER = ["game", "place", "scene", "section", "item", "stat", "lore", "list", "page", "pile"];
@@ -15,70 +14,45 @@
     entrance: ["Its entrance is", "Entrance of"], joined: ["Goes to", "Reached from"], choices: ["Offers", "Offered by"], draw: ["Draws from", "Drawn by"],
   };
 
-  const card = (item, options) => {
-    const { KIND_WORDS, KIND_ICON } = Editor.workshop.card;
-    const marks = [];
-    if (item.marks.includes("draft")) marks.push(h("span", { className: "ws-mark" }, "Unfinished"));
-    if (item.marks.includes("new")) marks.push(h("span", { className: "ws-mark" }, "New"));
-    if (item.marks.includes("broken")) marks.push(h("span", { className: "ws-mark bad" }, "Cannot be read"));
-    if (item.problems) marks.push(h("button", { type: "button", className: "ws-mark bad ws-problem", "aria-label": `${item.problems} problem${item.problems === 1 ? "" : "s"} in ${item.title}: show where`,
-      onclick: (event) => { event.stopPropagation(); options.onProblem?.(item); } }, `⚠ ${item.problems}`));
-    return h("article", { className: `ws-card kind-${item.kind}${item.lit ? " lit" : ""}${item.dim ? " dim" : ""}`, "data-id": item.id, "data-coach": `card:${item.kind}` },
-      h("button", { type: "button", className: "ws-card-button", "aria-label": `${KIND_WORDS[item.kind] ?? item.kind}: ${item.title}${item.excerpt ? `. ${item.excerpt}` : ""}`,
-        onclick: (event) => options.onTap?.(item, event) },
-        h("span", { className: "ws-card-kind", "aria-hidden": "true" }, `${KIND_ICON[item.kind] ?? "📄"} ${KIND_WORDS[item.kind] ?? item.kind}`),
-        h("strong", { className: "ws-card-title" }, item.title),
-        item.excerpt ? h("span", { className: "ws-card-excerpt" }, item.excerpt) : null),
-      marks.length ? h("div", { className: "ws-marks" }, marks) : null);
-  };
-
   /* ---------- the board ---------- */
 
-  const strings = (model, grid, lit) => {
-    const svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("aria-hidden", "true");
-    svg.classList.add("ws-strings");
-    const defs = document.createElementNS(SVG, "defs");
-    defs.innerHTML = '<marker id="ws-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker>';
-    svg.append(defs);
-    for (const string of model.strings) {
-      const a = grid.get(string.from), b = grid.get(string.to);
-      if (!a || !b) continue;
-      const x1 = MARGIN + a.x * UNIT_X + CARD_W / 2, y1 = MARGIN + a.y * UNIT_Y + CARD_H / 2;
-      const x2 = MARGIN + b.x * UNIT_X + CARD_W / 2, y2 = MARGIN + b.y * UNIT_Y + CARD_H / 2;
-      const sag = Math.min(60, Math.hypot(x2 - x1, y2 - y1) / 6);
-      const path = document.createElementNS(SVG, "path");
-      path.setAttribute("d", `M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 + sag} ${x2},${y2}`);
-      path.classList.add("ws-string", `string-${string.kind}`);
-      if (lit) path.classList.add(string.from === lit || string.to === lit ? "lit" : "dim");
-      if (["oneway", "start", "entrance", "joined", "choices"].includes(string.kind)) path.setAttribute("marker-end", "url(#ws-arrow)");
-      svg.append(path);
-    }
-    return svg;
-  };
+  /* The string between cards: a sagging line from centre to centre, with an arrowhead when it goes one way. */
+  const strings = (model, grid, lit) => model.strings.flatMap((string) => {
+    const a = grid.get(string.from), b = grid.get(string.to);
+    if (!a || !b) return [];
+    const x1 = MARGIN + a.x * UNIT_X + CARD_W / 2, y1 = MARGIN + a.y * UNIT_Y + CARD_H / 2;
+    const x2 = MARGIN + b.x * UNIT_X + CARD_W / 2, y2 = MARGIN + b.y * UNIT_Y + CARD_H / 2;
+    const sag = Math.min(60, Math.hypot(x2 - x1, y2 - y1) / 6);
+    return [{
+      d: `M${x1},${y1} Q${(x1 + x2) / 2},${(y1 + y2) / 2 + sag} ${x2},${y2}`,
+      cls: `ws-string string-${string.kind}${lit ? (string.from === lit || string.to === lit ? " lit" : " dim") : ""}`,
+      arrow: ["oneway", "start", "entrance", "joined", "choices"].includes(string.kind),
+    }];
+  });
 
-  /* Draws the board into its element. Returns the size, for fitting. */
+  /* Draws the board into its element (editor/elements/workshop/board.html, in place of the empty one the first time).
+     Returns the size, for fitting. */
   const draw = (boardEl, model, placed, options = {}) => {
     const lit = options.highlight ?? null;
     const near = new Set(lit ? model.strings.filter((s) => s.from === lit || s.to === lit).flatMap((s) => [s.from, s.to]) : []);
     const width = MARGIN * 2 + (placed.width - 1) * UNIT_X + CARD_W, height = MARGIN * 2 + (placed.height - 1) * UNIT_Y + CARD_H;
-    const svg = strings(model, placed.grid, lit);
-    svg.setAttribute("width", width);
-    svg.setAttribute("height", height);
-    const labels = [];
-    if (placed.unreachedRow !== null) labels.push(h("p", { className: "ws-band", style: `top:${MARGIN + placed.unreachedRow * UNIT_Y - 30}px` }, "Not reached yet"));
-    if (placed.drawerTop !== null) labels.push(h("p", { className: "ws-band", style: `top:${MARGIN + placed.drawerTop * UNIT_Y - 30}px` }, "Drawers: items, stats, lore and more"));
-    const cards = model.cards.map((item) => {
+    const bands = [];
+    if (placed.unreachedRow !== null) bands.push({ top: MARGIN + placed.unreachedRow * UNIT_Y - 30, text: "Not reached yet" });
+    if (placed.drawerTop !== null) bands.push({ top: MARGIN + placed.drawerTop * UNIT_Y - 30, text: "Drawers: items, stats, lore and more" });
+    const cards = model.cards.flatMap((item) => {
       const at = placed.grid.get(item.id);
-      if (!at) return null;
-      const node = card({ ...item, lit: lit && near.has(item.id), dim: lit && !near.has(item.id) && item.id !== lit }, options);
-      node.style.left = `${MARGIN + at.x * UNIT_X}px`;
-      node.style.top = `${MARGIN + at.y * UNIT_Y}px`;
-      return node;
+      if (!at) return [];
+      return [{ item: { ...item, lit: lit && near.has(item.id), dim: lit && !near.has(item.id) && item.id !== lit }, options, style: `left: ${MARGIN + at.x * UNIT_X}px; top: ${MARGIN + at.y * UNIT_Y}px;` }];
     });
-    boardEl.style.width = `${width}px`;
-    boardEl.style.height = `${height}px`;
-    boardEl.replaceChildren(svg, ...labels, ...cards.filter(Boolean));
+    const board = { width, height, strings: strings(model, placed.grid, lit), bands, cards };
+    let el = Editor.ui.instance(boardEl);
+    if (!el || el.root !== boardEl) {
+      const node = Editor.ui.mount("workshop/board", { board });
+      boardEl.replaceWith(node);
+      el = Editor.ui.instance(node);
+    } else el.update({ board });
+    el.root.style.width = `${width}px`;
+    el.root.style.height = `${height}px`;
     return { width, height };
   };
 
@@ -194,21 +168,25 @@
 
   /* ---------- the stack ---------- */
 
-  const stack = (host, model, options = {}) => {
+  /* What the stack shows (editor/elements/workshop/stack.html): the cards by kind, each with its strings as chips. */
+  const stack = (model, options = {}) => {
     const byId = new Map(model.cards.map((item) => [item.id, item]));
     const groups = STACK_ORDER.map((kind) => [kind, model.cards.filter((item) => item.kind === kind)]).filter(([, items]) => items.length);
-    host.replaceChildren(...groups.map(([kind, items]) => h("section", { className: "ws-stack-group" },
-      h("h2", {}, GROUP_WORDS[kind] ?? kind),
-      h("ul", {}, items.map((item) => {
-        const chips = model.strings.filter((s) => s.from === item.id || s.to === item.id).map((s) => {
-          const out = s.from === item.id;
-          const other = byId.get(out ? s.to : s.from);
-          if (!other) return null;
-          const [there, back] = CHIP_WORDS[s.kind] ?? ["Linked with", "Linked with"];
-          return h("button", { type: "button", className: "ws-chip", onclick: () => options.onTap?.(other) }, `${out ? there : back} ${other.title}`);
-        }).filter(Boolean);
-        return h("li", {}, card(item, options), chips.length ? h("div", { className: "ws-chips" }, chips) : null);
-      })))));
+    return {
+      groups: groups.map(([kind, items]) => ({
+        title: GROUP_WORDS[kind] ?? kind,
+        items: items.map((item) => ({
+          card: { item, options },
+          chips: model.strings.filter((s) => s.from === item.id || s.to === item.id).flatMap((s) => {
+            const out = s.from === item.id;
+            const other = byId.get(out ? s.to : s.from);
+            if (!other) return [];
+            const [there, back] = CHIP_WORDS[s.kind] ?? ["Linked with", "Linked with"];
+            return [{ text: `${out ? there : back} ${other.title}`, tap: () => options.onTap?.(other) }];
+          }),
+        })),
+      })),
+    };
   };
 
   Object.assign(Editor.workshop.board, { draw, camera, stack, CARD_W, CARD_H, UNIT_X, UNIT_Y, MARGIN, TAP_MIN });

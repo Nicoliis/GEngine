@@ -6,7 +6,6 @@
    with the pin's change, as one undoable change. */
 (() => {
   const { pick: field } = Engine;
-  const h = (...args) => Editor.h(...args);
   const recent = new Map(); /* kind -> names, most recent first, for this session */
 
   const WORDS = { place: "place", item: "item", stat: "stat", lore: "lore entry", flag: "flag" };
@@ -65,9 +64,10 @@
   };
 
   let dialog = null;
+  /* The sheet (editor/elements/workshop/picker.html), in the lower part of Workshop mode, under the quest, which stays
+     in view; Escape closes it (workshop.js). */
   const sheet = () => {
-    if (!dialog) dialog = h("dialog", { className: "ws-picker", "aria-labelledby": "ws-picker-title" });
-    /* In the lower part of Workshop mode, under the quest, which stays in view; Escape closes it (workshop.js). */
+    if (!dialog) dialog = Editor.ui.mount("workshop/picker", { session: null });
     const host = Editor.workshop.host?.() ?? document.body;
     if (dialog.parentNode !== host) host.append(dialog);
     return dialog;
@@ -90,51 +90,24 @@
       resolve(value);
     };
     const nameOf = (entity) => (kind === "flag" ? entity.display : Editor.workshop.pins.helpers.nameFor(entity.name, Editor.app?.library?.()));
-
-    const filter = h("input", { type: "search", placeholder: `Find a ${WORDS[kind]}`, "aria-label": `Find a ${WORDS[kind]}` });
-    const list = h("ul", { className: "ws-choices" });
-    const draw = () => {
-      const wanted = filter.value.trim().toLowerCase();
-      list.replaceChildren(...entities.filter((entity) => !wanted || entity.display.toLowerCase().includes(wanted)).map((entity) => {
-        const uses = usesOf(entity);
-        const where = h("ul", { className: "ws-uses", hidden: true }, uses.length ? uses.map((text) => h("li", {}, text)) : h("li", {}, "Not used anywhere yet."));
-        const more = h("button", { type: "button", className: "ws-uses-toggle", "aria-expanded": "false", "aria-label": `Where ${entity.display} is used` },
-          uses.length === 1 ? "Used in 1 place" : `Used in ${uses.length} places`);
-        more.onclick = () => { where.hidden = !where.hidden; more.setAttribute("aria-expanded", String(!where.hidden)); };
-        return h("li", {},
-          h("div", { className: "ws-choice-row" },
-            h("button", { type: "button", className: "ws-choice", onclick: () => finish({ name: nameOf(entity), key: entity.name }) }, entity.display),
-            more),
-          where);
-      }));
+    const session = {
+      title: title ?? `Choose a ${WORDS[kind]}`, word: WORDS[kind], entities, filter: "", open: new Set(), fresh: false,
+      finish,
+      choose: (name) => { const entity = entities.find((e) => e.name === name); if (entity) finish({ name: nameOf(entity), key: entity.name }); },
+      create: (input) => {
+        const text = input.value.trim();
+        if (!text) { input.focus(); return; }
+        if (kind === "flag") return finish({ name: Editor.slugOf(text) });
+        const made = newDocument(kind, text);
+        finish({ name: Editor.workshop.pins.helpers.nameFor(made.key, Editor.app?.library?.()), key: made.key, create: made });
+      },
+      /* A close event from an earlier pick arrives while this one is open again: it is not a Cancel. */
+      closed: () => { if (!box.open) finish(null); },
     };
-    filter.oninput = draw;
-
-    const typed = h("input", { type: "text", placeholder: `Name of the new ${WORDS[kind]}`, "aria-label": `Name of the new ${WORDS[kind]}` });
-    const create = () => {
-      const text = typed.value.trim();
-      if (!text) { typed.focus(); return; }
-      if (kind === "flag") return finish({ name: Editor.slugOf(text) });
-      const made = newDocument(kind, text);
-      finish({ name: Editor.workshop.pins.helpers.nameFor(made.key, Editor.app?.library?.()), key: made.key, create: made });
-    };
-    typed.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); create(); } };
-    const fresh = h("div", { className: "ws-new", hidden: true }, typed, h("button", { type: "button", className: "main", onclick: create }, "Make it"));
-    const newButton = h("button", { type: "button", className: "ws-new-toggle", onclick: () => { fresh.hidden = false; newButton.hidden = true; typed.focus(); } }, `New ${WORDS[kind]}…`);
-
-    Editor.fill(box,
-      h("div", { className: "ws-sheet-head" },
-        h("h2", { id: "ws-picker-title" }, title ?? `Choose a ${WORDS[kind]}`),
-        h("button", { type: "button", onclick: () => finish(null) }, "Cancel")),
-      entities.length > 6 ? filter : null,
-      entities.length ? list : h("p", { className: "ws-empty" }, `There is no ${WORDS[kind]} yet.`),
-      newButton, fresh);
-    draw();
     if (box.open) box.close();
-    /* A close event from an earlier pick arrives while this one is open again: it is not a Cancel. */
-    box.onclose = () => { if (!box.open) finish(null); };
+    Editor.ui.instance(box).update({ session });
     box.show();
-    (entities.length ? (entities.length > 6 ? filter : list.querySelector("button")) : newButton)?.focus();
+    (entities.length ? (entities.length > 6 ? box.querySelector(".ws-filter") : box.querySelector(".ws-choices button")) : box.querySelector(".ws-new-toggle"))?.focus();
   });
 
   Editor.workshop = Editor.workshop ?? {};

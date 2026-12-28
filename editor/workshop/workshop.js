@@ -5,9 +5,10 @@
    The quest note is different: it moves only when the author presses something (Start, Next step, Back, Done ✔,
    Next quest, Skip). A quest is completed, recorded and stamped when Done ✔ finds the files doing what it asks.
    Badges belong to the game: it has a badge while its files meet it. One it gains while being edited is stamped;
-   the ones it already has when it is opened are shown quietly. */
+   the ones it already has when it is opened are shown quietly.
+   Everything here is drawn by elements in editor/elements/workshop/ (top-bar, note, board, stack, zoom, sheet and what
+   the sheets hold); each replaces its empty placeholder in editor/index.html the first time it is drawn. */
 (() => {
-  const h = (...args) => Editor.h(...args);
   const W = Editor.workshop;
   const $ = (selector) => document.querySelector(`#workshop ${selector}`);
 
@@ -27,59 +28,42 @@
   const say = (text) => { const node = document.getElementById("ws-say"); if (node) node.textContent = text; };
   const titleOf = (path) => Editor.app.titleOfDoc(path, Editor.app.documents().get(path));
 
+  /* ---------- the parts of Workshop mode, as elements ---------- */
+
+  const shown = {};
+  /* The element `name` in place of the placeholder `selector` the first time, then updated in place. */
+  const show = (selector, name, props) => {
+    if (shown[name]?.root.isConnected) { shown[name].update(props); return shown[name].root; }
+    const node = Editor.ui.mount(`workshop/${name}`, props);
+    $(selector).replaceWith(node);
+    shown[name] = Editor.ui.instance(node);
+    return node;
+  };
+
   /* ---------- the top bar ---------- */
 
-  const button = (label, onclick, extra = {}) => h("button", { type: "button", onclick, ...extra }, label);
+  let moreOpen = false;
+  const topActions = {
+    save: () => Editor.app.save(), undo: () => Editor.app.undo(), redo: () => Editor.app.redo(), play: () => Editor.app.play(),
+    newCard: () => newCardSheet(), toggleView: () => toggleView(), quests: () => questLog(), badges: () => badgesSheet(), advanced: () => toAdvanced(),
+    toggleMore: () => more(),
+    moreRedo: () => { closeMore(); Editor.app.redo(); }, moreQuests: () => { closeMore(); questLog(); }, moreBadges: () => { closeMore(); badgesSheet(); },
+    moreProfile: () => { closeMore(); profileSheet(); },
+    /* The three ways to look at the game, as one choice. */
+    view: (view) => { closeMore(); if (view === "advanced") toAdvanced(); else setView(view); },
+    openFolder: () => { closeMore(); Editor.app.openFolder(); }, openZip: () => { closeMore(); Editor.app.openZip(); },
+    newGame: () => { closeMore(); Editor.app.newGame({ workshop: true }); },
+  };
+  const buttons = () => show(".ws-top", "top-bar", {
+    save: document.getElementById("save").textContent, canUndo: Editor.history.canUndo, canRedo: Editor.history.canRedo,
+    view: currentView(), moreOpen, actions: topActions,
+  });
   const more = () => {
-    const box = $(".ws-more");
-    const open = box.hidden;
-    box.hidden = !open;
-    $(".ws-more-toggle").setAttribute("aria-expanded", String(open));
-    if (open) box.querySelector("button")?.focus();
+    moreOpen = !moreOpen;
+    buttons();
+    if (moreOpen) $(".ws-more")?.querySelector("button")?.focus();
   };
-  const closeMore = () => { const box = $(".ws-more"); if (box && !box.hidden) { box.hidden = true; $(".ws-more-toggle").setAttribute("aria-expanded", "false"); } };
-
-  const buildTop = () => {
-    const viewLabel = () => (currentView() === "stack" ? "▦ Board" : "☰ Stack");
-    const top = $(".ws-top");
-    top.replaceChildren(
-      button(document.getElementById("save").textContent, () => Editor.app.save(), { className: "main ws-save" }),
-      button("↶", () => Editor.app.undo(), { className: "ws-undo", "aria-label": "Undo", title: "Undo (Ctrl+Z)" }),
-      button("↷", () => Editor.app.redo(), { className: "ws-redo wide-only", "aria-label": "Redo", title: "Redo (Ctrl+Y)" }),
-      button("▶ Play", () => Editor.app.play(), { "data-coach": "play" }),
-      button("+ New card", () => newCardSheet(), { className: "ws-new-card", "data-coach": "new-card" }),
-      h("span", { className: "grow" }),
-      button(viewLabel(), () => toggleView(), { className: "ws-view wide-only" }),
-      button("📜 Quests", () => questLog(), { className: "wide-only" }),
-      button("🏅 Badges", () => badgesSheet(), { className: "wide-only", "data-drawer": "" }),
-      button("Advanced editor", () => toAdvanced(), { className: "wide-only" }),
-      button("⋯", more, { className: "ws-more-toggle", "aria-label": "More", "aria-expanded": "false", "data-drawer": "" }),
-      h("div", { className: "ws-more", hidden: true },
-        button("↷ Redo", () => { closeMore(); Editor.app.redo(); }, { className: "narrow-only" }),
-        button("📜 Quests", () => { closeMore(); questLog(); }, { className: "narrow-only" }),
-        button("🏅 Badges", () => { closeMore(); badgesSheet(); }, { className: "narrow-only" }),
-        button("Your profile", () => { closeMore(); profileSheet(); }),
-        /* The three ways to look at the game, as one choice. */
-        h("p", { className: "ws-more-title", id: "ws-more-views" }, "View"),
-        h("div", { className: "ws-more-group", role: "group", "aria-labelledby": "ws-more-views" },
-          button("🧷 Workshop board", () => { closeMore(); setView("board"); }, { className: "ws-view-choice", "data-view": "board", "aria-pressed": "false" }),
-          button("☰ Workshop stack", () => { closeMore(); setView("stack"); }, { className: "ws-view-choice", "data-view": "stack", "aria-pressed": "false" }),
-          button("Advanced editor", () => { closeMore(); toAdvanced(); }, { className: "ws-view-choice", "data-view": "advanced", "aria-pressed": "false" })),
-        h("p", { className: "ws-more-title", id: "ws-more-game" }, "Game"),
-        h("div", { className: "ws-more-group", role: "group", "aria-labelledby": "ws-more-game" },
-          button("Open folder", () => { closeMore(); Editor.app.openFolder(); }),
-          button("Open ZIP", () => { closeMore(); Editor.app.openZip(); }),
-          button("New game", () => { closeMore(); Editor.app.newGame({ workshop: true }); }))));
-  };
-  const buttons = () => {
-    const undo = $(".ws-undo"), redo = $(".ws-redo");
-    if (undo) undo.disabled = !Editor.history.canUndo;
-    if (redo) redo.disabled = !Editor.history.canRedo;
-    const save = $(".ws-save");
-    if (save) save.textContent = document.getElementById("save").textContent;
-    for (const node of document.querySelectorAll("#workshop .ws-view")) node.textContent = currentView() === "stack" ? "▦ Board" : "☰ Stack";
-    for (const node of document.querySelectorAll("#workshop .ws-view-choice")) node.setAttribute("aria-pressed", String(node.dataset.view === currentView()));
-  };
+  const closeMore = () => { if (moreOpen) { moreOpen = false; buttons(); } };
 
   const toAdvanced = () => {
     if (state.sheet?.path) Editor.app.open(state.sheet.path);
@@ -124,13 +108,13 @@
 
   const drawBoard = () => {
     if (!state.model) return;
-    const viewport = $(".ws-viewport"), stackEl = $(".ws-stack");
     const view = currentView();
+    const options = { onTap: tap, onProblem: problem, highlight: state.highlight };
+    const stackEl = show(".ws-stack", "stack", view === "stack" ? W.board.stack(state.model, options) : {});
+    const viewport = $(".ws-viewport");
     viewport.hidden = view === "stack";
     stackEl.hidden = view !== "stack";
-    const options = { onTap: tap, onProblem: problem, highlight: state.highlight };
-    if (view === "stack") W.board.stack(stackEl, state.model, options);
-    else {
+    if (view === "board") {
       const size = W.board.draw($(".board"), state.model, state.placed, options);
       state.camera.size(size.width, size.height);
       if (!state.fitted) { state.fitted = true; requestAnimationFrame(() => fitOrStart()); }
@@ -145,10 +129,8 @@
       if (game) { const c = state.camera.cardCentre(game); state.camera.centre(c.x, c.y + 120, 0.8); }
     }
   };
-  const zoomControls = () => h("div", { className: "ws-zoom" },
-    button("Fit", () => state.camera.fit(), { "aria-label": "Fit the whole board" }),
-    button("+", () => { const b = $(".ws-viewport").getBoundingClientRect(); state.camera.zoomAt(1.2, b.width / 2, b.height / 2); }, { "aria-label": "Zoom in" }),
-    button("−", () => { const b = $(".ws-viewport").getBoundingClientRect(); state.camera.zoomAt(1 / 1.2, b.width / 2, b.height / 2); }, { "aria-label": "Zoom out" }));
+  const zoomAt = (factor) => { const b = $(".ws-viewport").getBoundingClientRect(); state.camera.zoomAt(factor, b.width / 2, b.height / 2); };
+  const zoomControls = () => Editor.ui.mount("workshop/zoom", { fit: () => state.camera.fit(), in: () => zoomAt(1.2), out: () => zoomAt(1 / 1.2) });
 
   const reveal = (path) => {
     closeSheet({ stay: true });
@@ -171,11 +153,8 @@
   const sheetEl = () => $(".ws-sheet");
   const openSheet = (title, content, { card = null } = {}) => {
     closeMore();
-    const sheet = sheetEl();
+    const sheet = show(".ws-sheet", "sheet", { title, content, card: Boolean(card), close: () => closeSheet() });
     sheet.hidden = false;
-    sheet.classList.toggle("ws-card-sheet", Boolean(card));
-    if (title) sheet.replaceChildren(h("div", { className: "ws-sheet-head" }, h("h2", {}, title), button("Close", closeSheet)), content);
-    else sheet.replaceChildren(content);
     state.sheet = card ? { path: card, known: textOf(card) } : { other: true };
     /* Another card or sheet starts at its top, not where the last one was scrolled to. */
     sheet.scrollTop = 0;
@@ -188,7 +167,7 @@
     const was = state.sheet?.path;
     Editor.history.flush();
     sheet.hidden = true;
-    sheet.replaceChildren();
+    show(".ws-sheet", "sheet", { title: null, content: null, card: false, close: () => closeSheet() });
     state.sheet = null;
     buttons();
     /* Back on the board at the card just closed, so it is never lost off screen. */
@@ -249,7 +228,7 @@
     if (doc.error) { Editor.reveal({ path, trail: [], view: "text" }); return; }
     /* The open document of the editor, so the question about # comments applies here too (Principle V). */
     if (Editor.app.current() !== path) Editor.app.open(path);
-    const host = h("div", { className: "ws-card-host" });
+    const host = Editor.ui.mount("workshop/card-host", {});
     openSheet(null, host, { card: path });
     state.sheet.view = W.card.render(host, path, env);
     const top = () => { sheetEl().scrollTop = 0; for (const box of host.querySelectorAll("textarea")) box.scrollTop = 0; };
@@ -269,95 +248,91 @@
     const open = offered();
     const kinds = CARD_KINDS.filter(([kind]) => open.has(W.tools.CARD_TOOL[kind]));
     if (!chosen) {
-      openSheet("A new card", h("div", { className: "ws-kinds" },
-        kinds.map(([kind, label, explain]) => h("button", { type: "button", className: `ws-kind-choice kind-${kind}`, "data-coach": `kind:${kind}`, onclick: () => newCardSheet(kind) },
-          h("span", { "aria-hidden": "true" }, W.card.KIND_ICON[kind]), h("strong", {}, label), h("small", {}, explain))),
-        W.tools.allUnlocked(profile()) ? null
-          : h("button", { type: "button", className: "ws-kind-choice", onclick: () => moreToolsSheet() }, h("strong", {}, "More tools…"), h("small", {}, "Kinds of card you have not unlocked yet"))));
+      openSheet("A new card", Editor.ui.mount("workshop/new-card", {
+        kinds: kinds.map(([kind, label, explain]) => ({ kind, label, explain, icon: W.card.KIND_ICON[kind], choose: () => newCardSheet(kind) })),
+        more: W.tools.allUnlocked(profile()) ? null : () => moreToolsSheet(),
+      }));
       return;
     }
     const [, label] = CARD_KINDS.find(([kind]) => kind === chosen);
-    const name = h("input", { type: "text", placeholder: `Name of the ${label.toLowerCase()}`, "aria-label": `Name of the ${label.toLowerCase()}` });
-    const make = () => {
-      const text = name.value.trim();
-      if (!text) { name.focus(); return; }
-      const made = W.newDocument(chosen, text);
-      Editor.app.createDocument(made.path, made.doc, `Created the ${label.toLowerCase()} ${text}`);
-      closeSheet({ stay: true });
-      flip(made.path);
-      sheetEl().querySelector(".ws-text")?.focus();
-    };
-    name.onkeydown = (event) => { if (event.key === "Enter") { event.preventDefault(); make(); } };
-    openSheet(`A new ${label.toLowerCase()}`, h("div", { className: "ws-new-card-form" }, name,
-      h("div", { className: "ws-row" }, button("Back", () => newCardSheet()), button("Done", make, { className: "main" }))));
+    openSheet(`A new ${label.toLowerCase()}`, Editor.ui.mount("workshop/new-card-form", {
+      label: label.toLowerCase(),
+      back: () => newCardSheet(),
+      make: (text) => {
+        const made = W.newDocument(chosen, text);
+        Editor.app.createDocument(made.path, made.doc, `Created the ${label.toLowerCase()} ${text}`);
+        closeSheet({ stay: true });
+        flip(made.path);
+        sheetEl().querySelector(".ws-text")?.focus();
+      },
+    }));
   };
 
   /* More tools…: what is locked, with Show me and I know this. */
   const moreToolsSheet = () => {
     const open = W.tools.unlocked(profile());
-    const locked = W.tools.list.filter((tool) => !open.has(tool.id));
-    openSheet("More tools", locked.length ? h("ul", { className: "ws-tools" }, locked.map((tool) => h("li", {},
-      h("strong", {}, tool.label), h("p", {}, tool.explain),
-      h("div", { className: "ws-row" },
-        tool.quest ? button("Show me", () => { closeSheet(); start(W.quests.get(tool.quest)); }) : null,
-        button("I know this", () => { W.profile.unlock([tool.id]); moreToolsSheet(); say(`${tool.label} unlocked.`); }))))) : h("p", {}, "Every tool is unlocked."));
+    openSheet("More tools", Editor.ui.mount("workshop/more-tools", {
+      tools: W.tools.list.filter((tool) => !open.has(tool.id)).map((tool) => ({
+        label: tool.label, explain: tool.explain,
+        show: tool.quest ? () => { closeSheet(); start(W.quests.get(tool.quest)); } : null,
+        know: () => { W.profile.unlock([tool.id]); moreToolsSheet(); say(`${tool.label} unlocked.`); },
+      })),
+    }));
   };
 
   const profileSheet = () => {
     const p = profile();
     const open = W.tools.unlocked(p);
-    openSheet("Your profile", h("div", { className: "ws-profile" },
-      h("p", { className: "ws-rank" }, `Rank: ${W.profile.rank(p)}`),
-      h("p", {}, `Quests done: ${p.questsDone.length}. Skipped: ${p.skipped.length}.`),
-      h("p", {}, "Tools you have: ", W.tools.list.filter((tool) => open.has(tool.id)).map((tool) => tool.label).join(", "), "."),
-      h("div", { className: "ws-row" },
-        button("Unlock everything", () => { W.profile.unlockAll(W.tools.all()); profileSheet(); say("Every tool is unlocked."); }),
-        button("Start over", () => {
-          if (!confirm("This resets your rank and tools in this browser. Your games, and their badges, are not changed. Continue?")) return;
-          W.profile.startOver();
-          W.profile.update((value) => { value.mode = "workshop"; });
-          state.fresh = true;
-          profileSheet();
-          refresh();
-        }))));
+    openSheet("Your profile", Editor.ui.mount("workshop/profile", {
+      rank: W.profile.rank(p), done: p.questsDone.length, skipped: p.skipped.length,
+      tools: W.tools.list.filter((tool) => open.has(tool.id)).map((tool) => tool.label).join(", "),
+      unlock: () => { W.profile.unlockAll(W.tools.all()); profileSheet(); say("Every tool is unlocked."); },
+      startOver: () => {
+        if (!confirm("This resets your rank and tools in this browser. Your games, and their badges, are not changed. Continue?")) return;
+        W.profile.startOver();
+        W.profile.update((value) => { value.mode = "workshop"; });
+        state.fresh = true;
+        profileSheet();
+        refresh();
+      },
+    }));
   };
 
-  /* The badges of this game: earned while its files meet them. */
+  /* The badges of this game: earned while its files meet them. A ladder is one row: how far this game has got, the
+     next step, and every step it has reached. */
   const badgesSheet = () => {
     const facts = state.facts;
     const has = new Set(facts ? W.badges.earnedBy(facts) : []);
-    const singles = h("ul", { className: "ws-badges" }, W.badges.singles.map((badge) => h("li", { className: has.has(badge.id) ? "earned" : "outline" },
-      h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, has.has(badge.id) ? "🏅" : "○"),
-      h("strong", {}, badge.name), h("span", {}, has.has(badge.id) ? " Earned by this game." : ` Not yet: ${badge.hint}`))));
-    /* A ladder is one row: how far this game has got, the next step, and every step it has reached. */
     const { count } = W.badges;
-    const ladders = h("ul", { className: "ws-badges ws-ladders" }, W.badges.ladders.map((ladder) => {
-      const have = facts ? ladder.count(facts) : 0;
-      const top = [...ladder.steps].reverse().find((step) => has.has(step.id));
-      const next = ladder.steps.find((step) => !has.has(step.id));
-      return h("li", { className: top ? "earned" : "outline" },
-        h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, top ? "🏅" : "○"),
-        h("div", {},
-          h("strong", {}, top ? top.name : ladder.name),
-          h("p", {}, `This game: ${count(have)} ${ladder.what}.` + (next ? ` Next at ${count(next.at)}.` : " Every step earned!")),
-          h("ol", { className: "ws-steps", "aria-label": `${ladder.name} steps` }, ladder.steps.map((step) =>
-            h("li", { className: has.has(step.id) ? "earned" : "", title: step.name },
-              h("span", { className: "ws-unseen" }, has.has(step.id) ? "Earned: " : "Not yet: "), count(step.at))))));
-    }));
     const title = facts?.title && facts.title !== "Untitled game" ? facts.title : "this game";
-    openSheet(`Badges of ${title}`, h("div", {}, h("p", {}, `${has.size} of ${W.badges.list.length} earned. A badge stays while the game meets it.`),
-      singles, h("h3", { className: "ws-more-title" }, "Milestones"), ladders));
+    openSheet(`Badges of ${title}`, Editor.ui.mount("workshop/badges", {
+      earned: has.size, total: W.badges.list.length,
+      singles: W.badges.singles.map((badge) => ({ name: badge.name, hint: badge.hint, has: has.has(badge.id) })),
+      ladders: W.badges.ladders.map((ladder) => {
+        const have = facts ? ladder.count(facts) : 0;
+        const top = [...ladder.steps].reverse().find((step) => has.has(step.id));
+        const next = ladder.steps.find((step) => !has.has(step.id));
+        return {
+          name: ladder.name, top: Boolean(top), title: top ? top.name : ladder.name,
+          words: `This game: ${count(have)} ${ladder.what}.` + (next ? ` Next at ${count(next.at)}.` : " Every step earned!"),
+          steps: ladder.steps.map((step) => ({ name: step.name, has: has.has(step.id), at: count(step.at) })),
+        };
+      }),
+    }));
   };
 
   const healthSheet = () => {
     const result = state.health;
-    openSheet(result.percent === null ? "Game health" : `Game health: ${result.percent}%`, h("ul", { className: "ws-health" }, result.checks.map((check) => {
-      const words = { pass: "✔ Yes", fail: "✘ Not yet", na: "– Not used yet" }[check.status];
-      const path = check.docs.map((key) => state.keyToPath.get(key)).find(Boolean);
-      return h("li", { className: `ws-check-${check.status}` },
-        h("strong", {}, `${words}: ${check.label}`), h("p", {}, check.say),
-        check.status === "fail" && path ? button("Show me", () => reveal(path)) : null);
-    })));
+    openSheet(result.percent === null ? "Game health" : `Game health: ${result.percent}%`, Editor.ui.mount("workshop/health", {
+      checks: result.checks.map((check) => {
+        const path = check.docs.map((key) => state.keyToPath.get(key)).find(Boolean);
+        return {
+          status: check.status, label: check.label, say: check.say,
+          words: { pass: "✔ Yes", fail: "✘ Not yet", na: "– Not used yet" }[check.status],
+          show: check.status === "fail" && path ? () => reveal(path) : null,
+        };
+      }),
+    }));
   };
 
   /* ---------- the sticky note: quest, suggestions, health ---------- */
@@ -365,8 +340,7 @@
   const meter = () => {
     const result = state.health;
     if (!result) return null;
-    if (result.percent === null) return button("A first page. Add a place to stand in.", healthSheet, { className: "ws-meter empty" });
-    return button(h("span", {}, `Health ${result.percent}%`), healthSheet, { className: "ws-meter", "aria-label": `Game health ${result.percent} percent: show the checks`, style: `--health:${result.percent}%` });
+    return result.percent === null ? { empty: true, open: healthSheet } : { percent: result.percent, open: healthSheet };
   };
 
   /* ---------- the quest note: it changes only when the author presses something ---------- */
@@ -375,7 +349,7 @@
      the note came to them. Changes to the files never redraw any of it: a quest is completed by pressing Done ✔,
      which checks the files then (Principle V: whether it is done is still worked out from them). */
 
-  const sample = (step) => (step.sample ? button(`Use: “${step.sample}”`, () => { if (!W.coach.useSample(step.sample)) say("Tap the text box first, then Use."); }, { className: "ws-sample" }) : null);
+  const sample = (step) => (step.sample ? { text: step.sample, use: () => { if (!W.coach.useSample(step.sample)) say("Tap the text box first, then Use."); } } : null);
   const questOf = (id) => (id ? W.quests.get(id) ?? state.suggestions.find((s) => s.id === id) ?? null : null);
   /* The quest being followed, if any: started from the note, the quest log, or Show me. */
   const following = () => (state.facts ? questOf(state.started) : null);
@@ -429,30 +403,22 @@
     W.coach.outline(null);
     drawNote();
   };
-  const notYet = (quest) => (state.notYet === quest.id
-    ? h("p", { className: "ws-not-yet", role: "status" }, "Not yet: your game does not do this yet. Look at the steps again, then press Done.") : null);
-  const doneButton = (quest) => button("Done ✔", () => finish(quest), { className: "main", "data-coach": "quest-done" });
+  const notYet = (quest) => state.notYet === quest.id;
 
-  const followPanel = (quest, heading, ending) => {
+  /* Following a quest one step at a time, for editor/elements/workshop/note.html. */
+  const followPanel = (quest, heading) => {
     const index = stepOf(quest);
     const step = quest.steps[index];
     const last = index === quest.steps.length - 1;
-    return [
-      h("p", { className: "ws-quest-number" }, heading),
-      h("p", { className: "ws-quest-aim" }, quest.aim),
-      h("div", { className: "ws-current-step", "aria-live": "polite" },
-        h("small", {}, `Step ${index + 1} of ${quest.steps.length}`),
-        h("p", { className: "ws-step-say" }, step.say),
-        h("div", { className: "ws-row" },
-          index > 0 ? button("← Back", () => goTo(index - 1)) : null,
-          last ? doneButton(quest) : button("Next step →", () => goTo(index + 1), { className: "main" }),
-          button(allSteps ? "Hide steps" : "All steps", () => { allSteps = !allSteps; drawNote(); }, { "aria-expanded": String(allSteps) })),
-        sample(step),
-        notYet(quest)),
-      allSteps ? h("ol", { className: "ws-steps" }, quest.steps.map((other, i) => h("li", { className: i === index ? "ws-step-next" : "" },
-        button(other.say, () => goTo(i), { className: "ws-step", "aria-current": i === index ? "step" : null })))) : null,
-      ending,
-    ];
+    return {
+      heading, aim: quest.aim, index, total: quest.steps.length, say: step.say,
+      back: index > 0 ? () => goTo(index - 1) : null,
+      done: last ? () => finish(quest) : null,
+      next: last ? null : () => goTo(index + 1),
+      allSteps, toggleAll: () => { allSteps = !allSteps; drawNote(); },
+      sample: sample(step), notYet: notYet(quest),
+      steps: allSteps ? quest.steps.map((other, i) => ({ say: other.say, current: i === index, go: () => goTo(i) })) : null,
+    };
   };
   /* Outline what the shown step is about. */
   const followNext = () => {
@@ -470,54 +436,39 @@
   };
 
   const drawNote = () => {
-    const note = $(".ws-note");
-    if (!note || !state.facts) return;
+    if (!$(".ws-note") || !state.facts) return;
     const p = profile();
-    const parts = [];
     const facts = state.facts;
     const chapterIndex = (quest) => W.quests.chapter.indexOf(quest) + 1;
     const heading = (quest) => (W.quests.chapter.includes(quest) ? `Quest ${chapterIndex(quest)} of ${W.quests.chapter.length} · ${quest.teaches}` : quest.teaches ?? "");
     const finished = questOf(state.finished);
     const followed = !finished && following()?.steps?.length ? following() : null;
     document.getElementById("workshop").classList.toggle("following", Boolean(followed));
-    const skip = (q) => button("Skip, I know this", () => {
+    const skip = (q) => () => {
       W.profile.update((value) => W.quests.skip(value, q.id));
       say(`Skipped: ${q.aim}`);
       advance();
-    });
-
-    if (finished) {
-      parts.push(h("p", { className: "ws-quest-number" }, heading(finished)),
-        h("p", { className: "ws-quest-done" }, "✔ Done: ", finished.aim),
-        h("div", { className: "ws-row" },
-          button("▶ Try it", () => tryIt(finished), { className: "main", "data-coach": "try-it" }),
-          button("Next quest →", advance)));
-    } else if (followed) {
-      parts.push(...followPanel(followed, heading(followed),
-        W.quests.chapter.includes(followed) ? h("div", { className: "ws-row" }, skip(followed)) : button("Stop", advance)));
-    } else if (questOf(state.shown)) {
+    };
+    const model = { meter: meter(), open: state.noteOpen, toggle: () => { state.noteOpen = !state.noteOpen; drawNote(); } };
+    if (finished) model.finished = { heading: heading(finished), aim: finished.aim, tryIt: () => tryIt(finished), next: advance };
+    else if (followed) model.follow = { ...followPanel(followed, heading(followed)), chapter: W.quests.chapter.includes(followed), skip: skip(followed), stop: advance };
+    else if (questOf(state.shown)) {
       const quest = questOf(state.shown);
-      parts.push(h("p", { className: "ws-quest-number" }, heading(quest)),
-        h("p", { className: "ws-quest-aim" }, quest.aim),
-        h("div", { className: "ws-row" }, button("Start", () => start(quest), { className: "main" }), skip(quest)));
+      model.shown = { heading: heading(quest), aim: quest.aim, start: () => start(quest), skip: skip(quest) };
     } else {
-      const list = state.suggestions;
-      parts.push(h("p", { className: "ws-quest-number" }, `First chapter complete · Rank: ${W.profile.rank(p)}`));
-      if (list.length) parts.push(h("p", {}, "What your game could use next:"), h("ul", { className: "ws-suggestions" }, list.map((s) => h("li", {},
-        h("p", {}, s.aim),
-        h("div", { className: "ws-row" },
-          s.steps?.length ? button("Start", () => start(s), { className: "main" })
-            : button("Go there", () => { const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null; if (path) reveal(path); }),
-          s.steps?.length ? null : doneButton(s),
-          button("Not now", () => { state.hidden.set(s.id, s.fingerprint); suggestNow(); drawNote(); })),
-        notYet(s)))));
-      else parts.push(h("p", {}, W.tools.allUnlocked(p)
-        ? "Nothing is missing, and every tool is yours. Play it, or keep writing."
-        : "Nothing is missing. Play it, or keep writing. More tools… under + Pin shows what you can still learn."),
-        h("div", { className: "ws-row" }, button("▶ Play", () => Editor.app.play()), button("Look again", () => { suggestNow(); drawNote(); })));
+      model.suggest = {
+        rank: W.profile.rank(p), allUnlocked: W.tools.allUnlocked(p),
+        play: () => Editor.app.play(), again: () => { suggestNow(); drawNote(); },
+        list: state.suggestions.map((s) => ({
+          aim: s.aim, notYet: notYet(s),
+          start: s.steps?.length ? () => start(s) : null,
+          go: s.steps?.length ? null : () => { const path = s.tryAt ? s.tryAt({ facts, path: pathOfKey, usedAt }) : null; if (path) reveal(path); },
+          done: s.steps?.length ? null : () => finish(s),
+          notNow: () => { state.hidden.set(s.id, s.fingerprint); suggestNow(); drawNote(); },
+        })),
+      };
     }
-    const toggle = button(state.noteOpen ? "Hide" : "Quest", () => { state.noteOpen = !state.noteOpen; drawNote(); }, { className: "ws-note-toggle narrow-only", "aria-expanded": String(state.noteOpen) });
-    Editor.fill(note, h("div", { className: "ws-note-head" }, meter(), toggle), state.noteOpen ? h("div", { className: "ws-note-body" }, parts) : null);
+    show(".ws-note", "note", { model });
     W.coach.again();
   };
 
@@ -529,21 +480,21 @@
     const MARK = { done: "✔", ready: "✔", skipped: "⏭", missing: "○" };
     const row = (q, label) => {
       const st = status(q);
-      return h("li", { className: `ws-log-${st} ${st === "missing" ? "outline" : ""}` },
-        h("span", { className: "ws-badge-mark", "aria-hidden": "true" }, MARK[st]),
-        h("div", {}, h("strong", {}, label), h("p", {}, q.aim), h("small", {}, WORDS[st]),
-          h("div", { className: "ws-row" },
-            st === "done" ? button("▶ Try it", () => { closeSheet(); tryIt(q); })
-              : button(st === "ready" ? "Open it" : "Start", () => { closeSheet(); start(q); }))));
+      return {
+        status: st, mark: MARK[st], label, aim: q.aim, words: WORDS[st],
+        action: st === "done" ? "▶ Try it" : st === "ready" ? "Open it" : "Start",
+        run: st === "done" ? () => { closeSheet(); tryIt(q); } : () => { closeSheet(); start(q); },
+      };
     };
     const chapter = W.quests.chapter, teaching = W.quests.teaching;
     const count = (list) => list.filter((q) => status(q) === "done").length;
-    openSheet("Quests", h("div", { className: "ws-quest-log" },
-      h("p", {}, `First chapter: ${count(chapter)} of ${chapter.length} done · Teaching quests: ${count(teaching)} of ${teaching.length} done · Rank: ${W.profile.rank(p)}`),
-      h("h3", { className: "ws-more-title" }, "First chapter"),
-      h("ul", { className: "ws-badges" }, chapter.map((q, i) => row(q, `Quest ${i + 1} · ${q.teaches}`))),
-      h("h3", { className: "ws-more-title" }, "Teaching quests"),
-      h("ul", { className: "ws-badges" }, teaching.map((q) => row(q, q.teaches)))));
+    openSheet("Quests", Editor.ui.mount("workshop/quest-log", {
+      summary: `First chapter: ${count(chapter)} of ${chapter.length} done · Teaching quests: ${count(teaching)} of ${teaching.length} done · Rank: ${W.profile.rank(p)}`,
+      groups: [
+        { title: "First chapter", rows: chapter.map((q, i) => row(q, `Quest ${i + 1} · ${q.teaches}`)) },
+        { title: "Teaching quests", rows: teaching.map((q) => row(q, q.teaches)) },
+      ],
+    }));
   };
 
   const pathOfKey = (key) => (key ? state.keyToPath.get(key) ?? null : null);
@@ -611,9 +562,11 @@
   const build = () => {
     if (state.built) return;
     state.built = true;
-    buildTop();
+    buttons();
     const viewport = $(".ws-viewport");
     viewport.append(zoomControls());
+    /* The board element takes the place of the empty one first, so pan and zoom move it. */
+    W.board.draw($(".board"), { cards: [], strings: [] }, { width: 1, height: 1, grid: new Map(), unreachedRow: null, drawerTop: null }, {});
     state.camera = W.board.camera(viewport, $(".board"));
     addEventListener("keydown", (event) => {
       if (document.getElementById("workshop").hidden || event.key !== "Escape") return;

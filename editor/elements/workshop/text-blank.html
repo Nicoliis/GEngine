@@ -1,0 +1,12 @@
+<!-- TEXT BLANK: a blank in a sentence for words, kept when the box is left. -->
+<template>
+  ${props.long
+    ? html`<textarea class="ws-blank-text" .value="${props.value ?? ""}" placeholder="${props.placeholder ?? ""}" aria-label="${props.placeholder ?? "Text"}" rows="2"></textarea>`
+    : html`<input class="ws-blank-text" .value="${props.value ?? ""}" placeholder="${props.placeholder ?? ""}" aria-label="${props.placeholder ?? "Text"}" type="text">`}
+</template>
+
+<script>
+  element({
+    events: { change: (event, target, el) => el.props.set(target.value.trim()) },
+  });
+</script>

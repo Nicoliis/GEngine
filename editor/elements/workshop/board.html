@@ -1,0 +1,11 @@
+<!-- BOARD: the corkboard: the string between cards in one decorative drawing, the bands "Not reached yet" and
+     "Drawers", and every card where layout.js placed it. Its size and its pan and zoom are set by board.js. -->
+<template>
+  <div class="board"><svg aria-hidden="true" class="ws-strings" width="${b.width}" height="${b.height}"><defs><marker id="ws-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>${b.strings.map((s) => html`<path d="${s.d}" class="${s.cls}"${attrs({ "marker-end": s.arrow ? "url(#ws-arrow)" : null })}/>`)}</svg>${b.bands.map((band) => html`<p class="ws-band" style="top:${band.top}px">${band.text}</p>`)}${b.cards.map((card) => part("workshop/board-card", card, card.item.id))}</div>
+</template>
+
+<script>
+  element({
+    data: (props) => ({ b: props.board ?? { width: 0, height: 0, strings: [], bands: [], cards: [] } }),
+  });
+</script>
