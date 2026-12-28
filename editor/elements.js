@@ -189,7 +189,9 @@
     if (built.hidden) { const root = document.createElement("div"); root.hidden = true; el.hiddenByData = true; return root; }
     for (const node of [built.root, ...built.root.querySelectorAll("*")]) setProps(node, node.edProps, null);
     fill(built.root, built.parts);
-    return built.root;
+    /* Built inside a <template>, the node belongs to its inert document until adopted: a link clicked there (the
+       ZIP download) would do nothing. */
+    return document.adoptNode(built.root);
   };
 
   const watch = (el) => {

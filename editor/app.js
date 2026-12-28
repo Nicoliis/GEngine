@@ -475,7 +475,10 @@
   const download = () => {
     const name = zipName();
     const link = Editor.ui.mount("shell/download", { href: URL.createObjectURL(Editor.zip(files())), name });
+    /* In the page while it is clicked: some browsers only follow a link that is part of the page. */
+    document.body.append(link);
     link.click();
+    link.remove();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     state.saved = new Map(files().map((file) => [file.path, file.text]));
     list();

@@ -802,7 +802,7 @@
       const createObjectURL = win.URL.createObjectURL;
       win.URL.createObjectURL = (blob) => { made.push(blob); return "blob:test"; };
       const click = win.HTMLAnchorElement.prototype.click;
-      win.HTMLAnchorElement.prototype.click = function () { clicked.push({ name: this.getAttribute("download"), href: this.getAttribute("href"), inPage: this.isConnected }); };
+      win.HTMLAnchorElement.prototype.click = function () { clicked.push({ name: this.getAttribute("download"), href: this.getAttribute("href"), inPage: this.isConnected && this.ownerDocument === page.doc }); };
       try {
         [...page.doc.querySelectorAll("#workshop .ws-top button")].find((b) => b.textContent.includes("Save ZIP")).click();
         await wait(300);
@@ -810,6 +810,7 @@
       const message = page.doc.getElementById("message").textContent;
       equal(clicked.map((c) => c.name), [app.zipName()], `a download link was clicked; message: "${message}"`);
       equal(clicked[0]?.href, "blob:test");
+      equal(clicked[0]?.inPage, true, "the link clicked is part of the page (a link of the template's inert document does nothing)");
       assert(made[0]?.size > 1000, `the ZIP holds the game: ${made[0]?.size} bytes`);
       equal(page.errors, []);
     } finally { page.remove(); }
