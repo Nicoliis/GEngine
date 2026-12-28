@@ -430,7 +430,7 @@ order or a style rule takes only that file (SC-004).
   Drop the Workshop files from `NOT_YET_MOVED`. Run the moved-area checkpoint over every Workshop scenario and
   `tests/workshop-ui.test.js`.
 
-  - *Done note*: the top bar, quest note, picker and stamp rules moved, each with its media rules after it. `workshop.css` keeps what several Workshop elements share (the board, the sheet and card face, `.ws-row`, `.ws-steps`, the wide-screen layout), about 150 lines, so it was not folded into `editor.css`.
+  - *Done note*: the top bar, quest note, picker and stamp rules moved, each with its media rules after it. `workshop.css` keeps what several Workshop elements share (the board, the sheet and card face, `.ws-row`, `.ws-steps`, the wide-screen layout), about 170 lines, so it was not folded into `editor.css`.
 **Checkpoint**: Every editor screen is an element file, the not-yet-moved list is empty, and every baseline
 matches.
 
