@@ -36,7 +36,9 @@
     equal(Object.keys(game.meta), ["title", "enemy", "mark", "start"], "renamed in place");
     equal(game.meta.enemy, "/drawuniquefrom(tag=foe)", "the value kept as written");
     const [again] = on(game, "game", "pull", "game.md");
-    blank(again, "choice").set("all");
+    equal(blank(again, "word").options.map((o) => o.label), ["one", "one, never twice", "some", "some, never twice", "all"], "one word, the others in its menu");
+    equal(blank(again, "word").value, "unique");
+    blank(again, "word").set("all");
     equal(game.meta.enemy, "/all(tag=foe)");
   });
 

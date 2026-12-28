@@ -19,6 +19,7 @@
           case "name": return { el: "workshop/name-blank", props: { kind: part.kind, value: part.value, env, choose: (result) => { if (result.create) env.pendingCreate = result.create; part.set(result.name); rerender(); } } };
           case "text": return { el: "workshop/text-blank", props: { value: part.value, set: (text) => part.set(text), placeholder: part.placeholder } };
           case "number": return { el: "workshop/number-blank", props: { value: part.value, set: (n) => part.set(n), label: "A number", none: part.none } };
+          case "word": return { el: "workshop/word-blank", props: { options: part.options, value: part.value, set: (value) => part.set(value), label: part.label } };
           case "choice": return { el: "workshop/choice-blank", props: { options: part.options, value: part.value, set: (value) => part.set(value), label: "Choose" } };
           case "toggle": return { el: "workshop/toggle-blank", props: { label: part.label, value: part.value, set: (on) => part.set(on) } };
           case "condition": return { el: "workshop/condition", props: { part, env } };

@@ -56293,7 +56293,7 @@
   ]
  },
  "workshop/desktop/pulls/game-card": {
-  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of elements tagged wanted , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one, never twice of elements tagged wanted , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -56512,43 +56512,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one, never twice. Change it"
    },
    {
     "role": "button",
@@ -56645,11 +56610,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one, never twice. Change it",
    "Pulls from: elements tagged wanted. Change it",
    "a name",
    "Remove: Pull from…",
@@ -57627,7 +57588,7 @@
   ]
  },
  "workshop/desktop/pulls/source-menu": {
-  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of elements tagged wanted Elements with a tag… Every card carrying a tag, from the whole game …and also tagged… Only cards carrying every tag Only in a folder… Everything in a folder… A line from a list… A table… Some things more often than others: the weights apply Close , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one, never twice of elements tagged wanted Elements with a tag… Every card carrying a tag, from the whole game …and also tagged… Only cards carrying every tag Only in a folder… Everything in a folder… A line from a list… A table… Some things more often than others: the weights apply Close , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -57846,43 +57807,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one, never twice. Change it"
    },
    {
     "role": "button",
@@ -58011,11 +57937,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one, never twice. Change it",
    "Pulls from: elements tagged wanted. Change it",
    "Elements with a tag…Every card carrying a tag, from the whole game",
    "…and also tagged…Only cards carrying every tag",
@@ -61423,7 +61345,7 @@
   ]
  },
  "workshop/desktop/tables/pull-from-table": {
-  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🎲 Table Crate What a crate holds. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of the table crate , store into 2 can be pulled. The weights apply. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ↷ ▶ Play + New card ☰ Stack 📜 Quests 🏅 Badges Advanced editor ⋯ Health 100% First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🎲 Table Crate What a crate holds. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one of the table crate , store into 2 can be pulled. The weights apply. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -61642,43 +61564,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one. Change it"
    },
    {
     "role": "button",
@@ -61775,11 +61662,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one. Change it",
    "Pulls from: the table crate. Change it",
    "a name",
    "Remove: Pull from…",
@@ -65671,7 +65554,7 @@
   ]
  },
  "workshop/phone/pulls/game-card": {
-  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of elements tagged wanted , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one, never twice of elements tagged wanted , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -65874,43 +65757,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one, never twice. Change it"
    },
    {
     "role": "button",
@@ -66004,11 +65852,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one, never twice. Change it",
    "Pulls from: elements tagged wanted. Change it",
    "a name",
    "Remove: Pull from…",
@@ -66948,7 +66792,7 @@
   ]
  },
  "workshop/phone/pulls/source-menu": {
-  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of elements tagged wanted Elements with a tag… Every card carrying a tag, from the whole game …and also tagged… Only cards carrying every tag Only in a folder… Everything in a folder… A line from a list… A table… Some things more often than others: the weights apply Close , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from 🃏 Pile Everything tagged wanted 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one, never twice of elements tagged wanted Elements with a tag… Every card carrying a tag, from the whole game …and also tagged… Only cards carrying every tag Only in a folder… Everything in a folder… A line from a list… A table… Some things more often than others: the weights apply Close , store into 2 can be pulled. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -67151,43 +66995,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one, never twice. Change it"
    },
    {
     "role": "button",
@@ -67313,11 +67122,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one, never twice. Change it",
    "Pulls from: elements tagged wanted. Change it",
    "Elements with a tag…Every card carrying a tag, from the whole game",
    "…and also tagged…Only cards carrying every tag",
@@ -70588,7 +70393,7 @@
   ]
  },
  "workshop/phone/tables/pull-from-table": {
-  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🎲 Table Crate What a crate holds. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one one, never twice some some, never twice all of the table crate , store into 2 can be pulled. The weights apply. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
+  "text": "Save ZIP ↶ ▶ Play + New card ⋯ Health 100% Hide First chapter complete · Rank: Apprentice What your game could use next: Let a roll of the dice decide. Start Not now Let chance decide who you meet. Start Not now Give something a price. Start Not now Not reached yet Drawers: items, stats, lore and more 🎭 Scene Fox A fox steps out of the hedge and looks straight at your satchel. 🎭 Scene Peddler A peddler with a cart full of keys, seals and stamped papers waves you over. 🎭 Scene Storm The sky turns the colour of slate, and the rain comes all at once. ⭐ The game The Lamplighter's Errand The lamp beyond the old gate has gone out, and the village has sent you to ligh… 🎒 Item Bread A round loaf, still a little warm. 🎒 Item Lantern A small iron lantern from the forge. Carrying it makes you braver. 🎒 Item Pass A folded paper with a wax seal. The warden at the old gate will want to see it. 📋 List Greetings - Up early, are we? - Mind the fox on the road. - Bring the light back with you… 📜 Lore Old song The lamplighters taught this song to each other. Sung beside a lamp, it lights… 📜 Lore The gate The old gate stands where the road ends. Its warden lets no one through without… 📄 Page The scribe's apprentice You copied the lamplighter's notes after the last errand, so you know where the… 📄 Page The smith's child You grew up beside the forge, and you are not afraid of the dark or of fire. 📍 Place Gate An arch of black stone with a warden asleep on a stool. The woods start right b… 📍 Place Market Three stalls and a well. The baker is the only one open this early. 📍 Place Road The road runs out of the village between hedges. Anything can come along it. 📍 Place Village A neighbour leans on a fence. \"…\" 🎭 Scene Arrival Before dawn, the elder hands you a flint and asks who you are, so the chronicle… 📊 Stat Coin What you can pay with. The market sells bread and the peddler sells passes. 📊 Stat Food How long you can keep walking. It drops by one every second decision. Bread bri… 📊 Stat Nerve How steady you are in the dark. You never see the number, but the woods ask for… 📍 Place Clearing The lamp stands on a post in the middle of the clearing, cold. A stone marker l… 📍 Place Hollow A dip between roots, where the wind gathers. 🗺️ Section The Woods The woods behind the gate. The lamp stands somewhere inside. 🎲 Table Crate What a crate holds. 🃏 Pile The events pile 3 to draw from 🃏 Pile The origins pile 2 to draw from Fit + − ← Board ⭐ The game + Insert Play starts at Arrival ✕ Pull one of the table crate , store into 2 can be pulled. The weights apply. ✕ 🔒 Advanced: Only if the turn number, remainder after dividing by 2 is 0, then… Open in the advanced editor 🔒 Advanced: Interface words Open in the advanced editor 🔒 Advanced: Colours Open in the advanced editor + Pin How this works ▶ Play from here Open in the advanced editor",
   "controls": [
    {
     "role": "button",
@@ -70791,43 +70596,8 @@
     "name": "Remove: Play starts at"
    },
    {
-    "role": "group",
-    "name": "Choose"
-   },
-   {
     "role": "button",
-    "name": "one",
-    "states": [
-     "pressed=true"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "one, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "some, never twice",
-    "states": [
-     "pressed=false"
-    ]
-   },
-   {
-    "role": "button",
-    "name": "all",
-    "states": [
-     "pressed=false"
-    ]
+    "name": "How many it pulls: one. Change it"
    },
    {
     "role": "button",
@@ -70921,11 +70691,7 @@
    "Insert a pulled name or a value into the text",
    "Choose a place: Arrival",
    "Remove: Play starts at",
-   "one",
-   "one, never twice",
-   "some",
-   "some, never twice",
-   "all",
+   "How many it pulls: one. Change it",
    "Pulls from: the table crate. Change it",
    "a name",
    "Remove: Pull from…",

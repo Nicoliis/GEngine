@@ -129,8 +129,24 @@
       const items = [...app.documents()].filter(([, d]) => d.meta.type === "item").map(([path]) => W.board.keyOf(path).split("/").pop());
       assert(items.length >= 2, `game-example has items: ${items}`);
       app.documents().set("tables/loot.md", page.win.Editor.readDocument(`---\ntype: table\nentries:\n  - pick: ${items[0]}\n    weight: 3\n  - pick: ${items[1]}\n  - nothing: true\n---\n`));
+      app.documents().get("game.md").meta.find = "/drawuniquefrom(loot)";
       page.win.Editor.changed();
       await wait(450);
+      /* A pull shows only how it takes ("one, never twice"); a tap offers the others, and choosing one changes it. */
+      W.flip("game.md");
+      await wait(100);
+      const how = page.doc.querySelector('#workshop .ws-pin[data-coach="pin:pull"] .ws-and');
+      assert(how, "the pull's how is one word");
+      {
+        equal(page.doc.querySelectorAll('#workshop .ws-pin[data-coach="pin:pull"] .ws-choice-group').length, 0, "not every way side by side");
+        const before = how.textContent.trim();
+        how.click();
+        await wait();
+        const other = [...page.doc.querySelectorAll("#workshop .ws-menu [role=menuitem]")].find((b) => b.textContent.startsWith("all"));
+        other.click();
+        await wait(450);
+        equal(page.doc.querySelector('#workshop .ws-pin[data-coach="pin:pull"] .ws-and').textContent.trim(), "all", `changed from ${before}`);
+      }
       W.flip("tables/loot.md");
       await wait(100);
       const d = page.doc;

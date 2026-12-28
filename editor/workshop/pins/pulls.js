@@ -90,8 +90,9 @@
   /* ---------- pull from… ---------- */
 
   const HOW = [
-    { value: "one", label: "one" }, { value: "unique", label: "one, never twice" },
-    { value: "some", label: "some" }, { value: "some-unique", label: "some, never twice" }, { value: "all", label: "all" },
+    { value: "one", label: "one", explain: "It may come out again later" }, { value: "unique", label: "one, never twice", explain: "Not again in the same run" },
+    { value: "some", label: "some", explain: "A number of them, maybe the same twice" }, { value: "some-unique", label: "some, never twice", explain: "A number of different ones" },
+    { value: "all", label: "all", explain: "Every one of them, as a list" },
   ];
   const several = (how) => how === "some" || how === "some-unique";
 
@@ -130,7 +131,7 @@
     const update = (patch) => save({ ...state, ...patch });
     return [
       { text: "Pull" },
-      { blank: "choice", options: HOW, value: state.how, set: (how) => update({ how, count: several(how) ? state.count ?? 2 : null }) },
+      { blank: "word", label: "How many it pulls", options: HOW, value: state.how, set: (how) => update({ how, count: several(how) ? state.count ?? 2 : null }) },
       ...(several(state.how) ? [{ blank: "number", value: state.count ?? 2, set: (n) => update({ count: Number.isInteger(n) && n >= 2 ? n : 2 }) }] : []),
       { text: "of" },
       { blank: "source", pull: state, set: (source) => update(source), path: ctx?.path ?? null },

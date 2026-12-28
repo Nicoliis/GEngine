@@ -1,0 +1,16 @@
+<!-- WORD BLANK: one word of a pin's sentence, chosen from a few (how a pull takes: "one, never twice"). Only the chosen
+     word shows, like the word joining checks; a tap offers the others, each with what it means. -->
+<template>
+  <button type="button" class="ws-seg ws-and" aria-label="${props.label ?? "Choose"}: ${shown}. Change it">${shown}</button>
+</template>
+
+<script>
+  element({
+    data: ({ options, value }) => ({ shown: options.find((option) => option.value === value)?.label ?? value }),
+    events: {
+      click: (event, target, el) => Editor.workshop.card.menu(el.root, el.props.label ?? "Choose",
+        el.props.options.map((option) => ({ value: option.value, label: option.label, explain: option.explain ?? "" })),
+        (value) => el.props.set(value)),
+    },
+  });
+</script>
