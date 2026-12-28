@@ -17,4 +17,7 @@ Editor.ELEMENTS = [
   "popups/stack", "popups/choices", "popups/text-box", "popups/new-remembered", "popups/calc-group", "popups/calculation",
   "popups/row-tools", "popups/check-row", "popups/condition-group", "popups/condition",
   "popups/steps", "popups/steps-text", "popups/branch", "popups/locked-entry", "popups/amount-variable",
+  /* quick flows */
+  "flows/choose", "flows/pick-many", "flows/number", "flows/name-step", "flows/actions-step", "flows/scene-choices",
+  "flows/stat-limits", "flows/list-lines", "flows/frame",
 ];

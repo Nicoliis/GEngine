@@ -1,0 +1,28 @@
+<!-- SCENE CHOICES: what a scene offers to choose from: everything in a folder, or documents picked one by one. -->
+<template>
+  <div class="choices-step">${state.answer.mode === "folder"
+    ? html`${part("flows/choose", { options: folders, value: state.answer.folder, set: setFolder }, "folder")}<button type="button" class="link" data-mode="pick">Pick them one by one instead</button>`
+    : html`${part("flows/pick-many", { options: pickable, value: state.answer.names, set: setNames, label: "Find a document" }, "pick")}<button type="button" class="link" data-mode="folder">Choose a whole folder instead</button>`}</div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      el.state.answer ??= props.answer;
+      el.state.pickable ??= props.pickable();
+      return {
+        folders: props.folders().map((folder) => ({ value: folder, label: `Everything in ${folder}` })),
+        pickable: el.state.pickable,
+        setFolder: (folder) => { el.state.answer.folder = folder; props.set(el.state.answer); },
+        setNames: (names) => { el.state.answer.names = names; props.set(el.state.answer); },
+      };
+    },
+    events: {
+      "click [data-mode]": (event, target, el) => {
+        el.state.answer = target.dataset.mode === "pick" ? { mode: "pick", names: [] } : { mode: "folder", folder: null };
+        el.props.set(el.state.answer);
+        el.redraw();
+      },
+    },
+  });
+</script>

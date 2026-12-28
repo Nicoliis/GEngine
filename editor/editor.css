@@ -187,28 +187,11 @@ label.check, .check { min-height: 44px; }
 
 /* ---------- The step screen of a quick flow ---------- */
 #flow { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.step-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; max-width: 40rem; width: 100%; margin: 0 auto; }
-.step-head .bar { gap: .5rem; }
-.progress { color: var(--faint); font-size: .85rem; font-weight: 600; }
-.step-summary { margin: 0; color: var(--faint); font-size: .9rem; line-height: 1.4; }
-.queue-banner { margin: 0; padding: .4rem .7rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-size: .85rem; }
-.step-head h2 { font-size: 1.35rem; margin: .3rem 0 0; }
-.step-head h2:focus { outline: none; }
-.step-body { flex: 1; min-height: 0; overflow: auto; padding: .2rem .1rem; }
-.step-problem { margin: 0; color: var(--warn); font-weight: 600; min-height: 1.2em; }
-.step-problem:empty { min-height: 0; }
-.step-bar { display: flex; gap: .5rem; align-items: center; padding: .5rem 0 calc(.2rem + var(--keyboard, 0px)); border-top: 2px solid var(--soft); background: var(--panel); }
-.step-bar .main { min-width: 7rem; }
 .choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; }
 .choice { display: grid; justify-items: start; text-align: left; padding: .6rem .8rem; border-radius: 16px; font-weight: 600; }
 .choice small { font-weight: 400; }
 .choice[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); outline: 2px solid var(--accent); }
 .choice.create { border: 2px dashed color-mix(in srgb, var(--accent) 50%, transparent); }
-.pick-many { display: grid; gap: .5rem; }
-.name-step { display: grid; gap: .4rem; }
-.name-step .big { font-size: 1.3rem; }
-.path { color: var(--faint); font-family: Consolas, monospace; }
-.step-body .prose { width: 100%; min-height: 9rem; }
 
 /* ---------- Lines: a word, then its parts ---------- */
 .lines { display: grid; gap: .5rem; }
@@ -223,14 +206,6 @@ label.check, .check { min-height: 44px; }
 .add-line { justify-self: start; }
 
 /* The document list: unfinished elements first */
-.limits { display: grid; gap: .8rem; }
-.limit { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 600; }
-.step-bar { gap: .35rem; }
-.step-bar button { white-space: nowrap; padding-inline: .7em; }
-.step-bar .main { min-width: 5.5rem; }
-.actions-step { display: grid; gap: .45rem; }
-.action-row { flex-wrap: nowrap; }
-.action-summary { flex: 1; text-align: left; border-radius: 14px; }
 
 /* The card: the summary first, each part a button */
 

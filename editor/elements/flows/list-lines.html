@@ -1,0 +1,25 @@
+<!-- LIST LINES: the lines of a list, one per field; Enter starts a new line under the one being typed. -->
+<template>
+  <div class="lines">${props.items.map((item, i) => html`<div class="pair entry"><input .value="${item}" aria-label="Line ${i + 1}" data-index="${i}"><button type="button" class="remove" aria-label="Remove line ${i + 1}" data-remove="${i}">✕</button></div>`)}<button type="button" class="add-line">+ add a line</button></div>
+</template>
+
+<script>
+  const focusLine = (el, i) => el.root.querySelectorAll("input")[i]?.focus();
+  element({
+    events: {
+      "input input": (event, target, el) => { el.props.items[target.dataset.index] = target.value; el.props.set(el.props.items); },
+      "keydown input": (event, target, el) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        event.stopPropagation();
+        const i = Number(target.dataset.index);
+        el.props.items.splice(i + 1, 0, "");
+        el.props.set(el.props.items);
+        el.redraw();
+        focusLine(el, i + 1);
+      },
+      "click [data-remove]": (event, target, el) => { el.props.items.splice(Number(target.dataset.remove), 1); el.props.set(el.props.items); el.redraw(); },
+      "click .add-line": (event, target, el) => { el.props.items.push(""); el.props.set(el.props.items); el.redraw(); focusLine(el, el.props.items.length - 1); },
+    },
+  });
+</script>

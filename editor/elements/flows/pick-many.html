@@ -1,0 +1,49 @@
+<!-- PICK MANY: several options, toggled (or one, when single); with more than six a filter finds them, and a typed name
+     that does not exist can be created (it is set up next). -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .pick-many { display: grid; gap: .5rem; }
+</style>
+
+<template>
+  <div class="pick-many">${props.options.length > 6 && html`<input type="search" placeholder="Find…" aria-label="${props.label}" autocomplete="off" spellcheck="false" .value="${state.filter}">`}<div class="choices many" role="group">${shown.map((option) => html`<button type="button" class="choice" aria-pressed="${String(state.chosen.has(option.value))}" data-value="${option.value}">${option.label}</button>`)}${create && html`<button type="button" class="choice create">+ Create “${create}”</button>`}</div></div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      el.state.chosen ??= new Set(props.value ?? []);
+      el.state.filter ??= "";
+      const { chosen, filter } = el.state;
+      const wanted = Engine.norm(filter);
+      const matches = props.options.filter((o) => !wanted || Engine.norm(`${o.label} ${o.value}`).includes(wanted));
+      const shown = matches.length > 12 ? matches.filter((o) => chosen.has(o.value)).concat(matches.filter((o) => !chosen.has(o.value)).slice(0, 12)) : matches;
+      const typed = filter.trim();
+      const exists = props.options.some((o) => Engine.norm(o.label) === wanted || Engine.norm(o.value) === wanted);
+      return { shown, create: typed && !exists && props.create ? typed : "" };
+    },
+    events: {
+      "input input[type=search]": (event, target, el) => { el.state.filter = target.value; el.redraw(); },
+      "click .choice:not(.create)": (event, target, el) => {
+        const { chosen } = el.state;
+        const value = target.dataset.value;
+        if (el.props.single) { const was = chosen.has(value); chosen.clear(); if (!was) chosen.add(value); }
+        else if (chosen.has(value)) chosen.delete(value); else chosen.add(value);
+        el.props.set([...chosen]);
+        el.redraw();
+      },
+      "click .choice.create": (event, target, el) => {
+        const typed = el.state.filter.trim();
+        const name = el.props.create(typed);
+        if (el.props.single) el.state.chosen.clear();
+        el.state.chosen.add(name);
+        el.props.options.push({ value: name, label: `${typed} (new)` });
+        el.state.filter = "";
+        const box = el.root.querySelector("input[type=search]");
+        if (box) box.value = "";
+        el.props.set([...el.state.chosen]);
+        el.redraw();
+      },
+    },
+  });
+</script>

@@ -1,0 +1,18 @@
+<!-- CHOOSE: tappable options for a quick-flow step; the chosen one is pressed. Nothing moves on until Next. -->
+<template>
+  <div class="choices" role="group">${props.options.map((option, i) => html`<button type="button" class="choice" aria-pressed="${String(option.value === state.current)}" data-index="${i}">${option.icon ? `${option.icon} ${option.label}` : option.label}${option.about && html`<small>${option.about}</small>`}</button>`)}</div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => { if (!("current" in el.state)) el.state.current = props.value; return {}; },
+    events: {
+      "click .choice": (event, target, el) => {
+        const option = el.props.options[target.dataset.index];
+        el.props.set(option.value);
+        el.state.current = option.value;
+        el.redraw();
+      },
+    },
+  });
+</script>

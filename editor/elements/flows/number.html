@@ -1,0 +1,17 @@
+<!-- NUMBER: a whole number for a quick-flow step, with − and + buttons, or typed. -->
+<template>
+  <span class="amount-part"><button type="button" class="step-button" aria-label="Less ${props.label}" data-by="-1">−</button><input .value="${String(props.value ?? "")}" inputmode="numeric" aria-label="${props.label}" class="amount"><button type="button" class="step-button" aria-label="More ${props.label}" data-by="1">+</button></span>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .step-button": (event, target, el) => {
+        const box = el.root.querySelector("input");
+        box.value = String((Number(box.value) || 0) + Number(target.dataset.by));
+        el.props.set(Number(box.value));
+      },
+      "input input": (event, target, el) => el.props.set(/^-?\d+$/.test(target.value.trim()) ? Number(target.value) : target.value.trim()),
+    },
+  });
+</script>

@@ -139,23 +139,30 @@
     return null;
   };
 
+  /* A bubbling event is handled as it bubbles, so an inner element can stop it (Enter in a line of a list); one that
+     does not bubble (focus, a script's own input or change) is caught on its way down. */
+  const on = (root, type, handle) => {
+    root.addEventListener(type, (event) => { if (!event.bubbles) handle(event); }, true);
+    root.addEventListener(type, (event) => { if (event.bubbles) handle(event); });
+  };
+
   /* Functions registered with el.act(fn), called through data-act, data-input and data-change. */
   const ACTS = { click: "act", input: "input", change: "change" };
   const listen = (el) => {
     for (const [type, attribute] of Object.entries(ACTS)) {
-      el.root.addEventListener(type, (event) => {
+      on(el.root, type, (event) => {
         const target = event.target.closest?.(`[data-${attribute}]`);
         if (!target || !el.root.contains(target) || owner(target) !== el) return;
         el.acts[Number(target.dataset[attribute])]?.(event, target, el);
-      }, true);
+      });
     }
     for (const [when, handler] of Object.entries(el.def.events ?? {})) {
       const [type, ...selector] = when.split(" ");
-      el.root.addEventListener(type, (event) => {
+      on(el.root, type, (event) => {
         const target = selector.length ? event.target.closest?.(selector.join(" ")) : el.root;
         if (!target || !el.root.contains(target) || owner(target) !== el) return;
         handler(event, target, el);
-      }, true); /* capture: events that do not bubble (focus, a script's own input or change) still arrive */
+      });
     }
   };
 

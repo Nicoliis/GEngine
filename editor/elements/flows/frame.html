@@ -1,0 +1,44 @@
+<!-- QUICK-FLOW STEP: one question on its own screen: the progress, the document so far in words, what is set up next,
+     the question, its control, a problem when the answer is not ready, and Back, Skip, Done or Next. Enter is Next
+     (except in a text box of several lines or on a button). -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .step-screen { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; max-width: 40rem; width: 100%; margin: 0 auto; }
+  .step-head .bar { gap: .5rem; }
+  .progress { color: var(--faint); font-size: .85rem; font-weight: 600; }
+  .step-summary { margin: 0; color: var(--faint); font-size: .9rem; line-height: 1.4; }
+  .queue-banner { margin: 0; padding: .4rem .7rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, var(--panel)); font-size: .85rem; }
+  .step-head h2 { font-size: 1.35rem; margin: .3rem 0 0; }
+  .step-head h2:focus { outline: none; }
+  .step-body { flex: 1; min-height: 0; overflow: auto; padding: .2rem .1rem; }
+  .step-problem { margin: 0; color: var(--warn); font-weight: 600; min-height: 1.2em; }
+  .step-problem:empty { min-height: 0; }
+  .step-bar { display: flex; gap: .5rem; align-items: center; padding: .5rem 0 calc(.2rem + var(--keyboard, 0px)); border-top: 2px solid var(--soft); background: var(--panel); }
+  .step-bar .main { min-width: 7rem; }
+  .step-body .prose { width: 100%; min-height: 9rem; }
+  .step-bar { gap: .35rem; }
+  .step-bar button { white-space: nowrap; padding-inline: .7em; }
+  .step-bar .main { min-width: 5.5rem; }
+</style>
+
+<template>
+  <div class="step-screen" role="region" aria-labelledby="step-question"><div class="step-head"><div class="bar"><span class="progress">${f.progress}</span><span class="grow"></span><button type="button" class="leave" aria-label="Leave this flow">${f.leaveLabel}</button></div><p class="step-summary">${f.summary}</p><p class="queue-banner" role="status" ?hidden="${!f.banner}">${f.banner}</p><h2 id="step-question" tabindex="-1">${f.ask}</h2></div><div class="step-body">${node(f.body)}</div><p class="step-problem" role="alert">${f.problem}</p><div class="step-bar"><button type="button" class="back">${f.backLabel}</button><span class="grow"></span>${f.skip && html`<button type="button" class="skip">Skip</button>`}${f.doneEarly && html`<button type="button" class="done-early">Done</button>`}<button type="button" class="main next">${f.nextLabel}</button></div></div>
+</template>
+
+<script>
+  element({
+    data: (props) => ({ f: props }),
+    events: {
+      keydown: (event, target, el) => {
+        if (event.key !== "Enter" || event.target.tagName === "TEXTAREA" || event.target.closest?.("button, .picker")) return;
+        event.preventDefault();
+        el.props.next(false);
+      },
+      "click .leave": (event, target, el) => el.props.leave(),
+      "click .back": (event, target, el) => el.props.back(),
+      "click .skip": (event, target, el) => el.props.skip(),
+      "click .done-early": (event, target, el) => el.props.next(true),
+      "click .next": (event, target, el) => el.props.next(false),
+    },
+  });
+</script>

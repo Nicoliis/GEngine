@@ -1,0 +1,30 @@
+<!-- NAME STEP: what it is called; a new document also shows the file it will be, and "change folder". -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .name-step { display: grid; gap: .4rem; }
+  .name-step .big { font-size: 1.3rem; }
+  .path { color: var(--faint); font-family: Consolas, monospace; }
+</style>
+
+<template>
+  <div class="name-step">${node(state.box)}<div class="pair"><small class="path">${path}</small>${props.creating && html`<button type="button" class="link">change folder</button>`}</div></div>
+</template>
+
+<script>
+  element({
+    data: (props, el) => {
+      el.state.box ??= Editor.Controls.input(props.answer.name, (text) => { props.answer.name = text; props.set(props.answer); el.redraw(); }, { autocomplete: "off", "aria-label": "Name", placeholder: "The old mill", className: "big" });
+      return { path: props.creating ? props.path(props.answer) || "…" : "" };
+    },
+    events: {
+      "click .link": (event, target, el) => {
+        const { answer, set, folder } = el.props;
+        const next = prompt("Which folder? Leave empty for the top of the game.", answer.folder ?? folder());
+        if (next === null) return;
+        answer.folder = next.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
+        set(answer);
+        el.redraw();
+      },
+    },
+  });
+</script>

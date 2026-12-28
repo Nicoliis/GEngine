@@ -28,64 +28,20 @@
 
   /* ---------- controls a step can use ---------- */
 
-  const h = (...args) => Editor.Controls.h(...args);
   const pretty = (text) => { const words = String(text).replace(/[-_]+/g, " "); return words.charAt(0).toUpperCase() + words.slice(1); };
   const slugOf = (name) => Editor.slugOf(name);
+  const mount = (name, props) => Editor.ui.mount(`flows/${name}`, props);
 
+  /* Each control is an element (editor/elements/flows/, or a shared control). */
   const controls = {
     /* Tappable options; the chosen one is pressed. Nothing moves on until Next. */
-    choose: (options, value, set) => {
-      const group = h("div", { className: "choices", role: "group" });
-      const draw = (current) => group.replaceChildren(...options.map((option) => h("button", {
-        type: "button", className: "choice", "aria-pressed": String(option.value === current),
-        onclick: () => { set(option.value); draw(option.value); },
-      }, option.icon ? `${option.icon} ${option.label}` : option.label, option.about && h("small", {}, option.about))));
-      draw(value);
-      return group;
-    },
+    choose: (options, value, set) => mount("choose", { options, value, set }),
     /* Several options, toggled; a typed name that does not exist can be created (queued). */
-    pickMany: (options, value, set, { create, label = "Find", single = false } = {}) => {
-      const chosen = new Set(value ?? []);
-      const filter = h("input", { type: "search", placeholder: "Find…", "aria-label": label, autocomplete: "off", spellcheck: false });
-      const list = h("div", { className: "choices many", role: "group" });
-      const draw = () => {
-        const wanted = norm(filter.value);
-        const shown = options.filter((o) => !wanted || norm(`${o.label} ${o.value}`).includes(wanted));
-        const top = shown.length > 12 ? shown.filter((o) => chosen.has(o.value)).concat(shown.filter((o) => !chosen.has(o.value)).slice(0, 12)) : shown;
-        const typed = filter.value.trim();
-        const exists = options.some((o) => norm(o.label) === wanted || norm(o.value) === wanted);
-        list.replaceChildren(...top.map((o) => h("button", {
-          type: "button", className: "choice", "aria-pressed": String(chosen.has(o.value)),
-          onclick: () => {
-            if (single) { const was = chosen.has(o.value); chosen.clear(); if (!was) chosen.add(o.value); }
-            else if (chosen.has(o.value)) chosen.delete(o.value); else chosen.add(o.value);
-            set([...chosen]); draw();
-          },
-        }, o.label)), typed && !exists && create && h("button", { type: "button", className: "choice create", onclick: () => {
-          const name = create(typed);
-          if (single) chosen.clear();
-          chosen.add(name);
-          options.push({ value: name, label: `${typed} (new)` });
-          filter.value = "";
-          set([...chosen]);
-          draw();
-        } }, `+ Create “${typed}”`));
-      };
-      filter.addEventListener("input", draw);
-      draw();
-      return h("div", { className: "pick-many" }, options.length > 6 && filter, list);
-    },
-    text: (value, set, props = {}) => h("input", { value: value ?? "", spellcheck: false, autocomplete: "off", ...props, oninput: (e) => set(e.target.value) }),
-    prose: (value, set, props = {}) => h("textarea", { value: value ?? "", rows: 5, className: "prose", ...props, oninput: (e) => set(e.target.value) }),
+    pickMany: (options, value, set, { create, label = "Find", single = false } = {}) => mount("pick-many", { options, value, set, create, label, single }),
+    text: (value, set, props = {}) => Editor.Controls.input(value ?? "", set, { autocomplete: "off", ...props }),
+    prose: (value, set, props = {}) => Editor.Controls.area(value ?? "", set, { rows: 5, className: "prose", ...props }),
     /* A number with − and + buttons, or typed. */
-    number: (value, set, label) => {
-      const box = h("input", { value: String(value ?? ""), inputMode: "numeric", "aria-label": label, className: "amount" });
-      const step = (by) => { const n = Number(box.value) || 0; box.value = String(n + by); set(Number(box.value)); };
-      box.addEventListener("input", () => set(/^-?\d+$/.test(box.value.trim()) ? Number(box.value) : box.value.trim()));
-      return h("span", { className: "amount-part" },
-        h("button", { type: "button", className: "step-button", "aria-label": `Less ${label}`, onclick: () => step(-1) }, "−"), box,
-        h("button", { type: "button", className: "step-button", "aria-label": `More ${label}`, onclick: () => step(1) }, "+"));
-    },
+    number: (value, set, label) => mount("number", { value, set, label }),
   };
 
   /* ---------- the steps every flow shares ---------- */
@@ -139,19 +95,10 @@
         if (doc.meta[key] === wanted) return;
         if (wanted === undefined) delete doc.meta[key]; else doc.meta[key] = wanted;
       },
-      control: (answer, set, ctx) => {
-        const box = controls.text(answer.name, (text) => { answer.name = text; set(answer); where.textContent = shownPath(); }, { "aria-label": "Name", placeholder: "The old mill", className: "big" });
-        const shownPath = () => (ctx.run.mode === "create" ? `${pathFor(ctx, answer) || "…"}` : "");
-        const where = h("small", { className: "path" }, shownPath());
-        const folder = ctx.run.mode === "create" && h("button", { type: "button", className: "link", onclick: () => {
-          const next = prompt("Which folder? Leave empty for the top of the game.", answer.folder ?? defaultFolder(ctx));
-          if (next === null) return;
-          answer.folder = next.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "");
-          set(answer);
-          where.textContent = shownPath();
-        } }, "change folder");
-        return h("div", { className: "name-step" }, box, h("div", { className: "pair" }, where, folder));
-      },
+      control: (answer, set, ctx) => mount("name-step", {
+        answer, set, creating: ctx.run.mode === "create",
+        path: (now) => pathFor(ctx, now), folder: () => defaultFolder(ctx),
+      }),
     },
     /* The prose: a description, a text, what a stat means. */
     prose: (ask, placeholder = "Write here…") => ({
@@ -237,19 +184,7 @@
         trail: [key, i, Editor.Controls.keyOf(action, "do"), line.source.entry], view: "actions",
       })));
     },
-    control: (answer, set, ctx, doc) => {
-      const key = () => Editor.Controls.keyOf(doc.meta, "actions");
-      const list = () => (Array.isArray(doc.meta[key()]) ? doc.meta[key()] : []);
-      return h("div", { className: "actions-step" },
-        list().map((action, i) => h("div", { className: "pair action-row" },
-          h("button", { type: "button", className: "action-summary", onclick: () => ctx.sub("action", { meta: structuredClone(action), body: "" }, (meta) => { const all = list(); all[i] = meta; doc.meta[key()] = all; }) }, actionText(action)),
-          h("button", { type: "button", className: "remove", "aria-label": `Remove ${pick(action, "label") ?? "this action"}`, onclick: () => {
-            const all = list().filter((_, at) => at !== i);
-            if (all.length) doc.meta[key()] = all; else delete doc.meta[key()];
-            Editor.flow.redraw();
-          } }, "✕"))),
-        h("button", { type: "button", className: "add-line", onclick: () => ctx.sub("action", { meta: {}, body: "" }, (meta) => { doc.meta[key()] = [...list(), meta]; }) }, "+ Add an action"));
-    },
+    control: (answer, set, ctx, doc) => mount("actions-step", { doc, ctx }),
   });
 
   const defaultFolder = (ctx) => {
@@ -429,14 +364,15 @@
     if (!run.type) return "Something new";
     return Editor.summary?.sentence(run.doc, run.path ?? `new.md`, run.type, run.name) ?? "";
   };
-  const banner = () => {
-    const node = app.host?.()?.querySelector(".queue-banner");
-    if (!node || !run) return;
+  /* What is set up after this flow, if anything: "Next: set up the stat Sanity · 1 more after this". */
+  const bannerText = () => {
     const [next, ...rest] = run.queue;
-    node.textContent = next ? `Next: set up the ${TYPE_WORDS[next.type] ?? next.type} ${next.name}${rest.length ? ` · ${rest.length} more after this` : ""}` : "";
-    node.hidden = !next;
+    return next ? `Next: set up the ${TYPE_WORDS[next.type] ?? next.type} ${next.name}${rest.length ? ` · ${rest.length} more after this` : ""}` : "";
   };
+  let shown = null; /* { frame, props } of the screen on show */
+  const banner = () => { if (shown && run) { shown.props.banner = bannerText(); Editor.ui.instance(shown.frame).update(shown.props); } };
 
+  /* One step on its own screen (editor/elements/flows/frame.html). */
   const screen = () => {
     const host = app.host?.();
     if (!host || !run) return;
@@ -446,18 +382,18 @@
     run.currentStep = step.id;
     const ctx = context();
     let answer = step.read(run.doc, ctx);
-    const set = (value) => { answer = value; problem.textContent = ""; };
-    const problem = h("p", { className: "step-problem", role: "alert" });
     /* Before the type is chosen, the rest of the flow is not known yet: always Next. */
     const choosingType = run.mode === "create" && !run.type;
     const last = !choosingType && run.index === steps.length - 1;
     const rest = steps.slice(run.index + 1);
     const restOptional = !choosingType && !last && rest.length > 0 && rest.every((s) => s.optional);
     const isEdit = run.mode === "edit";
+    const say = (problem) => { if (props.problem === problem) return; props.problem = problem; Editor.ui.instance(frame).update(props); };
+    const set = (value) => { answer = value; say(""); };
 
     const next = (andFinish) => {
       const issue = step.check?.(answer, run.doc, ctx) ?? (step.complete && !step.complete(answer) ? "Fill in every part." : null);
-      if (issue) { problem.textContent = issue; return; }
+      if (issue) { say(issue); return; }
       if (step.id === "type" && run.mode === "create" && !run.type) {
         run.type = answer;
         run.flow = flows.get(answer);
@@ -480,34 +416,21 @@
     };
     const skip = () => { if (last) finish(); else { run.index++; saveDraft(); screen(); } };
 
-    const body = h("div", { className: "step-body" }, step.control(answer, set, ctx, run.doc));
-    const question = h("h2", { id: "step-question", tabIndex: -1 }, step.ask);
-    const progress = choosingType ? "1 of …" : `${run.index + 1} of ${steps.length}`;
-    const node = h("div", { className: "step-screen", role: "region", "aria-labelledby": "step-question",
-      onkeydown: (event) => {
-        if (event.key !== "Enter" || event.target.tagName === "TEXTAREA" || event.target.closest?.("button, .picker")) return;
-        event.preventDefault();
-        next(false);
-      } },
-      h("div", { className: "step-head" },
-        h("div", { className: "bar" },
-          h("span", { className: "progress" }, isEdit ? "Change one thing" : progress),
-          h("span", { className: "grow" }),
-          h("button", { type: "button", className: "leave", onclick: leave, "aria-label": "Leave this flow" }, run.mode === "create" ? "✕ Leave" : "✕ Cancel")),
-        h("p", { className: "step-summary" }, sentence()),
-        h("p", { className: "queue-banner", role: "status", hidden: true }),
-        question),
-      body,
-      problem,
-      h("div", { className: "step-bar" },
-        h("button", { type: "button", className: "back", onclick: back }, run.index === 0 || isEdit ? "Cancel" : "← Back"),
-        h("span", { className: "grow" }),
-        step.optional && !isEdit && h("button", { type: "button", className: "skip", onclick: skip }, "Skip"),
-        restOptional && !isEdit && h("button", { type: "button", className: "done-early", onclick: () => next(true) }, "Done"),
-        h("button", { type: "button", className: "main next", onclick: () => next(false) }, last || isEdit ? "Done" : "Next →")));
-    host.replaceChildren(node);
-    banner();
-    question.focus({ preventScroll: true });
+    const props = {
+      progress: isEdit ? "Change one thing" : choosingType ? "1 of …" : `${run.index + 1} of ${steps.length}`,
+      leaveLabel: run.mode === "create" ? "✕ Leave" : "✕ Cancel",
+      summary: sentence(), banner: bannerText(), ask: step.ask, problem: "",
+      body: step.control(answer, set, ctx, run.doc),
+      backLabel: run.index === 0 || isEdit ? "Cancel" : "← Back",
+      doneEarly: Boolean(restOptional && !isEdit),
+      nextLabel: last || isEdit ? "Done" : "Next →",
+      /* Skip is offered for an optional step only. */
+      next, back, skip: step.optional && !isEdit ? skip : null, leave,
+    };
+    const frame = mount("frame", props);
+    shown = { frame, props };
+    host.replaceChildren(frame);
+    frame.querySelector("#step-question").focus({ preventScroll: true });
   };
 
   Editor.flow = {

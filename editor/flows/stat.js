@@ -36,9 +36,7 @@
           const max = pick(doc.meta, "max");
           return { text: `starts at ${pick(doc.meta, "start") ?? 0}${max !== undefined ? `, up to ${max}` : ""}` };
         },
-        control: (answer, set) => Editor.Controls.h("div", { className: "limits" },
-          Editor.Controls.h("label", { className: "limit" }, "Starts at", controls.number(answer.start, (n) => { answer.start = n; set(answer); }, "Start")),
-          Editor.Controls.h("label", { className: "limit" }, "Up to", controls.number(answer.max, (n) => { answer.max = n; set(answer); }, "Maximum"))),
+        control: (answer, set) => Editor.ui.mount("flows/stat-limits", { answer, set }),
       },
       {
         id: "display", ask: "How is it shown to the player?", owns: ["display"],

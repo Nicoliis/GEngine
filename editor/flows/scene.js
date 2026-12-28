@@ -3,7 +3,6 @@
 (() => {
   const { pick, toList } = Engine;
   const { common, controls } = Editor.flows;
-  const h = (...args) => Editor.Controls.h(...args);
   const keyOf = (path) => path.replace(/\.(md|txt)$/i, "").replace(/\/index$/i, "").toLowerCase();
 
   const offersOf = (doc, ctx) => ctx.run.offers ?? (pick(doc.meta, "choices") !== undefined ? "choices" : Array.isArray(pick(doc.meta, "actions")) ? "actions" : "choices");
@@ -52,19 +51,8 @@
           if (command?.name === "all") return { text: `Offers a choice of everything in ${command.args[0]}` };
           return { text: `Offers a choice of ${toList(value).map(label).join(", ")}` };
         },
-        control: (answer, set, ctx) => {
-          const host = h("div", { className: "choices-step" });
-          const draw = () => {
-            if (answer.mode === "folder") host.replaceChildren(
-              controls.choose(folders(ctx).map((folder) => ({ value: folder, label: `Everything in ${folder}` })), answer.folder, (folder) => { answer.folder = folder; set(answer); }),
-              h("button", { type: "button", className: "link", onclick: () => { answer = { mode: "pick", names: [] }; set(answer); draw(); } }, "Pick them one by one instead"));
-            else host.replaceChildren(
-              controls.pickMany(pickable(ctx), answer.names, (names) => { answer.names = names; set(answer); }, { label: "Find a document" }),
-              h("button", { type: "button", className: "link", onclick: () => { answer = { mode: "folder", folder: null }; set(answer); draw(); } }, "Choose a whole folder instead"));
-          };
-          draw();
-          return host;
-        },
+        /* A whole folder, or documents picked one by one (editor/elements/flows/scene-choices.html). */
+        control: (answer, set, ctx) => Editor.ui.mount("flows/scene-choices", { answer, set, folders: () => folders(ctx), pickable: () => pickable(ctx) }),
       },
       { ...common.actions(), optional: false, when: (doc, ctx) => offersOf(doc, ctx) === "actions" },
       {

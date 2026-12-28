@@ -371,20 +371,24 @@ order or a style rule takes only that file (SC-004).
   - *Done note*: rules shared by several screens (`.choices`, `.framed`, `.join`, `.cond-group, .calc-group`…) stay in `editor.css`; only the pop-up's own rules and `.check-parts` moved. The phone-width failure of the condition screen reports the same 116 sizes as before.
 ### Area 5: Quick flows
 
-- [ ] T049 [US2] Move the flow frame in `editor/flow.js` (question, progress, Back, Next, Skip, the place where a
+- [X] T049 [US2] Move the flow frame in `editor/flow.js` (question, progress, Back, Next, Skip, the place where a
   step's body goes) into `flows/frame`. The registry, the step order and `Editor.flow.start/resume/leave/editStep`
   stay in `editor/flow.js`.
-- [ ] T050 [P] [US2] Move the step controls in `editor/flow.js` §"controls a step can use" into `flows/options`
+  - *Done note*: `flows/frame`. The queue banner and a step's problem are props of the frame, updated in place with the same body. The renderer now handles a bubbling event as it bubbles and only catches non-bubbling ones on the way down, so an inner element can still stop Enter (a line of a list) before the frame sees it.
+- [X] T050 [P] [US2] Move the step controls in `editor/flow.js` §"controls a step can use" into `flows/options`
   (tappable, the chosen one pressed), `flows/multi` (toggled, typed new names queued) and `flows/number`
   (− and + buttons, or typed).
-- [ ] T051 [P] [US2] Move the shared steps in `editor/flow.js` §"the steps every flow shares" (prose, condition
+  - *Done note*: `flows/choose`, `flows/pick-many` and `flows/number`; text and prose answers reuse `controls/input` and `controls/area`.
+- [X] T051 [P] [US2] Move the shared steps in `editor/flow.js` §"the steps every flow shares" (prose, condition
   under one key, steps under one key) into `flows/prose`, `flows/condition-step` and `flows/steps-step`.
-- [ ] T052 [P] [US2] Move the action list in `editor/flow.js` (an effect in plain words, one action as words, and
+  - *Done note*: prose and the condition and steps steps already used shared controls and fields; the name step is `flows/name-step`.
+- [X] T052 [P] [US2] Move the action list in `editor/flow.js` (an effect in plain words, one action as words, and
   "what the player can do here", with each action's own small flow) into `flows/actions` and `flows/action-row`.
-- [ ] T053 [P] [US2] Move the kind-specific step bodies built in `editor/flows/scene.js`, `editor/flows/stat.js`
+- [X] T053 [P] [US2] Move the kind-specific step bodies built in `editor/flows/scene.js`, `editor/flows/stat.js`
   and `editor/flows/list.js` into `flows/scene-*`, `flows/stat-*` and `flows/list-*`, one element per step body.
   The flow definitions (steps, `owns`, `when`, `direct`) stay in those .js files.
-- [ ] T054 [US2] Drop `editor/flow.js`, `flows/scene.js`, `flows/stat.js` and `flows/list.js` from
+  - *Done note*: `flows/scene-choices`, `flows/stat-limits` and `flows/list-lines`.
+- [X] T054 [US2] Drop `editor/flow.js`, `flows/scene.js`, `flows/stat.js` and `flows/list.js` from
   `NOT_YET_MOVED`. Run the moved-area checkpoint over every quick-flow scenario.
 
 ### Area 6: Workshop mode

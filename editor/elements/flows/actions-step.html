@@ -1,0 +1,39 @@
+<!-- ACTIONS STEP: what the player can do here, each action as words; a tap builds it with its own small flow, inside
+     this one. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .actions-step { display: grid; gap: .45rem; }
+  .action-row { flex-wrap: nowrap; }
+  .action-summary { flex: 1; text-align: left; border-radius: 14px; }
+</style>
+
+<template>
+  <div class="actions-step">${actions.map((action, i) => html`<div class="pair action-row"><button type="button" class="action-summary" data-index="${i}">${action.text}</button><button type="button" class="remove" aria-label="Remove ${action.label}" data-remove="${i}">✕</button></div>`)}<button type="button" class="add-line">+ Add an action</button></div>
+</template>
+
+<script>
+  const key = (doc) => Editor.Controls.keyOf(doc.meta, "actions");
+  const list = (doc) => (Array.isArray(doc.meta[key(doc)]) ? doc.meta[key(doc)] : []);
+  element({
+    data: ({ doc }) => ({
+      actions: list(doc).map((action) => ({ text: Editor.flows.actionText(action), label: Engine.pick(action, "label") ?? "this action" })),
+    }),
+    events: {
+      "click .action-summary": (event, target, el) => {
+        const { doc, ctx } = el.props;
+        const i = Number(target.dataset.index);
+        ctx.sub("action", { meta: structuredClone(list(doc)[i]), body: "" }, (meta) => { const all = list(doc); all[i] = meta; doc.meta[key(doc)] = all; });
+      },
+      "click [data-remove]": (event, target, el) => {
+        const { doc } = el.props;
+        const all = list(doc).filter((_, at) => at !== Number(target.dataset.remove));
+        if (all.length) doc.meta[key(doc)] = all; else delete doc.meta[key(doc)];
+        Editor.flow.redraw();
+      },
+      "click .add-line": (event, target, el) => {
+        const { doc, ctx } = el.props;
+        ctx.sub("action", { meta: {}, body: "" }, (meta) => { doc.meta[key(doc)] = [...list(doc), meta]; });
+      },
+    },
+  });
+</script>

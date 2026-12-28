@@ -1,0 +1,10 @@
+<!-- STAT LIMITS: where a stat starts and how high it can go. -->
+<style global>
+  /* Moved as written from editor/editor.css: the same rules, in the same order. */
+  .limits { display: grid; gap: .8rem; }
+  .limit { display: flex; align-items: center; justify-content: space-between; gap: 1rem; font-weight: 600; }
+</style>
+
+<template>
+  <div class="limits"><label class="limit">Starts at${part("flows/number", { value: props.answer.start, set: (n) => { props.answer.start = n; props.set(props.answer); }, label: "Start" })}</label><label class="limit">Up to${part("flows/number", { value: props.answer.max, set: (n) => { props.answer.max = n; props.set(props.answer); }, label: "Maximum" })}</label></div>
+</template>
