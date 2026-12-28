@@ -1,0 +1,8 @@
+<!-- TEST: data() returning false draws nothing. -->
+<template>
+  <p class="shown">${props.text}</p>
+</template>
+
+<script>
+  element({ data: (props) => props.show && {} });
+</script>

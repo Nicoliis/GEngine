@@ -118,6 +118,8 @@
   <script src="../engine/effects.js"></script>
   <script src="../engine/run.js"></script>
   <script src="../engine/check.js"></script>
+  <script src="../engine/markup.js"></script>
+  <script src="../engine/template.js"></script>
   <script>
     globalThis.Editor = {};
     Engine.label = (name) => name;
@@ -129,6 +131,8 @@
   <script src="seekers.js"></script>
   <script src="zip.js"></script>
   <script src="controls.js"></script>
+  <script src="elements.js"></script>
+  <script src="element-list.js"></script>
   <script src="views.js"></script>
   <script src="history.js"></script>
   <script src="drafts.js"></script>
@@ -177,6 +181,13 @@
   <script src="workshop/celebrate.js"></script>
   <script src="workshop/board.js"></script>
   <script src="workshop/workshop.js"></script>
+  <!-- The visual elements (editor/elements/<name>.html, listed in element-list.js) load before anything is drawn. -->
+  <script>
+    if (location.protocol === "file:") {
+      Editor.ready = new Promise(() => {});
+      addEventListener("DOMContentLoaded", () => { document.body.textContent = "This page needs a local server: close it and run start.bat."; });
+    } else Editor.ready = Editor.ui.load(Editor.ELEMENTS);
+  </script>
   <script src="app.js"></script>
 </body>
 </html>

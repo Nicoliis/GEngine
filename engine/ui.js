@@ -13,15 +13,12 @@
 globalThis.UI = {};
 
 (() => {
-  class Markup { constructor(text) { this.text = text; } toString() { return this.text; } }
-  const print = (value) =>
-    value instanceof Markup ? value.text
-      : Array.isArray(value) ? value.map(print).join("")
-        : value === null || value === undefined || value === false ? "" : Engine.escape(value);
+  /* The escaping template and the reading of element files are shared with the editor (engine/template.js). */
+  const print = Engine.print;
 
   /* html`<p>${text}</p>` escapes what you put in it. UI.raw(text) does not. */
-  globalThis.html = (strings, ...values) => new Markup(strings.reduce((out, part, i) => out + print(values[i - 1]) + part));
-  UI.raw = (text) => new Markup(text);
+  globalThis.html = Engine.html;
+  UI.raw = Engine.raw;
 
   /* Game prose (Markdown) -> HTML */
   UI.prose = (text) => UI.raw(Engine.markup(text, (name) => {
@@ -39,30 +36,17 @@ globalThis.UI = {};
     document.head.append(style);
   };
 
-  /* The text of elements/<name>.html -> what UI.element takes. Blocks are cut out as plain text:
-     an HTML parser would break the ${...} inside them. */
+  /* The text of elements/<name>.html -> what UI.element takes. */
   const compile = (name, source) => {
     const file = `elements/${name}.html`;
-    const blocks = {};
-    const rest = source.replace(/^<(style|template|script)\b([^>]*)>([\s\S]*?)^<\/\1>/gm, (whole, tag, attributes, body, at) => {
-      blocks[tag] = { attributes, body, line: source.slice(0, at).split("\n").length };
-      return "";
-    });
-    const open = rest.match(/^<(style|template|script)\b/m);
-    if (open) throw new Error(`${file}: <${open[1]}> needs </${open[1]}> at the start of a line`);
-
+    const blocks = Engine.template.read(source, file);
     const own = {};
-    if (blocks.script) {
-      const { body, line } = blocks.script;
-      /* The blank lines and sourceURL make the browser's tools show the right file and line. */
-      new Function("element", `${"\n".repeat(Math.max(0, line - 3))}${body}\n//# sourceURL=${file}`)((definition) => Object.assign(own, definition));
-    }
-    const template = blocks.template
-      && new Function("scope", `with (scope) return html\`${blocks.template.body}\`;\n//# sourceURL=${file}.template`);
+    Engine.template.run(blocks.script, file, { element: (definition) => Object.assign(own, definition) });
+    const template = blocks.template;
 
     return {
       style: blocks.style?.body,
-      global: /\bglobal\b/.test(blocks.style?.attributes ?? ""),
+      global: blocks.style?.global ?? false,
       events: own.events,
       update: own.update,
       view(Engine) {
@@ -75,11 +59,7 @@ globalThis.UI = {};
 
   /* Reads and registers the elements. Their styles apply in the order given. */
   UI.load = async (names) => {
-    const sources = names.map(async (name) => {
-      const response = await fetch(`elements/${name}.html`, { cache: "no-cache" });
-      if (!response.ok) throw new Error(`elements/${name}.html could not be read (${response.status})`);
-      return response.text();
-    });
+    const sources = names.map((name) => Engine.template.fetch(`elements/${name}.html`));
     const results = await Promise.allSettled(sources);
     results.forEach(({ value, reason }, i) => {
       try {

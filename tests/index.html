@@ -34,6 +34,8 @@
   <script src="../engine/effects.js"></script>
   <script src="../engine/run.js"></script>
   <script src="../engine/check.js"></script>
+  <script src="../engine/markup.js"></script>
+  <script src="../engine/template.js"></script>
 
   <!-- The editor's own logic, as editor/index.html loads it -->
   <script>
@@ -46,6 +48,8 @@
   <script src="../editor/words.js"></script>
   <script src="../editor/seekers.js"></script>
   <script src="../editor/controls.js"></script>
+  <script src="../editor/elements.js"></script>
+  <script src="../editor/element-list.js"></script>
   <script src="../editor/views.js"></script>
   <script src="../editor/history.js"></script>
   <script src="../editor/drafts.js"></script>
@@ -94,6 +98,7 @@
   <script src="runner.js"></script>
   <script src="fixtures.js"></script>
   <script src="frame.js"></script>
+  <script src="screens.js"></script>
   <script src="engine.test.js"></script>
   <script src="check.test.js"></script>
   <script src="games.test.js"></script>
@@ -115,10 +120,15 @@
   <script src="pins.test.js"></script>
   <script src="facts.test.js"></script>
   <script src="workshop-ui.test.js"></script>
+  <script src="elements.test.js"></script>
+  <script src="rule.test.js"></script>
+  <script src="screens.test.js"></script>
+  <script src="timing.test.js"></script>
   <script>
     group("Test page");
     test("every script and test file loads", () => equal(LOAD_ERRORS, []));
-    Promise.all([Fixtures.game(), Fixtures.broken()]).then(() => Tests.run()).catch((error) => {
+    Editor.ready = Editor.ui.load(Editor.ELEMENTS, "../editor/elements/");
+    Promise.all([Fixtures.game(), Fixtures.broken(), Editor.ready]).then(() => Tests.run()).catch((error) => {
       document.getElementById("summary").textContent = `0 passed, 1 failed (fixtures: ${error.message})`;
       globalThis.TEST_RESULT = { passed: 0, failed: 1, done: true };
     });

@@ -1,0 +1,27 @@
+<!-- TEST: shows props.text, a text box bound to state, a list keyed by id, an optional details, and a part. -->
+<style>
+  & { display: block; }
+  .count { font-weight: 700; }
+</style>
+
+<template>
+  <div class="echo">
+    <p class="text">${props.text}</p>
+    <p class="count">${state.clicks ?? 0}</p>
+    <button type="button" class="more" ?disabled="${props.off}">More</button>
+    <input class="box" .value="${props.value ?? ""}" aria-label="Box">
+    <textarea class="area" .value="${props.value ?? ""}" aria-label="Area"></textarea>
+    <select class="pick" aria-label="Pick">${["a", "b", "c"].map((o) => html`<option value="${o}" ?selected="${o === props.choice}">${o}</option>`)}</select>
+    <details class="more-info"><summary>More</summary><p>Inside</p></details>
+    <ul>${(props.items ?? []).map((item) => html`<li data-key="${item}">${item}</li>`)}</ul>
+    ${props.child && part("test-child", { label: props.child })}
+  </div>
+</template>
+
+<script>
+  element({
+    events: {
+      "click .more": (event, target, el) => { el.state.clicks = (el.state.clicks ?? 0) + 1; el.redraw(); },
+    },
+  });
+</script>

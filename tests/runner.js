@@ -17,7 +17,9 @@
     async run() {
       const results = document.getElementById("results");
       let passed = 0, failed = 0, shown = null;
-      for (const { group: name, name: title, fn } of queue) {
+      /* ONLY_GROUP (set by a suite in record mode) runs that group alone. */
+      const chosen = globalThis.ONLY_GROUP ? queue.filter((item) => item.group === globalThis.ONLY_GROUP) : queue;
+      for (const { group: name, name: title, fn } of chosen) {
         if (name !== shown) { results.append(Object.assign(document.createElement("h2"), { textContent: name })); shown = name; }
         const line = document.createElement("p");
         try { await fn(); passed++; line.className = "pass"; line.textContent = `✓ ${title}`; }
